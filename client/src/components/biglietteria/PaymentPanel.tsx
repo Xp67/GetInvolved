@@ -70,6 +70,15 @@ export default function PaymentPanel({ order, initialPayment, onSubmitted, onNot
         () => (payment ? getStripe(payment.publishable_key, payment.connected_account_id) : null),
         [payment],
     );
+    // Stripe.js bloccato (estensioni, rete aziendale) o non caricato.
+    const [stripeFailed, setStripeFailed] = useState(false);
+    useEffect(() => {
+        if (!stripePromise) return undefined;
+        let alive = true;
+        setStripeFailed(false);
+        stripePromise.then((s) => { if (alive && !s) setStripeFailed(true); }).catch(() => { if (alive) setStripeFailed(true); });
+        return () => { alive = false; };
+    }, [stripePromise]);
 
     if (loading) {
         return (
@@ -77,6 +86,14 @@ export default function PaymentPanel({ order, initialPayment, onSubmitted, onNot
                 <CircularProgress size={24} />
                 <Typography>Preparo il pagamento sicuro…</Typography>
             </Box>
+        );
+    }
+    if (stripeFailed) {
+        return (
+            <Alert severity="error" action={<Button color="inherit" onClick={() => window.location.reload()} sx={{ minHeight: 44 }}>Ricarica</Button>}>
+                Il modulo di pagamento non si è caricato. Controlla la connessione o disattiva i blocchi pubblicità per questa pagina, poi ricarica.
+                L’ordine resta prenotato fino alla scadenza.
+            </Alert>
         );
     }
     if (problem || !payment || !stripePromise) {
