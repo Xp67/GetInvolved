@@ -15,3 +15,7 @@ google-cloud-secret-manager
 qrcode
 reportlab
 django-apscheduler
+# --- biglietteria ---
+stripe
+requests
+# --- fine biglietteria ---
