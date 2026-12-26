@@ -19,7 +19,7 @@ from api.models import Event, Ticket, TicketCategory
 from biglietteria import checkin, services
 from biglietteria.models import Order
 
-from .helpers import base_settings, make_user
+from .helpers import ELEFIX_TOKEN, base_settings, make_user
 
 THREADS = 8
 
@@ -107,3 +107,33 @@ class ConcurrencyTests(TransactionTestCase):
         results = _run_parallel(lambda i: checkin.check_in(self.event.id, code, self.organizer)['result'], THREADS)
         self.assertEqual(results.count('ok'), 1, results)
         self.assertEqual(results.count('already_used'), THREADS - 1)
+
+    def test_same_payment_update_delivered_in_parallel_issues_once(self):
+        import hashlib
+        import hmac
+        import json
+
+        from django.test import Client, override_settings
+
+        from biglietteria.models import GatewayEvent, PaymentRecord
+
+        order, _ = services.create_order(self.buyers[0], self.event.id,
+                                         [services.ItemRequest(self.band.id, 2, ['A', 'B'])], str(uuid.uuid4()))
+        Order.objects.filter(pk=order.pk).update(stripe_payment_intent_id='pi_parallelo',
+                                                 payment_provider=Order.PROVIDER_ELEFIX)
+        raw = json.dumps({'kind': 'payment_succeeded', 'payment_intent_id': 'pi_parallelo', 'status': 'succeeded',
+                          'amount_cents': order.total_cents}, separators=(',', ':'), sort_keys=True).encode()
+        sig = 'sha256=' + hmac.new(ELEFIX_TOKEN.encode(), raw, hashlib.sha256).hexdigest()
+
+        def deliver(i):
+            with override_settings(ELEFIX_INSTANCE_AUTH_TOKEN=ELEFIX_TOKEN, ELEFIX_INSTANCE_SLUG=''):
+                r = Client().post('/api/v1/payments/internal/payment-update/', raw, content_type='application/json',
+                                  HTTP_X_ELEFIX_AUTH_TOKEN=ELEFIX_TOKEN, HTTP_X_ELEFIX_SIGNATURE=sig)
+            return r.status_code
+
+        codes = _run_parallel(deliver, 4)
+        self.assertEqual(codes, [200] * 4, codes)
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.tickets.count()), (Order.STATUS_PAID, 2))
+        self.assertEqual(PaymentRecord.objects.filter(order=order).count(), 1)
+        self.assertEqual(GatewayEvent.objects.count(), 1)

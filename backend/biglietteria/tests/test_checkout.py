@@ -364,6 +364,17 @@ class WebhookTests(TicketingFixture, TestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_PAID)
 
+    def test_stripe_crash_halfway_is_rolled_back(self):
+        res, _ = self.checkout(self.early, 1)
+        order = self.order_from(res)
+        with mock.patch('biglietteria.services.wallet.ensure_rows', side_effect=RuntimeError('a metà')):
+            self.assertEqual(self.pay(order, event_id='evt_meta').status_code, 500)
+        self.assertEqual((Ticket.objects.count(), PaymentRecord.objects.count()), (0, 0))
+        self.assertFalse(GatewayEvent.objects.filter(event_id='evt_meta').exists())
+        self.assertEqual(self.pay(order, event_id='evt_meta').status_code, 200)
+        self.assertEqual(self.pay(order, event_id='evt_meta').status_code, 200)
+        self.assertEqual((Ticket.objects.count(), PaymentRecord.objects.count()), (1, 1))
+
     def test_fiscal_title_to_print_created_on_payment(self):
         order = self.buy(self.early, 2)
         statuses = [t.fiscal_title.status for t in order.tickets.all()]

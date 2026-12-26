@@ -429,6 +429,27 @@ class ElefixGatewayTests(TicketingFixture, TestCase):
         order.refresh_from_db()
         self.assertEqual((order.status, order.tickets.count()), (Order.STATUS_PAID, 2))
 
+    def test_crash_halfway_is_rolled_back_and_retry_issues_once(self):
+        from biglietteria.models import GatewayEvent, PaymentRecord
+        res, _ = self.start()
+        order = self.order_from(res)
+        body = {'kind': 'payment_succeeded', 'payment_intent_id': 'pi_9', 'amount_cents': 3000,
+                'status': 'succeeded', 'instance_slug': 'busthorror'}
+        # Tickets and payment already written, then the email queue fails: all of it must go
+        with mock.patch('biglietteria.services.outbox.enqueue_order_tickets', side_effect=RuntimeError('a metà')):
+            self.assertEqual(self.elefix_post(body).status_code, 500)
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.tickets.count()), (Order.STATUS_PENDING, 0))
+        self.assertEqual(PaymentRecord.objects.count(), 0)
+        self.assertEqual(GatewayEvent.objects.count(), 0)
+        # ELEFIX retries: processed now, and only once
+        self.assertEqual(self.elefix_post(body).json(), {'ok': True})
+        self.assertEqual(self.elefix_post(body).json(), {'ok': True, 'duplicate': True})
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.tickets.count()), (Order.STATUS_PAID, 2))
+        self.assertEqual(PaymentRecord.objects.count(), 1)
+        self.assertEqual(GatewayEvent.objects.count(), 1)
+
     def test_failed_attempt_keeps_order_open(self):
         res, _ = self.start()
         order = self.order_from(res)

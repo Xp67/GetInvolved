@@ -28,18 +28,28 @@ MAX_BODY_BYTES = 64 * 1024
 
 
 def _seen(provider, event_id, event_type):
-    """Record a delivery; True if it was already processed."""
+    """Record a delivery; True if it was already processed.
+
+    Must run inside the transaction that processes the delivery (`_process_once`): if
+    processing fails, or the process dies, the mark is rolled back with everything else
+    and the gateway's retry processes it again. Two deliveries at once: the second insert
+    waits on the unique index until the first commits, then sees it.
+    """
     try:
-        with transaction.atomic():
+        with transaction.atomic():  # savepoint: the IntegrityError must not break the outer transaction
             GatewayEvent.objects.create(provider=provider, event_id=event_id, event_type=event_type[:100])
         return False
     except IntegrityError:
         return True
 
 
-def _forget(provider, event_id):
-    # Processing failed: let the gateway's retry run it again
-    GatewayEvent.objects.filter(provider=provider, event_id=event_id).delete()
+def _process_once(provider, event_id, event_type, handler):
+    """Mark the delivery as seen and process it in one transaction. Returns True if new."""
+    with transaction.atomic():
+        if _seen(provider, event_id, event_type):
+            return False
+        handler()
+        return True
 
 
 def _order_from_intent(intent):
@@ -77,13 +87,16 @@ def stripe_webhook(request):
 
     event = json.loads(payload)
     event_id, event_type = event.get('id') or '', event.get('type') or ''
-    if event_id and _seen(Order.PROVIDER_STRIPE, event_id, event_type):
-        return HttpResponse(status=200)
+    obj = (event.get('data') or {}).get('object') or {}
     try:
-        _handle_stripe_event(event_type, (event.get('data') or {}).get('object') or {})
+        if event_id:
+            _process_once(Order.PROVIDER_STRIPE, event_id, event_type, lambda: _handle_stripe_event(event_type, obj))
+        else:
+            with transaction.atomic():
+                _handle_stripe_event(event_type, obj)
     except Exception:
+        # Rolled back, "seen" mark included: Stripe retries and we process it then
         logger.exception('Stripe event %s (%s) failed', event_id, event_type)
-        _forget(Order.PROVIDER_STRIPE, event_id)
         return HttpResponse(status=500)
     return HttpResponse(status=200)
 
@@ -146,9 +159,8 @@ def elefix_payment_update(request):
     kind, status = data.get('kind', ''), data.get('status', '')
     # Idempotent on (payment_intent_id, kind); refunds also by amount, they can come in steps
     delivery_id = f"{intent_id}:{kind}:{status}:{data.get('refunded_amount_cents', 0)}"
-    if _seen(Order.PROVIDER_ELEFIX, delivery_id, kind):
-        return JsonResponse({'ok': True, 'duplicate': True})
-    try:
+
+    def handle():
         if kind == 'payment_succeeded' or (kind == 'payment-update' and status == 'succeeded'):
             services.confirm_payment(order.pk, intent_id, int(data.get('amount_cents') or 0), Order.PROVIDER_ELEFIX)
         elif kind == 'payment_failed' or (kind == 'payment-update' and status == 'failed'):
@@ -158,8 +170,11 @@ def elefix_payment_update(request):
             services.mark_failed(order.pk, 'Pagamento annullato')
         elif kind == 'charge_refunded' or status in ('refunded', 'partially_refunded'):
             refunds.apply_gateway_refund(intent_id, int(data.get('refunded_amount_cents') or data.get('amount_cents') or 0))
+
+    try:
+        new = _process_once(Order.PROVIDER_ELEFIX, delivery_id, kind, handle)
     except Exception:
+        # Rolled back, "seen" mark included: ELEFIX retries and we process it then
         logger.exception('payment-update %s failed', delivery_id)
-        _forget(Order.PROVIDER_ELEFIX, delivery_id)
         return HttpResponse(status=500)
-    return JsonResponse({'ok': True})
+    return JsonResponse({'ok': True} if new else {'ok': True, 'duplicate': True})
