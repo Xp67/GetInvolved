@@ -13,11 +13,25 @@ from .models import Gioco, ObiettivoComunita, Partita, PunteggioMigliore, Versam
 
 # ── Punteggi migliori ──
 
+def solo_verificate(gioco):
+    """Vero se in classifica entrano solo le partite rigiocate dal server (GIOCHI["VERIFICA_OBBLIGATORIA"])."""
+    return gioco.slug in (valore("VERIFICA_OBBLIGATORIA") or ())
+
+
+def partite_di_classifica(gioco, partite):
+    """Le partite valide che contano per la classifica del gioco."""
+    partite = partite.filter(stato=Partita.VALIDA)
+    return partite.filter(verificata=True) if solo_verificate(gioco) else partite
+
+
 def aggiorna_migliore(partita):
-    """Aggiorna il punteggio dell'utente dopo una partita valida. Ritorna (PunteggioMigliore, record_personale)."""
+    """Aggiorna il punteggio dell'utente dopo una partita valida. Ritorna (PunteggioMigliore o None, record_personale)."""
     gioco = partita.gioco
     with transaction.atomic():
         attuale = PunteggioMigliore.objects.select_for_update().filter(gioco=gioco, utente=partita.utente).first()
+        if solo_verificate(gioco) and not partita.verificata:
+            # Valida (conta per gli obiettivi) ma fuori classifica finché il server non l'ha rigiocata.
+            return attuale, False
         if attuale is None:
             attuale = PunteggioMigliore.objects.create(
                 gioco=gioco, utente=partita.utente, punteggio=partita.punteggio, partita=partita, ottenuto_il=partita.terminata_il
@@ -41,7 +55,7 @@ def aggiorna_migliore(partita):
 def ricalcola_migliore(gioco, utente):
     """Ricostruisce il punteggio di un utente dalle sue partite valide (dopo un annullamento)."""
     with transaction.atomic():
-        valide = Partita.objects.filter(gioco=gioco, utente=utente, stato=Partita.VALIDA)
+        valide = partite_di_classifica(gioco, Partita.objects.filter(gioco=gioco, utente=utente))
         PunteggioMigliore.objects.filter(gioco=gioco, utente=utente).delete()
         if not valide.exists():
             return None
@@ -79,8 +93,8 @@ def _voci_sempre(gioco):
 
 def _voci_settimana(gioco, adesso=None):
     da = inizio_settimana(adesso)
-    partite = Partita.objects.filter(
-        gioco=gioco, stato=Partita.VALIDA, terminata_il__gte=da, utente__profilo_giochi__escluso_classifiche=False
+    partite = partite_di_classifica(
+        gioco, Partita.objects.filter(gioco=gioco, terminata_il__gte=da, utente__profilo_giochi__escluso_classifiche=False)
     )
     aggregato = Sum("punteggio") if gioco.modalita_classifica == Gioco.SOMMA else Max("punteggio")
     righe = (

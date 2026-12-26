@@ -154,7 +154,7 @@ class InvioRisultato(APIView):
             "stato": partita.stato,
             "punteggio": partita.punteggio,
             "caramelle_nel_cesto": partita.caramelle * gioco.peso_caramella,
-            "punteggio_classifica": migliore.punteggio,
+            "punteggio_classifica": migliore.punteggio if migliore else None,
             "record_personale": record,
             "verificata": partita.verificata,
         })
