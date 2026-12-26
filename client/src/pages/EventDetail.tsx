@@ -4,8 +4,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
 import { ACCESS_TOKEN } from '../constants';
 import {
-    Container, Typography, Box, Button, Grid, Paper, Stack, Chip, Card, CardContent,
-    Dialog, DialogTitle, DialogContent, DialogActions, Snackbar, Alert, CircularProgress,
+    Container, Typography, Box, Button, Grid, Paper, Stack,
+    Dialog, Snackbar, Alert, CircularProgress,
     Divider, IconButton, Avatar, Collapse,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -13,7 +13,6 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import PersonIcon from '@mui/icons-material/Person';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import LocalActivityIcon from '@mui/icons-material/LocalActivity';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
@@ -23,6 +22,7 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import TicketCard from '../components/TicketCard';
+import TicketPurchase from '../components/biglietteria/TicketPurchase';
 import type { SxProps, Theme } from '@mui/material';
 
 const getContrastColor = (hex: string) => {
@@ -111,8 +111,6 @@ function EventDetail() {
     const navigate = useNavigate();
     const [event, setEvent] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [buyDialogOpen, setBuyDialogOpen] = useState(false);
-    const [selectedCategory, setSelectedCategory] = useState<any>(null);
     const [myTickets, setMyTickets] = useState<any[]>([]);
     const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
     const [posterZoomOpen, setPosterZoomOpen] = useState(false);
@@ -150,21 +148,6 @@ function EventDetail() {
         fetchEvent();
         fetchMyTickets();
     }, [id, isLoggedIn]);
-
-    const handleBuyTicket = async () => {
-        if (!isLoggedIn) { navigate(`/login?redirect=/event/${id}`); return; }
-        try {
-            await api.post('/api/tickets/purchase/', { category: selectedCategory.id });
-            setBuyDialogOpen(false);
-            setSnackbar({ open: true, message: 'Biglietto acquistato con successo! 🎉', severity: 'success' });
-            const res = await api.get(`/api/event/public/${id}/`);
-            setEvent(res.data);
-            const ticketsRes = await api.get('/api/tickets/my/');
-            setMyTickets(ticketsRes.data);
-        } catch (err: any) {
-            setSnackbar({ open: true, message: err.response?.data?.error || 'Errore nell\'acquisto', severity: 'error' });
-        }
-    };
 
     if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10 }}><CircularProgress /></Box>;
     if (!event) return <Container sx={{ mt: 4 }}><Alert severity="error">Evento non trovato</Alert></Container>;
@@ -369,11 +352,21 @@ function EventDetail() {
 
                     {/* Ticket Sidebar */}
                     <Grid size={{ xs: 12, md: 4 }}>
-                        <Box sx={{ position: 'sticky', top: 80, maxHeight: 'calc(100vh - 100px)', overflowY: 'auto', '&::-webkit-scrollbar': { display: 'none' }, msOverflowStyle: 'none', scrollbarWidth: 'none', pb: 2 }}>
+                        <Box sx={{ position: { md: 'sticky' }, top: 80, maxHeight: { md: 'calc(100vh - 100px)' }, overflowY: { md: 'auto' }, '&::-webkit-scrollbar': { display: 'none' }, msOverflowStyle: 'none', scrollbarWidth: 'none', pb: 2 }}>
                             <Paper sx={styles.ticketSidebar} elevation={0}>
                                 <Box
+                                    component="button"
+                                    type="button"
+                                    aria-expanded={ticketsOpen}
+                                    aria-controls="biglietti"
                                     onClick={() => setTicketsOpen(!ticketsOpen)}
                                     sx={{
+                                        width: '100%',
+                                        border: 0,
+                                        font: 'inherit',
+                                        textAlign: 'left',
+                                        minHeight: 56,
+                                        '&:focus-visible': { outline: '3px solid', outlineColor: 'text.primary', outlineOffset: -3 },
                                         bgcolor: bgColor !== '#FFFFFF' ? bgColor : 'primary.main',
                                         color: bgColor !== '#FFFFFF' ? getContrastColor(bgColor) : 'primary.contrastText',
                                         px: 3,
@@ -390,97 +383,16 @@ function EventDetail() {
                                     <Typography variant="h6" fontWeight="bold" sx={{ flexGrow: 1, color: 'inherit', textShadow: bgColor !== '#FFFFFF' ? (getContrastColor(bgColor) === '#FFFFFF' ? '0 1px 4px rgba(0,0,0,0.3)' : 'none') : undefined }}>
                                         Biglietti
                                     </Typography>
-                                    <IconButton size="small" sx={{ color: 'inherit', p: 0 }}>
+                                    <Box component="span" aria-hidden sx={{ display: 'flex' }}>
                                         {ticketsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                                    </IconButton>
+                                    </Box>
                                 </Box>
                                 <Collapse in={ticketsOpen}>
-                                    <Box sx={{ p: 3 }}>
-                                        {event.ticket_categories?.length === 0 ? (
-                                            <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-                                                Nessun biglietto disponibile al momento.
-                                            </Typography>
-                                        ) : (
-                                            <Stack spacing={2}>
-                                                {event.ticket_categories?.map((cat: any) => {
-                                                    const bgType = cat.card_bg_type || 'solid';
-                                                    const bgColor1 = cat.card_bg_color || '#FFFFFF';
-                                                    const bgColor2 = cat.card_bg_color2 || '#FFFFFF';
-                                                    const background = bgType === 'gradient' ? `linear-gradient(135deg, ${bgColor1}, ${bgColor2})` : bgColor1;
-                                                    const textColor = getContrastColor(bgColor1);
-                                                    const secondaryTextColor = textColor === '#FFFFFF' ? 'rgba(255,255,255,0.7)' : 'text.secondary';
-
-                                                    // Handle Sale Dates Logic
-                                                    const now = new Date();
-                                                    let isAvailable = true;
-                                                    let availabilityMsg = "";
-
-                                                    if (cat.sale_start_date) {
-                                                        const startDateTime = new Date(`${cat.sale_start_date}T${cat.sale_start_time || '00:00'}`);
-                                                        if (now < startDateTime) {
-                                                            isAvailable = false;
-                                                            availabilityMsg = `Inizio vendite: ${startDateTime.toLocaleDateString('it-IT')} ${cat.sale_start_time?.substring(0, 5) || ''}`;
-                                                        }
-                                                    }
-                                                    if (cat.sale_end_date && isAvailable) {
-                                                        const endDateTime = new Date(`${cat.sale_end_date}T${cat.sale_end_time || '23:59'}`);
-                                                        if (now > endDateTime) {
-                                                            isAvailable = false;
-                                                            availabilityMsg = "Vendite terminate";
-                                                        }
-                                                    }
-
-                                                    if (cat.remaining_quantity <= 0) {
-                                                        isAvailable = false;
-                                                        availabilityMsg = "Esaurito";
-                                                    }
-
-                                                    return (
-                                                        <Card key={cat.id} variant="outlined" sx={{ borderRadius: 2, background, color: textColor, borderColor: 'divider' }}>
-                                                            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                                                                <Typography variant="subtitle1" fontWeight="bold">{cat.name}</Typography>
-
-                                                                {cat.description && (
-                                                                    <Typography variant="body2" sx={{ color: secondaryTextColor, mb: 1, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                                                                        {cat.description}
-                                                                    </Typography>
-                                                                )}
-
-                                                                <Typography variant="h5" sx={{ my: 1, fontWeight: 'bold' }}>
-                                                                    {parseFloat(cat.price) === 0 ? 'GRATIS' : `${parseFloat(cat.price).toFixed(2)}€`}
-                                                                </Typography>
-
-                                                                <Typography variant="caption" display="block" sx={{ mb: 1.5, color: secondaryTextColor }}>
-                                                                    {cat.remaining_quantity} rimasti su {cat.total_quantity}
-                                                                    {availabilityMsg && ` • ${availabilityMsg}`}
-                                                                </Typography>
-
-                                                                <Button
-                                                                    fullWidth
-                                                                    variant="contained"
-                                                                    size="small"
-                                                                    disabled={!isAvailable}
-                                                                    startIcon={<ShoppingCartIcon />}
-                                                                    onClick={() => { setSelectedCategory(cat); setBuyDialogOpen(true); }}
-                                                                    sx={{
-                                                                        textTransform: 'none',
-                                                                        borderRadius: 2,
-                                                                        bgcolor: textColor === '#FFFFFF' ? 'rgba(255,255,255,0.2)' : 'primary.main',
-                                                                        color: textColor === '#FFFFFF' ? '#FFFFFF' : 'primary.contrastText',
-                                                                        '&:hover': {
-                                                                            bgcolor: textColor === '#FFFFFF' ? 'rgba(255,255,255,0.3)' : 'primary.dark',
-                                                                        }
-                                                                    }}
-                                                                >
-                                                                    {isAvailable ? 'Acquista' : (availabilityMsg || 'Non Disponibile')}
-                                                                </Button>
-                                                            </CardContent>
-                                                        </Card>
-                                                    );
-                                                })}
-                                            </Stack>
-                                        )}
+                                    {/* --- biglietteria --- */}
+                                    <Box sx={{ p: { xs: 2, sm: 3 } }} id="biglietti">
+                                        <TicketPurchase key={id} eventId={Number(id)} />
                                     </Box>
+                                    {/* --- fine biglietteria --- */}
                                 </Collapse>
                             </Paper>
 
@@ -508,33 +420,19 @@ function EventDetail() {
                     </Grid>
                 </Grid>
 
-                {/* Buy Dialog */}
-                <Dialog open={buyDialogOpen} onClose={() => setBuyDialogOpen(false)}>
-                    <DialogTitle>Conferma Acquisto</DialogTitle>
-                    <DialogContent>
-                        {!isLoggedIn ? (
-                            <Typography>Devi effettuare l'accesso per acquistare un biglietto.</Typography>
-                        ) : (
-                            <>
-                                <Typography>Stai acquistando un biglietto <strong>{selectedCategory?.name}</strong> per <strong>{event.title}</strong>.</Typography>
-                                <Typography variant="h5" sx={{ mt: 2, textAlign: 'center' }} color="primary" fontWeight="bold">
-                                    {selectedCategory?.price == 0 ? 'GRATIS' : `${parseFloat(selectedCategory?.price).toFixed(2)}€`}
-                                </Typography>
-                                <Typography variant="caption" sx={{ mt: 2, display: 'block', fontStyle: 'italic' }}>
-                                    * Simulazione pagamento: nessun addebito reale.
-                                </Typography>
-                            </>
-                        )}
-                    </DialogContent>
-                    <DialogActions sx={{ p: 2 }}>
-                        <Button onClick={() => setBuyDialogOpen(false)} sx={{ textTransform: 'none' }}>Annulla</Button>
-                        {isLoggedIn ? (
-                            <Button onClick={handleBuyTicket} variant="contained" sx={{ textTransform: 'none' }}>Conferma</Button>
-                        ) : (
-                            <Button onClick={() => navigate(`/login?redirect=/event/${id}`)} variant="contained" sx={{ textTransform: 'none' }}>Accedi</Button>
-                        )}
-                    </DialogActions>
-                </Dialog>
+                {/* --- biglietteria --- */}
+                {/* Telefono: i biglietti sono in fondo alla pagina, un pulsante fisso ci porta subito. */}
+                <Box sx={{ display: { xs: 'block', md: 'none' }, position: 'fixed', left: 0, right: 0, bottom: 0, p: 1.5, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', zIndex: 10 }}>
+                    <Button
+                        fullWidth variant="contained" size="large"
+                        onClick={() => { setTicketsOpen(true); document.getElementById('biglietti')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                        sx={{ minHeight: 48, fontWeight: 700, textTransform: 'none' }}
+                    >
+                        Biglietti
+                    </Button>
+                </Box>
+                <Box sx={{ display: { xs: 'block', md: 'none' }, height: 80 }} aria-hidden />
+                {/* --- fine biglietteria --- */}
 
                 {/* Poster Zoom Dialog */}
                 <Dialog

@@ -27,4 +27,9 @@ export default defineConfig({
     port: 3001,
     host: '0.0.0.0',
   },
+  // Vitest: test delle parti logiche (src/**/*.test.ts), senza browser.
+  test: {
+    include: ['src/**/*.test.ts'],
+    environment: 'node',
+  },
 })
