@@ -257,6 +257,23 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 ASSUME_HTTPS = _env_bool("ASSUME_HTTPS", default=SITE_URL.startswith("https://"))
 if ASSUME_HTTPS:
     MIDDLEWARE = ["backend.middleware.ForwardedProtoMiddleware", *MIDDLEWARE]
+
+# IP vero del visitatore (limiti di DRF, giochi, log). Catena su ELEFIX:
+# Cloudflare → cloudflared → Caddy → gunicorn; Caddy non aggiunge l'IP del
+# visitatore a X-Forwarded-For, Cloudflare lo scrive in CF-Connecting-IP.
+# RealClientIpMiddleware (primo della lista) lo copia in REMOTE_ADDR solo se la
+# richiesta arriva da TRUSTED_PROXY_NETWORKS. REAL_IP_HEADER=off lo spegne.
+# NUM_PROXIES=0: DRF usa REMOTE_ADDR e non si fida di X-Forwarded-For mandato
+# dal client. Dettagli in docs/ELEFIX.md, "IP del visitatore".
+REAL_IP_HEADER = (os.getenv("REAL_IP_HEADER") or "").strip() or "CF-Connecting-IP"
+if REAL_IP_HEADER.lower() in ("off", "0", "none", "no"):
+    REAL_IP_HEADER = ""
+TRUSTED_PROXY_NETWORKS = _env_list(
+    "TRUSTED_PROXY_NETWORKS", "127.0.0.0/8,::1/128,172.16.0.0/12"
+)
+MIDDLEWARE = ["backend.middleware.RealClientIpMiddleware", *MIDDLEWARE]
+_num_proxies = (os.getenv("NUM_PROXIES") or "").strip()
+REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies) if _num_proxies else 0
 SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
 CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)

@@ -19,6 +19,13 @@ PORT="${PORT:-8000}"
 WEB_CONCURRENCY="${WEB_CONCURRENCY:-3}"
 GUNICORN_THREADS="${GUNICORN_THREADS:-4}"
 GUNICORN_TIMEOUT="${GUNICORN_TIMEOUT:-60}"
+# Log di accesso con l'IP vero del visitatore (intestazione di Cloudflare,
+# vedi RealClientIpMiddleware) prima dell'IP del proxy (%(h)s).
+REAL_IP_HEADER_LC=$(printf '%s' "${REAL_IP_HEADER:-CF-Connecting-IP}" | tr 'A-Z' 'a-z')
+case "$REAL_IP_HEADER_LC" in
+  off|0|none|no) ACCESS_LOG_FORMAT='%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" %(L)ss' ;;
+  *) ACCESS_LOG_FORMAT="%({${REAL_IP_HEADER_LC}}i)s via %(h)s %(t)s \"%(r)s\" %(s)s %(b)s \"%(f)s\" \"%(a)s\" %(L)ss" ;;
+esac
 
 SCHED_PID=""
 if [ "${SCHEDULER_ENABLED:-1}" != "0" ]; then
@@ -34,6 +41,7 @@ gunicorn backend.wsgi:application \
   --timeout "${GUNICORN_TIMEOUT}" \
   --graceful-timeout 8 \
   --access-logfile - \
+  --access-logformat "${ACCESS_LOG_FORMAT}" \
   --error-logfile - &
 WEB_PID=$!
 

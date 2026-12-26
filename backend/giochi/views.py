@@ -22,7 +22,7 @@ def errore(codice, messaggio, stato_http):
 
 
 def ip_di(request):
-    # Lo stesso IP che usano i limiti di DRF (rispetta NUM_PROXIES, se configurato).
+    # Lo stesso IP che usano i limiti di DRF (REMOTE_ADDR, già corretto da RealClientIpMiddleware).
     return AvvioIP().get_ident(request) or None
 
 

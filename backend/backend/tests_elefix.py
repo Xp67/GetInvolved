@@ -177,6 +177,52 @@ class ForwardedProtoTests(TestCase):
         self.assertTrue(seen["secure"])
 
 
+class RealClientIpTests(TestCase):
+    """Catena ELEFIX: Cloudflare → cloudflared → Caddy (172.x) → gunicorn."""
+
+    def _seen_ip(self, **meta):
+        from backend.middleware import RealClientIpMiddleware
+
+        request = RequestFactory().get("/", **meta)
+        seen = {}
+
+        def view(req):
+            from rest_framework.request import Request
+            from giochi.views import ip_di
+
+            seen["remote"] = req.META["REMOTE_ADDR"]
+            seen["drf"] = ip_di(Request(req))
+            return None
+
+        RealClientIpMiddleware(view)(request)
+        return seen
+
+    def test_cloudflare_ip_from_trusted_proxy(self):
+        seen = self._seen_ip(REMOTE_ADDR="172.18.0.5", HTTP_X_FORWARDED_FOR="172.18.0.1",
+                             HTTP_CF_CONNECTING_IP="203.0.113.7")
+        self.assertEqual(seen, {"remote": "203.0.113.7", "drf": "203.0.113.7"})
+
+    def test_untrusted_peer_cannot_spoof(self):
+        seen = self._seen_ip(REMOTE_ADDR="198.51.100.9", HTTP_X_FORWARDED_FOR="1.2.3.4",
+                             HTTP_CF_CONNECTING_IP="203.0.113.7")
+        # né l'intestazione di Cloudflare né X-Forwarded-For del client
+        self.assertEqual(seen, {"remote": "198.51.100.9", "drf": "198.51.100.9"})
+
+    def test_invalid_header_ignored(self):
+        seen = self._seen_ip(REMOTE_ADDR="172.18.0.5", HTTP_CF_CONNECTING_IP="non-un-ip")
+        self.assertEqual(seen["drf"], "172.18.0.5")
+
+    @override_settings(REAL_IP_HEADER="")
+    def test_can_be_turned_off(self):
+        seen = self._seen_ip(REMOTE_ADDR="172.18.0.5", HTTP_CF_CONNECTING_IP="203.0.113.7")
+        self.assertEqual(seen["remote"], "172.18.0.5")
+
+    def test_middleware_is_first(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.MIDDLEWARE[0], "backend.middleware.RealClientIpMiddleware")
+
+
 @override_settings(
     EMAIL_BACKEND="backend.elefix_email.ElefixEmailBackend",
     ELEFIX_BASE_URL="http://web:8000",

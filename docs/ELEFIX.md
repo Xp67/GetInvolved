@@ -157,7 +157,9 @@ errori 500 finiscono comunque nei log con traceback.
 (default spento: il redirect lo fa Cloudflare), `GUNICORN_THREADS`,
 `GUNICORN_TIMEOUT`, `EMAIL_BACKEND`, `EMAIL_HOST`…, `DEFAULT_FROM_EMAIL`,
 `SENTRY_TRACES_SAMPLE_RATE`, `FRONTEND_DIST_DIR`, `MEDIA_ROOT`,
-`SCHEDULER_IN_PROCESS`. Elenco completo con commenti: `.env.example`.
+`SCHEDULER_IN_PROCESS`, `REAL_IP_HEADER`, `TRUSTED_PROXY_NETWORKS`,
+`NUM_PROXIES` (vedi "IP del visitatore"). Elenco completo con commenti:
+`.env.example`.
 
 ### Perché `ASSUME_HTTPS`
 
@@ -171,6 +173,40 @@ loop, e il redirect a https lo fa già Cloudflare. `manage.py check --deploy`
 segnala quindi W008 (redirect), W005/W021 (HSTS senza sottodomini né preload)
 e W019 (`X_FRAME_OPTIONS = SAMEORIGIN`, serve all'anteprima evento nel
 pannello): sono scelte volute.
+
+### IP del visitatore
+
+I limiti per IP (DRF, giochi) e i log devono vedere l'IP di chi naviga, non
+quello del proxy. La catena su ELEFIX (codice ELEFIX: `infra/Caddyfile.prod`,
+`infra/docker-compose.prod.yml`, `apps/instances/docker_runtime.py`
+`_caddy_labels`, `apps/common/real_ip.py`):
+
+    visitatore → Cloudflare (TLS) → cloudflared sull'host → Caddy (caddy-docker-proxy, 127.0.0.1:80) → container, gunicorn :8000
+
+- Il blocco Caddy dell'istanza è generato dalle label del container: solo
+  `reverse_proxy {{upstreams 8000}}`, niente `header_up` né `trusted_proxies`
+  (lo snippet con `X-Real-IP` vale solo per il Django di ELEFIX).
+- Quindi `REMOTE_ADDR` è l'IP di Caddy sulla rete Docker (172.x) e
+  `X-Forwarded-For` ha **un solo** indirizzo, il gateway Docker visto da Caddy:
+  uguale per tutti. `NUM_PROXIES=1` di DRF darebbe quello: un limite per IP
+  diventerebbe un limite globale.
+- L'IP vero è in `CF-Connecting-IP`: Cloudflare lo scrive sovrascrivendo quello
+  del client, Caddy lo inoltra com'è, e Caddy è legato a 127.0.0.1 (solo
+  cloudflared lo raggiunge). È lo schema della guida §24.9.
+
+`backend.middleware.RealClientIpMiddleware`, primo di `MIDDLEWARE`, copia
+`REAL_IP_HEADER` (default `CF-Connecting-IP`; `off` per spegnerlo) in
+`REMOTE_ADDR` e `X-Forwarded-For` **solo** se la connessione arriva da
+`TRUSTED_PROXY_NETWORKS` (default `127.0.0.0/8,::1/128,172.16.0.0/12`, come
+ELEFIX) e il valore è un IP valido. `REST_FRAMEWORK["NUM_PROXIES"]` vale 0
+(`NUM_PROXIES` da env): DRF usa `REMOTE_ADDR` e ignora un `X-Forwarded-For`
+mandato dal client. Il log di accesso di gunicorn scrive per primo l'IP di
+`REAL_IP_HEADER`, poi `via <IP del proxy>`.
+
+Limiti noti: un altro container sulla stessa rete Docker potrebbe chiamare
+l'istanza con un `CF-Connecting-IP` inventato (l'IP serve per limiti e log, mai
+per i permessi). Se ELEFIX cambierà le label Caddy delle istanze (per esempio
+aggiungendo `X-Real-IP`), basta `REAL_IP_HEADER=X-Real-IP` in `extra_env`.
 
 ## Pagamenti: Stripe Connect tramite ELEFIX (per la biglietteria)
 
