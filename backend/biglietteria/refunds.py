@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from api.models import Ticket
 
-from . import fiscale, wallet
+from . import fiscale, pr, wallet
 from .models import Order, PaymentRecord, Refund
 from .payments import PaymentError, get_gateway
 from .services import _lock
@@ -47,6 +47,7 @@ def _cancel_tickets(tickets, status):
         t.status = status
         wallet.mark_ticket_changed(t)
     fiscale.get_backend().on_tickets_cancelled(tickets)
+    pr.on_tickets_cancelled(tickets)
 
 
 def _apply(refund):

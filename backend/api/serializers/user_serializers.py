@@ -85,12 +85,17 @@ class UserSerializer(serializers.ModelSerializer):
                 except User.DoesNotExist:
                     raise serializers.ValidationError({"affiliated_to_code": "Codice affiliato non valido."})
 
-        affiliate_code = validated_data.get('affiliate_code')
+        # --- programma PR ---
+        # The affiliation code is also the PR code: changes follow the PR rules
+        # (form, reserved words, old codes blocked, limited changes). See pr.services.change_code.
+        affiliate_code = validated_data.pop('affiliate_code', None)
         if affiliate_code:
-            affiliate_code = affiliate_code.upper()
-            if User.objects.filter(affiliate_code__iexact=affiliate_code).exclude(id=instance.id).exists():
-                raise serializers.ValidationError({"affiliate_code": "Questo codice è già in uso."})
-            validated_data['affiliate_code'] = affiliate_code
+            from pr.services import PrError, change_code
+            try:
+                instance.affiliate_code = change_code(instance, affiliate_code)
+            except PrError as exc:
+                raise serializers.ValidationError({"affiliate_code": exc.message})
+        # --- fine programma PR ---
 
         role_ids = validated_data.pop('roles', None)
         if role_ids is not None:

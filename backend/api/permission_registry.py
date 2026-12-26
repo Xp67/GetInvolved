@@ -36,6 +36,10 @@ class Perms:
     TICKETS_SALES_VIEW = 'tickets.sales_view'
     # --- fine biglietteria ---
 
+    # --- programma PR ---
+    PR_MANAGE = 'pr.manage'
+    # --- fine programma PR ---
+
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
 
@@ -71,6 +75,11 @@ PERMISSION_SEED = [
         ('Statistiche vendite', Perms.TICKETS_SALES_VIEW),
         # --- fine biglietteria ---
     ]),
+    # --- programma PR ---
+    ('Programma PR', [
+        ('Gestione PR, regole e pagamenti', Perms.PR_MANAGE),
+    ]),
+    # --- fine programma PR ---
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
     ]),

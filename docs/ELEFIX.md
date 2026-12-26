@@ -22,6 +22,7 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
 | `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
 | `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
+| `/api/pr/` | programma PR: area del PR e gestione nel pannello ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
 | `/static/giochi/giochi-sdk.js` | SDK JS dei giochi | WhiteNoise (dopo `collectstatic`, fatto nel build) |
 | `/api/health` | healthcheck (DB raggiungibile, build presenti) | Django |
 | `/admin/` | admin Django | Django (statici da WhiteNoise su `/static/`) |

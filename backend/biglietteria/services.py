@@ -100,8 +100,20 @@ def _check_items(event, items, exclude_order=None):
     return categories
 
 
-def _allocate_discount(prices, discount):
-    """Spread a discount over ticket prices proportionally; returns the paid price per ticket."""
+def _allocate_discount(prices, discount, eligible=None):
+    """Spread a discount over ticket prices proportionally; returns the paid price per ticket.
+
+    `eligible`: indexes of the tickets that share the discount (None = all), e.g. a PR
+    discount valid only on some price bands.
+    """
+    if eligible is not None:
+        eligible = [i for i in eligible if prices[i] > 0]
+        if sum(prices[i] for i in eligible) >= (discount or 0) > 0:
+            part = _allocate_discount([prices[i] for i in eligible], discount)
+            paid = list(prices)
+            for i, price in zip(eligible, part):
+                paid[i] = price
+            return paid
     total = sum(prices)
     if not discount or not total:
         return list(prices)
@@ -147,9 +159,11 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
             subtotal = sum(to_cents(c.price) * q for c, q, _ in lines)
             discount, pr_reference, codice_pr = 0, '', (codice_pr or '').strip()
             if codice_pr:
-                result = pr.resolve(codice_pr, event, subtotal_cents=subtotal, buyer=buyer)
+                result = pr.resolve(codice_pr, event, subtotal_cents=subtotal, buyer=buyer,
+                                    lines=[(c, q) for c, q, _ in lines])
                 if not result.valid:
-                    raise CheckoutError('codice_pr_invalid', result.message or 'Codice PR non valido.')
+                    raise CheckoutError('codice_pr_invalid', result.message or 'Codice PR non valido.',
+                                        reason=getattr(result, 'reason', '') or 'not_found')
                 discount, pr_reference = result.discount_cents, result.reference
 
             now = timezone.now()
@@ -201,7 +215,10 @@ def _issue(order, payment_intent_id, amount_cents, provider):
         for i in range(line.quantity):
             prices.append(line.unit_price_cents)
             slots.append((line, names[i]))
-    paid_prices = _allocate_discount(prices, order.discount_cents)
+    discount_ids = pr.discount_categories(order)
+    eligible = None if discount_ids is None else [i for i, (line, _) in enumerate(slots)
+                                                  if line.category_id in discount_ids]
+    paid_prices = _allocate_discount(prices, order.discount_cents, eligible)
 
     tickets = [
         Ticket.objects.create(category=line.category, owner=order.buyer, holder_name=name, order=order,
@@ -215,6 +232,7 @@ def _issue(order, payment_intent_id, amount_cents, provider):
     order.last_payment_error = ''
     order.save()
     fiscale.get_backend().on_tickets_issued(tickets)
+    pr.on_tickets_issued(order, tickets)
     wallet.ensure_rows(tickets)
     outbox.enqueue_order_tickets(order)
     return tickets
