@@ -156,13 +156,15 @@ def _execute(refund):
         if result_status == 'failed':
             refund.status = Refund.STATUS_FAILED
             refund.save()
-            raise RefundError('gateway_error', 'Il rimborso non è andato a buon fine sul gateway di pagamento.', status=502)
-        # 'pending' on Stripe (some payment methods) almost always completes: applied now
-        refund.status = Refund.STATUS_SUCCEEDED
-        refund.completed_at = timezone.now()
-        refund.save()
-        refund.order = Order.objects.get(pk=order.pk)
-        _apply(refund)
+        else:
+            # 'pending' on Stripe (some payment methods) almost always completes: applied now
+            refund.status = Refund.STATUS_SUCCEEDED
+            refund.completed_at = timezone.now()
+            refund.save()
+            refund.order = Order.objects.get(pk=order.pk)
+            _apply(refund)
+    if refund.status == Refund.STATUS_FAILED:
+        raise RefundError('gateway_error', 'Il rimborso non è andato a buon fine sul gateway di pagamento.', status=502)
     return refund
 
 
