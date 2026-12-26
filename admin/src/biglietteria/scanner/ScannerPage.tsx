@@ -18,6 +18,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import CloudDoneIcon from '@mui/icons-material/CloudDone';
 import QrCamera from './QrCamera';
+import { registerScannerServiceWorker } from './registerScannerSw';
 import { useScanner, useWakeLock } from './useScanner';
 import { needsFiscal, parseTicketCode, type ScanAlert, type ScanOutcome } from './engine';
 import type { ScannerTicket } from '../types';
@@ -78,6 +79,8 @@ function alertText(a: ScanAlert): { title: string; body: string } {
 }
 
 export default function ScannerPage() {
+    // Riapertura senza rete (service worker con scope /gestione/scanner/)
+    useEffect(() => { registerScannerServiceWorker(); }, []);
     const { eventId } = useParams();
     const navigate = useNavigate();
     const scanner = useScanner(eventId);

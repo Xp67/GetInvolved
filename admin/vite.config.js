@@ -1,12 +1,45 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import fs from 'fs'
+import crypto from 'crypto'
+
+const BASE = '/gestione/'
+
+// Service worker dello scanner (sw/scanner-sw.template.js): a ogni build scrive
+// dist/scanner-sw.js con la versione (hash dei file) e la lista degli asset da
+// tenere offline. Solo JS, CSS, woff2 e immagini di assets/ (i .woff vecchi no).
+function scannerServiceWorker() {
+  let outDir = 'dist'
+  return {
+    name: 'gi-scanner-sw',
+    apply: 'build',
+    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir) },
+    closeBundle() {
+      const assetsDir = path.join(outDir, 'assets')
+      const files = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).sort() : []
+      const precache = files
+        .filter((f) => /\.(js|css|woff2|svg|png|webp)$/.test(f))
+        .filter((f) => !/^roboto-(cyrillic|greek|math|symbols|vietnamese)/.test(f)) // in cache solo se servono
+        .map((f) => `${BASE}assets/${f}`)
+      const hash = crypto.createHash('sha256')
+      hash.update(fs.readFileSync(path.join(outDir, 'index.html')))
+      files.forEach((f) => hash.update(f))
+      const template = fs.readFileSync(path.resolve(__dirname, 'sw/scanner-sw.template.js'), 'utf8')
+      const sw = template
+        .replace("'__SW_VERSION__'", JSON.stringify(hash.digest('hex').slice(0, 16)))
+        .replace("'__SW_BASE__'", JSON.stringify(BASE))
+        .replace('__SW_PRECACHE__', JSON.stringify(precache))
+      fs.writeFileSync(path.join(outDir, 'scanner-sw.js'), sw)
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   // Il pannello vive sotto /gestione/ sulla stessa origine del sito (ELEFIX).
-  base: '/gestione/',
-  plugins: [react()],
+  base: BASE,
+  plugins: [react(), scannerServiceWorker()],
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, '../shared/src'),
