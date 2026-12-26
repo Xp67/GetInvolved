@@ -1,3 +1,4 @@
+import { ADMIN_BASE_URL } from '@shared/env';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
@@ -216,11 +217,7 @@ function Home() {
                     <Stack spacing={1.5} alignItems="center">
                         <Button
                             variant="text"
-                            href={
-                                window.location.hostname === 'localhost'
-                                    ? `${window.location.protocol}//localhost:3000`
-                                    : `${window.location.protocol}//admin.${window.location.hostname}`
-                            }
+                            href={ADMIN_BASE_URL}
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 'bold',

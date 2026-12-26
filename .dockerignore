@@ -1,0 +1,26 @@
+# Contesto del Dockerfile alla radice (immagine ELEFIX).
+.git
+.github
+.claude
+.agents
+graphify-out
+**/node_modules
+**/dist
+**/.venv
+**/env
+**/__pycache__
+**/*.py[cod]
+**/test-results
+**/*.log
+
+# Segreti e configurazione locale
+.env
+.env.*
+!.env.example
+**/.env
+
+# Dati locali: il volume media e il database li fornisce ELEFIX
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
+backend/frontend_dist/

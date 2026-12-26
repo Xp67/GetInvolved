@@ -37,3 +37,11 @@ graphify-out/
 # Generated files (collectstatic output, e2e test results)
 backend/staticfiles/
 test-results/
+
+# --- produzione ELEFIX ---
+# Build Vite copiate per provare in locale il layout del container
+backend/frontend_dist/
+# Contratto ELEFIX per le istanze locali (contiene token)
+.env.elefix
+# Il modello delle variabili si committa
+!.env.example

@@ -1,3 +1,4 @@
+import { API_BASE_URL as API_BASE } from '@shared/env';
 import { useNavigate } from 'react-router-dom';
 import {
     Box, Typography, Card, CardContent, CardMedia, CardActionArea,
@@ -6,7 +7,6 @@ import {
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const resolveImg = (url: string | null | undefined): string | null => {
     if (!url) return null;

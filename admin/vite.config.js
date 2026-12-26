@@ -4,6 +4,8 @@ import path from 'path'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Il pannello vive sotto /gestione/ sulla stessa origine del sito (ELEFIX).
+  base: '/gestione/',
   plugins: [react()],
   resolve: {
     alias: {

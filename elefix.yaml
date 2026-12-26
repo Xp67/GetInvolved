@@ -1,0 +1,110 @@
+# Manifest ELEFIX di GetInvolved (guida prodotti ELEFIX §2, contratto runtime).
+# Letto da ELEFIX al sync di ogni tag vX.Y.Z. Dettagli: docs/ELEFIX.md.
+apiVersion: elefix.v1
+kind: Product
+
+product:
+  slug: getinvolved
+  name: GetInvolved
+  tagline: Sito dell'evento, biglietteria con QR e pannello per gli organizzatori
+  description: |
+    Sito pubblico dell'evento con vendita dei biglietti (QR univoco per ogni
+    biglietto), area personale di chi compra, pannello per gli organizzatori
+    su /gestione/ con eventi, fasce di biglietti, ruoli e permessi,
+    affiliazioni e check-in all'ingresso.
+  category: events
+  homepage: https://github.com/Xp67/GetInvolved
+
+image:
+  repository: registry.local/getinvolved
+
+services:
+  app:
+    # gunicorn nel container (Dockerfile: EXPOSE 8000).
+    port: 8000
+    # Volume persistente per gli upload (locandine, loghi, avatar):
+    # coincide con MEDIA_ROOT del container.
+    media_path: /app/backend/media
+    healthcheck:
+      path: /api/health
+      interval: 30s
+      timeout: 5s
+
+resources:
+  database:
+    engine: postgres
+    version: "16"
+  cache:
+    engine: redis
+    version: "7"
+
+hooks:
+  # WORKDIR del container = /app/backend, dove sta manage.py.
+  migrate: "python manage.py migrate --noinput"
+  # TODO: onboarding magic-link (guida §10) non ancora implementato:
+  # management command `issue_magic_link`, pagina /setup-account e callback
+  # verso ELEFIX. Finché manca, ELEFIX salta l'invio e il primo admin si crea
+  # a mano (docs/ELEFIX.md, "La prima volta").
+  issue_magic_link: ""
+
+env:
+  # Testi di titolo e anteprime social (backend/spa.py).
+  - name: SITE_NAME
+    description: Nome del sito in titoli, anteprime social e mittente email. Vuoto = nome dell'istanza ELEFIX
+    required: false
+    default: ""
+  - name: SITE_DESCRIPTION
+    description: Description di default per motori di ricerca e anteprime social
+    required: false
+    default: ""
+  - name: SITE_OG_IMAGE
+    description: Immagine di default per le anteprime social (URL assoluto o percorso, es. /media/og.jpg)
+    required: false
+    default: ""
+  # Pagamenti: chiave pubblica della platform Stripe Connect di ELEFIX.
+  - name: STRIPE_PUBLISHABLE_KEY
+    description: Chiave pubblica Stripe (pk_live_/pk_test_ secondo lo stripe_mode dell'istanza)
+    required: false
+  # Broker email ELEFIX (guida §22).
+  - name: ELEFIX_EMAIL_ENABLED
+    description: "1 se il broker email ELEFIX è configurato"
+    required: false
+  - name: ELEFIX_EMAIL_FROM_DEFAULT
+    description: Mittente di default sul dominio verificato ELEFIX
+    required: false
+  - name: EMAIL_NOTIFICATIONS_ENABLED
+    description: "1 se l'add-on Servizio email è attivo (email di cortesia)"
+    required: false
+  - name: EMAIL_NOTIFICATIONS_STATUS
+    description: active / grace / locked
+    required: false
+  - name: EMAIL_NOTIFICATIONS_SUBSCRIBE_URL
+    description: Portale ELEFIX per attivare l'add-on Servizio email
+    required: false
+  # Processi del container.
+  - name: WEB_CONCURRENCY
+    description: Numero di worker gunicorn
+    required: false
+    default: "3"
+  - name: SCHEDULER_ENABLED
+    description: "0 per non avviare il processo dei job pianificati"
+    required: false
+    default: "1"
+  - name: LOG_LEVEL
+    description: Livello dei log su stdout
+    required: false
+    default: INFO
+  # Errori dell'applicazione (facoltativo).
+  - name: SENTRY_DSN
+    description: DSN Sentry per gli errori del backend. Vuoto = Sentry spento
+    required: false
+    default: ""
+
+capabilities:
+  - public_site
+  - admin_console
+  - payments
+
+elefix_widget:
+  enabled: true
+  position: bottom-right

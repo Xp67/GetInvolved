@@ -182,3 +182,206 @@ AUTH_USER_MODEL = 'api.User'
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+# --- produzione ELEFIX ---
+# Valori dal contratto runtime ELEFIX (docs/ELEFIX.md). In sviluppo locale
+# niente di questo è obbligatorio: senza variabili d'ambiente si resta su
+# SQLite, chiave di sviluppo e host locali. Questo blocco sovrascrive i valori
+# di sviluppo definiti sopra: va lasciato in fondo al file.
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+
+
+def _env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_list(name, default=""):
+    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+
+
+# ELEFIX inietta DJANGO_ENV=prod in ogni istanza.
+DJANGO_ENV = (os.getenv("DJANGO_ENV") or "dev").strip().lower()
+IS_PRODUCTION = DJANGO_ENV in ("prod", "production")
+
+# Falso se manca: in sviluppo si mette DEBUG=1 nel .env.
+DEBUG = _env_bool("DEBUG", default=False)
+
+_DEV_SECRET_KEY = SECRET_KEY
+SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY") or ""
+if not SECRET_KEY:
+    if IS_PRODUCTION:
+        raise ImproperlyConfigured("SECRET_KEY è obbligatoria in produzione (DJANGO_ENV=prod).")
+    SECRET_KEY = _DEV_SECRET_KEY
+
+# ELEFIX passa subdominio, dominio personalizzato, localhost e 127.0.0.1.
+ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS") or (["*"] if DEBUG else ["localhost", "127.0.0.1"])
+
+# URL pubblica canonica (dominio personalizzato se attivo, altrimenti il
+# subdominio ELEFIX). Serve per canonical, og:url e link assoluti.
+SITE_URL = os.getenv("SITE_URL", "").strip().rstrip("/")
+SITE_URL_MODE = os.getenv("SITE_URL_MODE") or "subdomain"
+SITE_URL_STATUS = os.getenv("SITE_URL_STATUS") or "active"
+
+# ELEFIX non inietta CSRF_TRUSTED_ORIGINS: se manca la si ricava da SITE_URL,
+# CORS_ALLOWED_ORIGINS e dagli host pubblici di ALLOWED_HOSTS.
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "*", ""}
+CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS")
+if not CSRF_TRUSTED_ORIGINS:
+    _origins = [SITE_URL] if SITE_URL else []
+    _origins += _env_list("CORS_ALLOWED_ORIGINS")
+    _origins += [f"https://{h.lstrip('.')}" for h in ALLOWED_HOSTS if h not in _LOCAL_HOSTS]
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(o.rstrip("/") for o in _origins if o))
+
+# CORS: sito, pannello e API stanno sulla stessa origine, quindi in produzione
+# CORS resta chiuso (ELEFIX passa comunque in CORS_ALLOWED_ORIGINS l'URL
+# dell'istanza, che è la stessa origine). In sviluppo i server Vite stanno su
+# altre porte e serve aperto.
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOW_CREDENTIALS = DEBUG
+CORS_ALLOWED_ORIGINS = [] if DEBUG else _env_list("CORS_ALLOWED_ORIGINS")
+
+# TLS lo chiude Cloudflare. Il Caddy di ELEFIX inoltra alle istanze in http e
+# scrive X-Forwarded-Proto: http, quindi con ASSUME_HTTPS (acceso quando
+# SITE_URL è https) il middleware ForwardedProtoMiddleware riscrive l'header a
+# https: request.is_secure() vero e link assoluti in https, senza contenuto misto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+ASSUME_HTTPS = _env_bool("ASSUME_HTTPS", default=SITE_URL.startswith("https://"))
+if ASSUME_HTTPS:
+    MIDDLEWARE = ["backend.middleware.ForwardedProtoMiddleware", *MIDDLEWARE]
+SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)
+# Il redirect a https lo fa Cloudflare: qui resta spento, altrimenti dietro un
+# proxy che dice "http" andrebbe in loop.
+SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=False)
+# HSTS breve di default (si torna indietro in un'ora); da alzare quando il
+# dominio è stabile.
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS") or ("0" if DEBUG else "3600"))
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# Il pannello mostra l'anteprima della pagina evento in un iframe della stessa origine.
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
+if DB_NAME:
+    DATABASES["default"]["PORT"] = DB_PORT or "5432"
+    DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE") or "60")
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+    DATABASES["default"].setdefault("OPTIONS", {})["connect_timeout"] = 5
+
+CACHE_URL = os.getenv("CACHE_URL", "").strip()
+if CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CACHE_URL,
+        }
+    }
+
+# Media: ELEFIX monta il volume persistente su services.app.media_path
+# (elefix.yaml: /app/backend/media, che è BASE_DIR/media nel container).
+MEDIA_ROOT = os.getenv("MEDIA_ROOT") or MEDIA_ROOT
+STATIC_URL = "/static/"
+
+# Build Vite servite da Django: client in FRONTEND_DIST_DIR, pannello in
+# FRONTEND_DIST_DIR/gestione. WhiteNoise serve i file, le view in
+# backend/spa.py servono index.html (fallback delle SPA e meta per i social).
+FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR") or (BASE_DIR / "frontend_dist"))
+ADMIN_SPA_PREFIX = "gestione"
+if FRONTEND_DIST_DIR.is_dir():
+    WHITENOISE_ROOT = str(FRONTEND_DIST_DIR)
+WHITENOISE_MAX_AGE = 0 if DEBUG else 300
+
+
+def _whitenoise_immutable(path, url):
+    # File con hash di Vite (assets/nome-HASH.ext): cache di un anno.
+    import re
+    return bool(re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url))
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
+
+# Testi per titolo e anteprime social (backend/spa.py). Variabili dichiarate in
+# elefix.yaml, valori per busthorror.com in extra_env dell'istanza.
+SITE_NAME = os.getenv("SITE_NAME") or os.getenv("ELEFIX_INSTANCE_DISPLAY_NAME") or "GetInvolved"
+SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Scopri gli eventi e compra il tuo biglietto."
+SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
+
+# Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
+ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")
+ELEFIX_PUBLIC_BASE_URL = os.getenv("ELEFIX_PUBLIC_BASE_URL", "").rstrip("/") or ELEFIX_BASE_URL
+ELEFIX_INSTANCE_SLUG = os.getenv("ELEFIX_INSTANCE_SLUG", "")
+ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv("ELEFIX_INSTANCE_AUTH_TOKEN", "")
+ELEFIX_ENVIRONMENT = os.getenv("ELEFIX_ENVIRONMENT") or "production"
+APP_VERSION = os.getenv("APP_VERSION") or "dev"
+WIDGET_SRC = os.getenv("WIDGET_SRC", "")
+WIDGET_ENDPOINT = os.getenv("WIDGET_ENDPOINT", "")
+WIDGET_TOKEN = os.getenv("WIDGET_TOKEN", "")
+STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
+
+# Email: broker ELEFIX se disponibile, altrimenti SMTP se configurato,
+# altrimenti console (sviluppo). EMAIL_BACKEND nell'env vince sempre.
+ELEFIX_EMAIL_ENABLED = os.getenv("ELEFIX_EMAIL_ENABLED", "0") == "1"
+EMAIL_NOTIFICATIONS_ENABLED = os.getenv("EMAIL_NOTIFICATIONS_ENABLED", "0") == "1"
+EMAIL_NOTIFICATIONS_SUBSCRIBE_URL = os.getenv("EMAIL_NOTIFICATIONS_SUBSCRIBE_URL", "")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT") or "587")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
+if os.getenv("EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
+elif ELEFIX_EMAIL_ENABLED and ELEFIX_BASE_URL and ELEFIX_INSTANCE_SLUG and ELEFIX_INSTANCE_AUTH_TOKEN:
+    EMAIL_BACKEND = "backend.elefix_email.ElefixEmailBackend"
+elif EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = (
+    os.getenv("DEFAULT_FROM_EMAIL")
+    or os.getenv("ELEFIX_EMAIL_FROM_DEFAULT")
+    or f"{SITE_NAME} <noreply@localhost>"
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# Job pianificati: in produzione girano in un processo a parte
+# (python manage.py run_scheduler, lanciato da docker-entrypoint.sh), mai dentro
+# i worker gunicorn. SCHEDULER_IN_PROCESS=1 li riaccende nel processo web
+# (solo per comodità in sviluppo, con un solo processo).
+SCHEDULER_IN_PROCESS = _env_bool("SCHEDULER_IN_PROCESS", default=False)
+
+# Log su stdout: ELEFIX li mostra con `docker logs inst_<slug>_app` e nel
+# portale. Senza questo, con DEBUG spento gli errori 500 non finiscono nei log.
+LOG_LEVEL = (os.getenv("LOG_LEVEL") or "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "apscheduler": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+    },
+}
+
+# Errori dell'applicazione: ELEFIX raccoglie log ed eventi del ciclo di vita,
+# non le eccezioni. Sentry è facoltativo: spento se SENTRY_DSN manca.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.getenv("SENTRY_ENVIRONMENT", ELEFIX_ENVIRONMENT),
+        release=APP_VERSION,
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE") or "0"),
+        send_default_pii=False,
+    )
+# --- fine produzione ELEFIX ---

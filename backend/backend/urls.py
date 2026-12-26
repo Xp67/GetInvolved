@@ -29,7 +29,6 @@ def health(request):
 
 urlpatterns = [
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    path("", health, name="health"),
     path('admin/', admin.site.urls),
     path('api/user/register/', CreateUserView.as_view(), name='register'),
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
@@ -40,3 +39,20 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+# --- produzione ELEFIX ---
+# Healthcheck, robots.txt e le due SPA (backend/spa.py). Il catch-all del sito
+# deve restare l'ultima rotta: le rotte nuove vanno aggiunte sopra questo blocco.
+from django.views.generic import RedirectView  # noqa: E402
+from backend import spa  # noqa: E402
+
+urlpatterns += [
+    path("api/health", spa.health, name="health"),
+    path("api/health/", spa.health),
+    path("robots.txt", spa.robots_txt, name="robots-txt"),
+    re_path(r"^gestione$", RedirectView.as_view(url="/gestione/", permanent=False)),
+    re_path(r"^gestione/.*$", spa.admin_spa, name="admin-spa"),
+    re_path(r"^(?!(?:api|api-auth|admin|media|static)(?:/|$)).*$", spa.client_spa, name="client-spa"),
+]
+# --- fine produzione ELEFIX ---

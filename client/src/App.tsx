@@ -9,6 +9,7 @@ import EventDetail from './pages/EventDetail';
 import Onboarding from './pages/Onboarding';
 import ProtectedRoute from './components/ProtectedRoute';
 import { Box } from '@mui/material';
+import { ROUTER_BASENAME } from '@shared/env';
 
 function AppContent() {
     const location = useLocation();
@@ -59,7 +60,7 @@ function AppContent() {
 
 function App() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={ROUTER_BASENAME}>
             <AppContent />
         </BrowserRouter>
     );
