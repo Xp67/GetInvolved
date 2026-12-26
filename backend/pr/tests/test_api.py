@@ -138,6 +138,28 @@ class PayoutTests(PrFixture, TestCase):
         r = self.request_payout()
         self.assertEqual(r.data['code'], 'below_threshold')
 
+    def test_csv_export_neutralises_formulas(self):
+        self.buy_with(self.early, 2)
+        self.event_in_the_past()
+        r = self.request_payout({**PAYOUT_BODY, 'full_name': '=HYPERLINK("http://x","clic")',
+                                 'address': '@SUM(1+1)'})
+        self.assertEqual(r.status_code, 201, r.data)
+        manager = make_user('gestore')
+        grant_pr_manage(manager)
+        self.api.force_authenticate(manager)
+        csv_text = self.api.get('/api/pr/admin/payouts/export.csv').content.decode('utf-8-sig')
+        self.assertIn("'=HYPERLINK", csv_text)
+        self.assertIn("'@SUM", csv_text)
+        self.assertNotIn(';=HYPERLINK', csv_text)
+
+    def test_leaderboard_only_for_public_events(self):
+        u2, _ = self.make_pr('LUPO2027', nickname='Lupo')
+        self.api.force_authenticate(u2)
+        self.event.status = 'DRAFT'
+        self.event.save()
+        r = self.api.get(f'/api/pr/leaderboard/?event={self.event.id}')
+        self.assertEqual(r.status_code, 404)
+
     def test_request_validates_data(self):
         self.buy_with(self.early, 2)
         self.event_in_the_past()

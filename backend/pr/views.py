@@ -229,7 +229,9 @@ class LeaderboardView(APIView):
 
     def get(self, request):
         try:
-            event = Event.objects.get(pk=int(request.query_params.get('event', '')))
+            # Only events the public can see: no titles or numbers of draft events
+            event = Event.objects.get(pk=int(request.query_params.get('event', '')),
+                                      status__in=('PUBLISHED', 'CONCLUDED'))
         except (ValueError, Event.DoesNotExist):
             return _error('event_not_found', 'Evento non trovato.', status.HTTP_404_NOT_FOUND)
         return Response({'event': _event_brief(event),
@@ -447,6 +449,12 @@ class AdminPayoutsView(APIView):
         })
 
 
+def _csv_safe(value):
+    """Text the PR typed (name, address) must not become a formula in Excel/LibreOffice."""
+    text = '' if value is None else str(value)
+    return "'" + text if text[:1] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
 class AdminPayoutsCsvView(APIView):
     permission_classes = [CanManagePr]
 
@@ -458,8 +466,9 @@ class AdminPayoutsCsvView(APIView):
                     'biglietti', 'importo_eur', 'richiesta_il', 'prestazione_occasionale_accettata_il'])
         for r in _payable_rows():
             p, d = r['profile'], r['details']
-            w.writerow([p.id, p.code, p.status, p.user.email, d.full_name if d else '', d.fiscal_code if d else '',
-                        d.address if d else '', d.iban if d else '', r['tickets'],
+            w.writerow([p.id, _csv_safe(p.code), p.status, _csv_safe(p.user.email),
+                        _csv_safe(d.full_name if d else ''), _csv_safe(d.fiscal_code if d else ''),
+                        _csv_safe(d.address if d else ''), _csv_safe(d.iban if d else ''), r['tickets'],
                         f"{r['amount_cents'] / 100:.2f}".replace('.', ','),
                         r['requested_at'].isoformat() if r['requested_at'] else '',
                         d.occasional_work_accepted_at.isoformat() if d else ''])
