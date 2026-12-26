@@ -22,6 +22,9 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
 | `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
 | `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
+| `/api/pr/`, `/api/biglietteria/pr-codes/validate/` | programma PR ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
+| `/admin-panel/impostazioni/pagamenti` | link fisso delle email Stripe di ELEFIX → `/gestione/dashboard?section=pagamenti` | Django (redirect) |
+| `/gestione/scanner-sw.js` | service worker dello scanner (scope `/gestione/scanner/`) | WhiteNoise |
 | `/api/pr/` | programma PR: area del PR e gestione nel pannello ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
 | `/static/giochi/giochi-sdk.js` | SDK JS dei giochi | WhiteNoise (dopo `collectstatic`, fatto nel build) |
 | `/api/health` | healthcheck (DB raggiungibile, build presenti) | Django |
@@ -179,7 +182,9 @@ dichiarata, anche senza valore, e il codice usa il suo default.
 `GUNICORN_TIMEOUT`, `EMAIL_BACKEND`, `EMAIL_HOST`…, `DEFAULT_FROM_EMAIL`,
 `SENTRY_TRACES_SAMPLE_RATE`, `FRONTEND_DIST_DIR`, `MEDIA_ROOT`,
 `SCHEDULER_IN_PROCESS`, `REAL_IP_HEADER`, `TRUSTED_PROXY_NETWORKS`,
-`NUM_PROXIES` (vedi "IP del visitatore"). Elenco completo con commenti:
+`NUM_PROXIES` (vedi "IP del visitatore"), `AUTH_RATE_LOGIN_IP` (30/min),
+`AUTH_RATE_LOGIN_TARGET` (10/min per email), `AUTH_RATE_REGISTER_IP`
+(20/ora), `AUTH_RATE_REFRESH_IP` (120/min). Elenco completo con commenti:
 `.env.example`.
 
 ### Perché `ASSUME_HTTPS`
@@ -237,6 +242,17 @@ aggiungendo `X-Real-IP`), basta `REAL_IP_HEADER=X-Real-IP` in `extra_env`.
   Wallet, titolo fiscale, scanner con modalità offline, rimborsi, statistiche.
   Permessi `tickets.scan`, `tickets.refund`, `tickets.sales_view`.
   Riferimento per il frontend: [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md).
+- **Scanner all'ingresso** (`/gestione/scanner/<id>`): elenco dei biglietti e
+  coda degli ingressi in IndexedDB; un service worker registrato solo dalla
+  pagina scanner, con scope `/gestione/scanner/`, tiene in cache l'index del
+  pannello e gli asset con hash (mai `/api/`), così un telefono senza rete
+  che ricarica riapre lo scanner. Versionato a ogni build: all'attivazione
+  cancella le cache vecchie. Dopo un deploy il primo caricamento può
+  mostrare ancora la versione precedente; il ricarico successivo prende la
+  nuova. Se il rinnovo del token fallisce per la rete la sessione resta.
+- **Programma PR** (`backend/pr/`, [`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)):
+  codici e link `?pr=`, sconti calcolati dal server, provvigioni, pannello
+  con permesso `pr.manage`.
 - **Giochi** (`backend/giochi/`): partite firmate, classifiche, obiettivo di
   comunità, SDK `/static/giochi/giochi-sdk.js`; i giochi si creano con
   `manage.py crea_giochi`. Limiti per utente e per IP nella cache Redis (vedi
@@ -295,11 +311,10 @@ verificare token **e** firma con `hmac.compare_digest` (con un limite su
 
 Da sapere:
 
-- Il link "site-link" delle email Stripe (relay ELEFIX) oggi porta a
+- Il link "site-link" delle email Stripe (relay ELEFIX) porta a
   `/admin-panel/impostazioni/pagamenti` (percorso di Airlance, costante
-  `_INSTANCE_PAYMENTS_PATH` in ELEFIX). **TODO**: rotta di redirect in
-  GetInvolved verso la pagina pagamenti del pannello, o percorso per prodotto
-  lato ELEFIX.
+  `_INSTANCE_PAYMENTS_PATH` in ELEFIX): GetInvolved lo reindirizza a
+  `/gestione/dashboard?section=pagamenti`.
 - Dopo un cambio `live`/`test` il team ELEFIX deve ricreare il container (la
   publishable key cambia) e l'organizzatore rifà l'onboarding di quella
   modalità.
@@ -402,10 +417,16 @@ Finché il dominio è `pending`, `SITE_URL` resta il subdominio ELEFIX.
    docker exec -it inst_<slug>_app python manage.py createsuperuser
    ```
    L'utente entra su `/gestione/login` e su `/admin/`.
-6. Dominio (sopra), poi immagine social in `/media/` se serve.
-7. Pagamenti: onboarding Stripe dell'organizzatore dal pannello (quando la
-   biglietteria lo espone) e scelta `live`/`test` del team ELEFIX.
-8. Verifiche: `/api/health` 200, home e una pagina evento ricaricate a mano,
+6. **Ruolo Base**: chi si registra sul sito riceve il ruolo `Base`, che di
+   default ha `events.create` (GetInvolved nasce multi-organizzatore). Su
+   busthorror.com un cliente qualsiasi potrebbe creare e pubblicare eventi
+   e incassarli sul conto Stripe dell'istanza. Prima di aprire le vendite:
+   pannello → Ruoli → `Base` → togliere `events.create`, `events.edit_own`,
+   `events.delete_own` (TODO nel codice: un'impostazione per istanza).
+7. Dominio (sopra), poi immagine social in `/media/` se serve.
+8. Pagamenti: onboarding Stripe dell'organizzatore dal pannello (sezione
+   Pagamenti, permesso `payments.manage`) e scelta `live`/`test` del team ELEFIX.
+9. Verifiche: `/api/health` 200, home e una pagina evento ricaricate a mano,
    `/gestione/dashboard` ricaricata, pulsante del widget visibile nel
    pannello e assente sul sito, un'email di prova.
 

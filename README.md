@@ -8,10 +8,11 @@ ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](
 |---|---|---|
 | `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
 | `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
+| `backend/pr/` | programma PR: codici e link `?pr=`, sconti, provvigioni, classifica, pagamenti. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/` |
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
 | `client/` | sito pubblico, React + Vite + TS | `/` |
-| `admin/` | pannello organizzatore, React + Vite + MUI + TS | `/gestione/` |
+| `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |
 
 Comandi da Git Bash su Windows (`.venv/Scripts/python`); su Linux/macOS
@@ -36,6 +37,9 @@ cd backend && .venv/Scripts/python manage.py test                               
 cd backend && BIGLIETTERIA_CONCURRENCY_TESTS=1 .venv/Scripts/python manage.py test biglietteria   # più i test di concorrenza
 cd backend && .venv/Scripts/python manage.py makemigrations --check --dry-run
 node backend/giochi/tests/js/sdk.test.mjs                                            # SDK dei giochi
+node backend/giochi/verificatori/zucco/aggiorna.mjs --controlla                      # copia delle regole di Zucco integra
+cd client && npm test && npm run test:e2e                                            # Vitest + Playwright (Edge di sistema, API simulate)
+cd admin && npm run test:unit && npm run build && npx playwright test                # scanner, service worker, sessione offline
 cd admin && npm run build && npx tsc --noEmit -p .
 cd client && npm run build && npx tsc --noEmit -p .
 
