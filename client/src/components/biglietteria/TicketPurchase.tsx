@@ -114,8 +114,11 @@ export default function TicketPurchase({ eventId }: Props) {
 
     const sortedCats = useMemo(() => {
         if (!offer) return [];
+        // prima le fasce in sequenza (per gruppo), poi le categorie indipendenti
         return [...offer.categories].sort((a, b) =>
-            (a.tier_group || '~').localeCompare(b.tier_group || '~') || a.sort_order - b.sort_order);
+            Number(!a.tier_group) - Number(!b.tier_group)
+            || a.tier_group.localeCompare(b.tier_group)
+            || a.sort_order - b.sort_order);
     }, [offer]);
 
     const changeQty = (cat: OfferCategory, delta: number) => {
