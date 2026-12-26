@@ -475,6 +475,30 @@ class ElefixGatewayTests(TicketingFixture, TestCase):
         self.assertEqual(PaymentRecord.objects.count(), 1)
         self.assertEqual(GatewayEvent.objects.count(), 1)
 
+    def test_body_limit_holds_without_content_length(self):
+        import io
+        from django.test import RequestFactory
+        from biglietteria import webhooks
+        big = b'{"kind":"payment_succeeded","x":"' + b'a' * (webhooks.MAX_BODY_BYTES + 10) + b'"}'
+        # Declared size: refused before reading
+        r = self.client.post('/api/v1/payments/internal/payment-update/', big, content_type='application/json',
+                             HTTP_X_ELEFIX_AUTH_TOKEN=ELEFIX_TOKEN)
+        self.assertEqual(r.status_code, 413)
+        # Chunked / understated: no Content-Length, the stream is longer than the limit
+        request = RequestFactory().post('/api/v1/payments/internal/payment-update/', b'',
+                                        content_type='application/json', HTTP_X_ELEFIX_AUTH_TOKEN=ELEFIX_TOKEN)
+        request.META.pop('CONTENT_LENGTH', None)
+        stream = io.BytesIO(big)
+        request._stream = stream
+        self.assertEqual(webhooks.elefix_payment_update(request).status_code, 413)
+        self.assertLessEqual(stream.tell(), webhooks.MAX_BODY_BYTES + 1)  # never read past limit+1
+        # A normal body still works
+        res, _ = self.start()
+        order = self.order_from(res)
+        ok = self.elefix_post({'kind': 'payment_succeeded', 'payment_intent_id': 'pi_9', 'amount_cents': 3000,
+                               'status': 'succeeded', 'instance_slug': 'busthorror'})
+        self.assertEqual(ok.status_code, 200)
+
     def test_failed_attempt_keeps_order_open(self):
         res, _ = self.start()
         order = self.order_from(res)

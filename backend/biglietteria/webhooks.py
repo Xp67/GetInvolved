@@ -25,6 +25,30 @@ from .models import GatewayEvent, Order
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 64 * 1024
+# Stripe events carry the whole object (charges, refunds): more room
+STRIPE_MAX_BODY_BYTES = 512 * 1024
+
+
+class BodyTooLarge(Exception):
+    pass
+
+
+def _read_body(request, limit=MAX_BODY_BYTES):
+    """At most `limit` bytes: reads limit+1 bytes from the stream and refuses anything longer.
+
+    Content-Length can be missing or wrong (chunked encoding, ASGI): only the bytes actually
+    read count. Never more than limit+1 bytes in memory.
+    """
+    try:
+        declared = int(request.headers.get('Content-Length') or 0)
+    except ValueError:
+        declared = 0
+    if declared > limit:
+        raise BodyTooLarge
+    raw = request.read(limit + 1)
+    if len(raw) > limit:
+        raise BodyTooLarge
+    return raw
 
 
 def _seen(provider, event_id, event_type):
@@ -75,7 +99,12 @@ def _is_uuid(value):
 @require_POST
 def stripe_webhook(request):
     import stripe
-    payload = request.body.decode('utf-8')
+    try:
+        payload = _read_body(request, STRIPE_MAX_BODY_BYTES).decode('utf-8')
+    except BodyTooLarge:
+        return HttpResponse(status=413)
+    except UnicodeDecodeError:
+        return HttpResponse(status=400)
     if not settings.STRIPE_WEBHOOK_SECRET:
         logger.error('Stripe webhook called but STRIPE_WEBHOOK_SECRET is empty')
         return HttpResponse(status=400)
@@ -128,18 +157,17 @@ def _handle_stripe_event(event_type, obj):
 @require_POST
 def elefix_payment_update(request):
     try:
-        if int(request.headers.get('Content-Length') or 0) > MAX_BODY_BYTES:
-            return HttpResponse(status=413)
-    except ValueError:
-        return HttpResponse(status=400)
+        body = _read_body(request)
+    except BodyTooLarge:
+        return HttpResponse(status=413)
     token = settings.ELEFIX_INSTANCE_AUTH_TOKEN
     if not token or not hmac.compare_digest(request.headers.get('X-Elefix-Auth-Token', ''), token):
         return HttpResponse(status=403)
-    expected = 'sha256=' + hmac.new(token.encode(), request.body, hashlib.sha256).hexdigest()
+    expected = 'sha256=' + hmac.new(token.encode(), body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(request.headers.get('X-Elefix-Signature', ''), expected):
         return HttpResponse(status=403)
     try:
-        data = json.loads(request.body)
+        data = json.loads(body)
     except ValueError:
         return HttpResponse(status=400)
 
