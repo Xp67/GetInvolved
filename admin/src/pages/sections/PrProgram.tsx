@@ -271,8 +271,8 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
 
     const catSelect = (label: string, value: number[], onChange: (v: number[]) => void) => (
         <FormControl fullWidth size="small">
-            <InputLabel>{label}</InputLabel>
-            <Select multiple value={value} onChange={(e) => onChange(e.target.value as number[])} input={<OutlinedInput label={label} />}
+            <InputLabel shrink>{label}</InputLabel>
+            <Select multiple value={value} onChange={(e) => onChange(e.target.value as number[])} input={<OutlinedInput notched label={label} />}
                 renderValue={(sel) => (sel as number[]).length === 0 ? "Tutte"
                     : categories.filter((c) => (sel as number[]).includes(c.id)).map((c) => c.name).join(", ")}
                 displayEmpty>
