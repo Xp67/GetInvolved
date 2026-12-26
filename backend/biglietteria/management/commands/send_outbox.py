@@ -24,7 +24,9 @@ class Command(BaseCommand):
                 except (ValueError, OSError):
                     pass
         while True:
-            close_old_connections()
+            if options['loop']:
+                # Long-running process: drop broken or stale DB connections between rounds
+                close_old_connections()
             counts = process_outbox(batch=options['batch'])
             if counts or not options['loop']:
                 self.stdout.write(f'outbox: {counts or "nothing to send"}')
