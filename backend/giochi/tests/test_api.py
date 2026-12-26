@@ -483,3 +483,16 @@ class CreaGiochiTest(APITestCase):
         self.assertFalse(Gioco.objects.get(slug="escape-room").attivo)
         for g in Gioco.objects.all():
             g.full_clean()
+
+
+class AdminTest(Base):
+    def test_le_pagine_admin_si_aprono(self):
+        self.gioca(100)
+        capo = User.objects.create_superuser(username="capo", email="capo@esempio.it", password="x-sicura-123")
+        self.client.force_login(capo)
+        for modello in ["gioco", "partita", "punteggiomigliore", "profilogiocatore", "obiettivocomunita", "versamento"]:
+            r = self.client.get(reverse(f"admin:giochi_{modello}_changelist"))
+            self.assertEqual(r.status_code, 200, modello)
+        p = Partita.objects.first()
+        self.assertEqual(self.client.get(reverse("admin:giochi_partita_change", args=[p.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("admin:giochi_obiettivocomunita_add")).status_code, 200)
