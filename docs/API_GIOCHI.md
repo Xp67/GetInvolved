@@ -15,8 +15,9 @@ Specifiche: `14_Giochi_e_Community/README.md` del progetto Halloween 2027.
 cd backend
 python manage.py migrate
 python manage.py crea_giochi      # crea "zucco" e "escape-room" (spento) se mancano
-python manage.py test giochi
+python manage.py test giochi      # con Node nel PATH rigioca anche partite vere di Zucco
 node giochi/tests/js/sdk.test.mjs # prova del client JavaScript
+node giochi/verificatori/zucco/aggiorna.mjs --controlla  # copia delle regole di Zucco integra
 ```
 
 Giochi, partite, punteggi, profili, obiettivi e versamenti si gestiscono dall'admin Django (`/admin/`, sezione «Giochi e community»).
@@ -76,7 +77,7 @@ Corpo vuoto. Risposta `201`:
 
 ```json
 {"token": "eyJwIjo4MTIs…", "punteggio": 15230, "durata": 96.4, "caramelle": 41,
- "dati": {"versione": 6, "seed": 2875402211, "tick": 5784, "input": [[40, "salto"]], "punteggio": 15230, "caramelle": 41}}
+ "dati": {"versione": 6, "seed": 2875402211, "tick": 5784, "input": [[40, 1], [52, 2]], "punteggio": 15230, "caramelle": 41}}
 ```
 
 | Campo | |
@@ -103,7 +104,7 @@ Risposta `200`:
  "punteggio_classifica": 18900, "record_personale": false, "verificata": false}
 ```
 
-`punteggio_classifica` è il punteggio dell'utente in classifica (il migliore o la somma, secondo il gioco). `verificata` è vero solo se il server ha ricalcolato il punteggio da sé.
+`punteggio_classifica` è il punteggio dell'utente in classifica (il migliore o la somma, secondo il gioco); è `null` se l'utente non è ancora in classifica perché il gioco vuole solo partite verificate (`VERIFICA_OBBLIGATORIA`). `verificata` è vero solo se il server ha ricalcolato il punteggio da sé: per Zucco, rigiocando la partita. `punteggio` e `caramelle_nel_cesto` sono quelli ricalcolati.
 
 | Errore | Codice |
 |---|---|
@@ -112,7 +113,7 @@ Risposta `200`:
 | `410 token_scaduto` | Oltre la scadenza |
 | `422 durata_breve`, `durata_incoerente` | Durata |
 | `422 punteggio_fuori_limiti`, `caramelle_fuori_limiti` | Limiti del gioco |
-| `422 versione`, `seme`, `prova`, `incoerente`, `forma`, `durata` | Controllo di Zucco |
+| `422 versione`, `seme`, `prova`, `incoerente`, `forma`, `durata`, `rigioco` | Controllo di Zucco (`rigioco`: la partita rigiocata dal server non torna) |
 | `429` | Oltre i limiti `risultato_utente` / `risultato_ip` |
 
 ### `GET /api/giochi/<slug>/classifica/?n=10&periodo=sempre`
@@ -177,9 +178,44 @@ Il premio (dell'obiettivo o di un traguardo) è `null` finché è nascosto e non
 
 `giochi/verificatori.py`: una funzione per gioco, scelta in `Gioco.verificatore`.
 
-**`zucco`** controlla che `dati` sia il `risultato(s)` di `sim.js` e che torni con la partita: `versione` uguale a `Gioco.versione_regole`, `seed` uguale al seme dato dal server, `prova` falso, `punteggio` e `caramelle` uguali a quelli inviati, `tick / 60` non oltre il tempo passato, `input` ben formato e in ordine.
+**`zucco`** prima controlla che `dati` sia il `risultato(s)` di `sim.js` e che torni con la partita: `versione` (intero) uguale a `Gioco.versione_regole`, `seed` uguale al seme dato dal server, `prova` falso, `punteggio` e `caramelle` uguali a quelli inviati, `tick / 60` non oltre il tempo passato, `input` ben formato e in ordine: coppie `[tick, comando]` con `comando` uno dei numeri di `IN` di `costanti.js` (1 salto giù, 2 salto su, 3 scivola giù, 4 scivola su, 5 mazza), al massimo 50.000.
 
-**TODO, importante prima dei premi:** il README di Zucco chiede che il server **rigiochi** la partita (`rigioca(seed, input)` di `sim.js`) e ricalcoli punteggio e caramelle. Il backend è in Python: serve un piccolo processo Node con `sim.js` (come fa oggi `server/classifica.mjs` di Zucco) oppure una riscrittura in Python. Finché manca, le partite restano `verificata: false` e i primi in classifica vanno controllati a mano.
+Poi **rigioca la partita** con lo stesso `sim.js` del browser: `rigioca(seme del server, input)`.
+
+| Esito | Partita |
+|---|---|
+| Punteggio, caramelle, tick ed esito (`vinta`) rigiocati uguali a quelli dichiarati, e tutti gli input usati | `valida`, `verificata: true`. In classifica e nel cesto vanno i valori rigiocati |
+| Diversi, o la partita rigiocata non finisce | `rifiutata`, `422 rigioco`, con il dettaglio nel `motivo` (es. «punteggio 928 invece di 929») |
+| Input oltre `RIGIOCO_MAX_BYTE` | `rifiutata`, `422 forma`, senza avviare Node |
+| Node assente, in errore, oltre `RIGIOCO_TIMEOUT_S`, risposta illeggibile, oppure copia delle regole di un'altra versione | `valida`, `verificata: false`, con un log (`giochi.verificatori`, WARNING o ERROR). Non si rifiuta niente per colpa del server |
+
+Come funziona:
+
+- `giochi/verificatori/zucco/regole/`: copia identica di `sim.js` e dei soli moduli che importa (`boss.js`, `costanti.js`, `punti.js`), dal repo `halloween-2027`, cartella `14_Giochi_e_Community/giochi/zucco/src/`. Versione, commit d'origine e impronte in `ORIGINE.json`. Come ricopiarla: `giochi/verificatori/zucco/AGGIORNA.md`.
+- `giochi/verificatori/zucco/rigioca.mjs`: legge `{seme, input, versione}` da stdin, scrive `{ok, versione, punteggio, caramelle, tick, finita, vinta, input_coerente}` su stdout. Nessuna dipendenza npm.
+- Il verificatore lo lancia con `subprocess.run`: lista di argomenti senza shell, `--max-old-space-size=128`, ambiente ridotto (niente `NODE_OPTIONS`), timeout e limite sulla dimensione dell'input. Una partita di 12 minuti si rigioca in una decina di millisecondi, più l'avvio di Node (50-100 ms).
+- Il rigioco smaschera i punteggi inventati, non i bot che giocano davvero: per quelli restano i controlli manuali sui primi in classifica.
+
+**Premi.** Con `GIOCHI["VERIFICA_OBBLIGATORIA"] = ["zucco"]` in classifica entrano solo le partite verificate: quelle non verificate (Node giù) restano valide, contano per gli obiettivi di comunità, ma non per la classifica di sempre né per quella settimanale. Da accendere prima di legare premi alla classifica. Una partita rimasta non verificata oggi non si riverifica da sola: vedi «Cosa manca».
+
+### Node nell'immagine di produzione
+
+Il `Dockerfile` alla radice (rami `feat/elefix-prodotto` e `integrazione/busthorror`) ha Node solo nella fase `web-build`, che è `node:22-alpine`: il suo binario è compilato per musl e non parte nella fase `runtime`, che è `python:3.12-slim` (Debian, glibc). Va preso da un'immagine Node Debian. Nella fase `runtime`, subito dopo il blocco `apt-get` (prima dei sorgenti, così resta in cache):
+
+```dockerfile
+# Node per rigiocare le partite di Zucco (backend/giochi/verificatori/zucco/).
+# Solo il binario, senza npm: rigioca.mjs non ha dipendenze. Da un'immagine Debian
+# (glibc) come python:3.12-slim: quello della fase web-build è Alpine (musl).
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+RUN node --version
+```
+
+- **Dimensione:** il solo binario `node` 22 per Linux x64 pesa circa 115-120 MB non compressi (circa 40 MB compressi nel registry). Niente npm, npx, corepack né `node_modules` (che porterebbero altri 15-20 MB).
+- **Dipendenze:** `node` vuole `libstdc++6` e `libgcc-s1`, già presenti in `python:3.12-slim` (servono ad `apt`). Il `RUN node --version` ferma il build se mancassero; in quel caso aggiungere `libstdc++6` all'`apt-get install`.
+- **Versione:** conviene fissare il tag, es. `node:22.12-bookworm-slim`, o meglio il digest, come per le altre immagini.
+- In alternativa si può passare `web-build` a `node:22-bookworm-slim` e fare `COPY --from=web-build /usr/local/bin/node /usr/local/bin/node`: un'immagine in meno da scaricare, ma cambia la base del build dei frontend.
+- Senza questa modifica tutto funziona come prima: le partite restano valide e `verificata: false`, con un WARNING «Node non trovato» nel log a ogni partita.
+- `RIGIOCO_NODE` resta `None`: il verificatore trova `node` nel `PATH` (`/usr/local/bin`).
 
 ## Limiti e configurazione
 
@@ -195,6 +231,11 @@ In `settings.py`, blocco `# --- giochi ---`, il dizionario `GIOCHI` sovrascrive 
 | `DATI_MAX_BYTE` | 262144 | Dimensione massima di `dati` |
 | `FUSO_SETTIMANA` | `Europe/Rome` | Inizio della classifica settimanale |
 | `CLASSIFICA_MAX_N` | 100 | `n` massimo della classifica |
+| `RIGIOCO_ATTIVO` | `True` | Rigioca le partite di Zucco con Node. Spento, le partite restano valide e non verificate |
+| `RIGIOCO_NODE` | `None` | Percorso di `node`; `None` = quello nel `PATH` |
+| `RIGIOCO_TIMEOUT_S` | 5 | Secondi massimi per rigiocare una partita; oltre, la partita resta non verificata |
+| `RIGIOCO_MAX_BYTE` | 262144 | Byte massimi della richiesta a Node (seme, input, versione); oltre, la partita è rifiutata |
+| `VERIFICA_OBBLIGATORIA` | `[]` | Slug dei giochi in cui in classifica entrano solo le partite verificate (per i premi), es. `["zucco"]` |
 
 Le partite al minuto e al giorno per utente si impostano per gioco dall'admin. I limiti di richieste (`LIMITI`) usano la cache di Django: con la cache in memoria e più processi gunicorn ognuno conta per sé, mentre i limiti di partite sono sul database e valgono sempre. Dietro un proxy l'IP vero arriva solo se `REST_FRAMEWORK["NUM_PROXIES"]` è impostato.
 
@@ -247,14 +288,14 @@ Usa il JWT del sito, nelle stesse chiavi di `localStorage` del frontend (`access
 </script>
 ```
 
-### Agganciare i due giochi (da fare, i giochi non sono stati toccati)
+### Agganciare i due giochi
 
-**La fuga di Zucco.** `avviaGioco(elemento, { seme, alTermine, classifica })` chiama `seme()` in modo sincrono all'inizio di ogni partita, Rigioca compreso. Quindi:
+**La fuga di Zucco.** Fatto nel repo del gioco (`halloween-2027`, ramo `feat/zucco-sito`): `src/sito.js` fa quanto segue quando nella pagina c'è `window.GiochiSDK`, e senza SDK il gioco resta com'è su `zucco.getinvolvd.com`. Manca da decidere dove staranno i file del gioco sul sito: vedi il README del gioco, «Per passare al sito». Lo schema seguito: `avviaGioco(elemento, { seme, alTermine, classifica })` chiama `seme()` in modo sincrono all'inizio di ogni partita, Rigioca compreso. Quindi:
 
 1. prima di ogni partita aprire la sessione con `await GiochiSDK.avviaPartita("zucco")` e tenerla da parte; `seme: () => sessione.seme`;
 2. in `alTermine(risultato)` chiamare `inviaRisultato(sessione, { punteggio: risultato.punteggio, durata: risultato.tick / 60, caramelle: risultato.caramelle, dati: risultato })` e aprire subito la sessione successiva per Rigioca. Le partite `prova` (`?boss=1`, codice PADRONE) non vanno inviate;
 3. passare una `classifica` con `leggi()` → `GiochiSDK.classifica("zucco")` trasformata in `{ voci: [{ posizione, nome: nickname, punti: punteggio }], tua }`, e `salva(nome, risultato)` che non chiede più il nome (viene dal profilo) e ritorna lo stesso elenco;
-4. togliere il servizio `classifica` e la cartella `server/` di Zucco, come dice il suo README.
+4. togliere il servizio `classifica` e la cartella `server/` di Zucco, come dice il suo README (quando il gioco sarà spostato sul sito).
 
 **Escape room.** Il README 14 vuole che il server controlli **ogni risposta** dei rompicapi, conti gli errori e salvi l'avanzamento sul profilo: è un'API diversa (stato del rompicapo, mosse, dorate, indizi), da scrivere quando il gioco esisterà. Con questa app si può già:
 
@@ -263,7 +304,9 @@ Usa il JWT del sito, nelle stesse chiavi di `localStorage` del frontend (`access
 
 ## Cosa manca
 
-- Rigioco di Zucco sul server (vedi sopra).
+- **Node nell'immagine di produzione** (vedi «Node nell'immagine di produzione»): finché manca, le partite di Zucco restano `verificata: false`.
+- **Riverificare** le partite rimaste non verificate quando Node era giù (azione dell'admin o comando): oggi vanno annullate o lasciate così a mano.
+- Accendere `VERIFICA_OBBLIGATORIA` per Zucco prima di legare premi alla classifica.
 - API dell'escape room per risposte, errori, indizi e avanzamento.
 - **Classifica generale** fra tutti i giochi (somma dei piazzamenti o dei punti): il README 14 la vuole, ma il criterio è da decidere.
 - **Premi** legati all'account e al QR del biglietto, ritiro alla festa: dipende dalla biglietteria.
