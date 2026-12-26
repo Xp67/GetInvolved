@@ -171,6 +171,34 @@ test.describe('checkout', () => {
             .toHaveAttribute('href', 'https://pay.google.com/gp/v/save/finto');
     });
 
+    test('troppi ordini aperti: link per completarli o annullarli', async ({ page }) => {
+        await login(page);
+        await mockBaseApi(page);
+        const A = '11111111-1111-4111-8111-111111111111';
+        const B = '22222222-2222-4222-8222-222222222222';
+        await page.route('**/api/biglietteria/checkout/', (r) => json(r, 409, {
+            code: 'too_many_pending', detail: 'Hai già un ordine in attesa di pagamento per questo evento: completalo o annullalo.',
+            pending_orders: [A, B, 'non-un-id'],
+        }));
+        const cancelled: string[] = [];
+        await page.route('**/api/biglietteria/orders/*/cancel/', (r) => {
+            const id = new URL(r.request().url()).pathname.split('/')[4];
+            cancelled.push(id);
+            return json(r, 200, order({ id, status: 'cancelled', status_label: 'Annullato' }));
+        });
+        await page.goto(`/event/${EVENT_ID}`);
+        await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
+        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        const box = page.getByTestId('pending-orders');
+        await expect(box.getByRole('link', { name: 'Completa il pagamento' })).toHaveCount(2);
+        await expect(box.getByRole('link', { name: 'Completa il pagamento' }).first()).toHaveAttribute('href', `/ordini/${A}`);
+        await box.getByRole('button', { name: 'Annulla' }).first().click();
+        await expect(box.getByRole('link', { name: 'Completa il pagamento' })).toHaveCount(1);
+        await box.getByRole('button', { name: 'Annulla' }).click();
+        await expect(box).toHaveCount(0);
+        expect(cancelled).toEqual([A, B]);
+    });
+
     test('chiave non corrispondente: messaggio, chiave nuova al tentativo dopo, nessun ciclo', async ({ page }) => {
         await login(page);
         await mockBaseApi(page);

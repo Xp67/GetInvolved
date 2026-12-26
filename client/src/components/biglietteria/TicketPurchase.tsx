@@ -21,6 +21,7 @@ import {
     validateSelection, HOLDER_NAME_MAX, type Selection, type SelectionErrors,
 } from '../../biglietteria/selection';
 import type { Offer, OfferCategory, PrValidation } from '../../biglietteria/types';
+import PendingOrdersNotice, { pendingOrderIds } from './PendingOrdersNotice';
 
 interface Props {
     eventId: number;
@@ -334,6 +335,12 @@ export default function TicketPurchase({ eventId }: Props) {
                 <Alert severity={problem.status === 409 ? 'warning' : 'error'} sx={{ mt: 2 }} ref={problemRef} tabIndex={-1} role="alert">
                     {problem.message}
                     {OFFER_STALE_CODES.has(problem.code) && ' Abbiamo aggiornato la disponibilità qui sopra.'}
+                    {problem.code === 'too_many_pending' && (
+                        <PendingOrdersNotice
+                            orderIds={pendingOrderIds(problem.data)}
+                            onAllClosed={() => { setProblem(null); loadOffer(); }}
+                        />
+                    )}
                 </Alert>
             )}
 
