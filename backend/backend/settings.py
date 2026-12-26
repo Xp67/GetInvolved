@@ -279,6 +279,15 @@ TRUSTED_PROXY_NETWORKS = _env_list(
 MIDDLEWARE = ["backend.middleware.RealClientIpMiddleware", *MIDDLEWARE]
 _num_proxies = (os.getenv("NUM_PROXIES") or "").strip()
 REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies) if _num_proxies else 0
+
+# Limiti di login, registrazione e rinnovo token (backend/auth_throttles.py).
+# Formato DRF "N/periodo". Il rinnovo è largo: lo scanner lo chiama spesso.
+AUTH_RATES = {
+    "login_ip": os.getenv("AUTH_RATE_LOGIN_IP") or "30/min",
+    "login_target": os.getenv("AUTH_RATE_LOGIN_TARGET") or "10/min",
+    "register_ip": os.getenv("AUTH_RATE_REGISTER_IP") or "20/hour",
+    "refresh_ip": os.getenv("AUTH_RATE_REFRESH_IP") or "120/min",
+}
 SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
 CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)
