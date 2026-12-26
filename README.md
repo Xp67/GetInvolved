@@ -1,95 +1,77 @@
-This is a personal project who aim to build a website where i can sell Event Ticket of my events, i would like also to integrate a project management system with task, to do list and responsive gantt.
-i'm also new to programming so feel free to pull advice of every sorts
+# GetInvolved
 
-## Running Locally with Docker Compose
+Sito dell'evento con biglietteria e pannello per gli organizzatori. Prodotto a
+catalogo **ELEFIX**: ogni sito (per primo `busthorror.com`) è un'istanza
+ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](docs/ELEFIX.md).
 
-The easiest way to run the entire GetInvolved platform (Backend, Admin Dashboard, Client Web App, and Database) is by using Docker Compose.
+| Cartella | Cosa | In produzione |
+|---|---|---|
+| `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
+| `client/` | sito pubblico, React + Vite + TS | `/` |
+| `admin/` | pannello organizzatore, React + Vite + MUI + TS | `/gestione/` |
+| `shared/` | codice comune ai due frontend (`@shared/...`) | |
 
-### Prerequisites
-- [Docker](https://docs.docker.com/get-docker/) installed on your machine
-- [Docker Compose](https://docs.docker.com/compose/install/) installed
+Comandi da Git Bash su Windows (`.venv/Scripts/python`); su Linux/macOS
+`.venv/bin/python`.
 
-### Setup
+```
+-- First time
+cp .env.example .env                                  # DEBUG=1, SQLite: va bene così in locale
+cd backend && py -3.12 -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+cd backend && .venv/Scripts/python manage.py migrate
+cd admin && npm ci
+cd client && npm ci
 
-1. Make sure you are in the root directory of the repository.
-2. Create a `.env` file in the root directory (you can use `.env.example` if available, or create the necessary environment variables for the backend and database).
-3. Run the following command to build the images and start the containers in the background:
+-- Run
+cd backend && .venv/Scripts/python manage.py runserver        # API su http://localhost:8000
+cd backend && .venv/Scripts/python manage.py run_scheduler    # job pianificati (facoltativo, altro terminale)
+cd client && npm run dev                                      # sito su http://localhost:3001
+cd admin && npm run dev                                       # pannello su http://localhost:3000/gestione/
 
-```bash
-docker-compose up -d --build
+-- Test
+cd backend && .venv/Scripts/python manage.py test backend api
+cd admin && npm run build && npx tsc --noEmit -p .
+cd client && npm run build && npx tsc --noEmit -p .
+
+-- Come in produzione, in locale (un solo server, build vere)
+cd admin && npm run build && cd ../client && npm run build && cd ..
+rm -rf backend/frontend_dist && cp -r client/dist backend/frontend_dist && cp -r admin/dist backend/frontend_dist/gestione
+cd backend && DEBUG=0 SITE_URL=http://localhost:8000 .venv/Scripts/python manage.py runserver --noreload
+# http://localhost:8000/  http://localhost:8000/gestione/  http://localhost:8000/api/health
+
+-- Database
+cd backend && .venv/Scripts/python manage.py makemigrations
+cd backend && .venv/Scripts/python manage.py migrate
+# Migrazioni solo con makemigrations, mai scritte a mano.
+# Mai modificare una migrazione già applicata in produzione: aggiungerne una nuova.
+
+-- Deploy: istanza ELEFIX (https://busthorror.com)
+# Setup una tantum, dominio e prima istanza: docs/ELEFIX.md
+# CHANGELOG.md: nuova sezione "## [vX.Y.Z] - AAAA-MM-GG" con "### Riepilogo"
+git tag vX.Y.Z
+git push --follow-tags
+# ELEFIX → prodotto getinvolved → "Sync ora" → istanza → "Aggiorna" a vX.Y.Z
+-- Log e stato (sul server ELEFIX)
+docker logs -f inst_<slug>_app
+docker exec inst_<slug>_app curl -s localhost:8000/api/health
+-- Back
+# ELEFIX fa un dump del DB prima di ogni aggiornamento e, se fallisce, torna da solo
+# all'immagine e al DB precedenti. A mano: rollback dell'aggiornamento dal portale ELEFIX,
+# oppure un nuovo tag con la correzione.
+
+-- Admin
+cd backend && .venv/Scripts/python manage.py createsuperuser                  # locale
+docker exec -it inst_<slug>_app python manage.py createsuperuser              # istanza ELEFIX
+# Pannello organizzatore: /gestione/login   Admin Django: /admin/
+
+-- Backup
+# Database: pg_dump notturno di ELEFIX, ripristino dal portale team ELEFIX.
+# Upload (/media): NON sono nel backup ELEFIX, salvarli a parte (docs/ELEFIX.md).
 ```
 
-### Accessing the Applications
+In sviluppo i due server Vite chiamano le API su `http://localhost:8000`
+(`VITE_API_URL` per cambiarlo). In produzione è tutto sulla stessa origine e
+le chiamate sono relative.
 
-Once the containers are up and running, you can access the different parts of the application at the following local addresses:
-
-- **Admin Dashboard** (for event organizers): `http://localhost:3000`
-- **Client Web App** (for ticket buyers): `http://localhost:3001`
-- **Backend API**: `http://localhost:8080`
-
-### Stopping the Applications
-
-To stop the containers, run:
-
-```bash
-docker-compose down
-```
-
-If you also want to remove the database volumes (this will delete your local database data!), run:
-```bash
-docker-compose down -v
-```
-
-## Self-Hosting with Cloudflare Tunnels (Zero Trust)
-
-If you want to host GetInvolved on your own VPS/Server and make it accessible from the internet with HTTPS (e.g., `admin.getinvolvd.com`, `www.getinvolvd.com`, `api.getinvolvd.com`) without opening firewall ports, **Cloudflare Tunnels** are the most secure and easiest way.
-
-### Prerequisites
-1.  A server (Ubuntu/Debian recommended) with Docker & Docker Compose installed.
-2.  A [Cloudflare account](https://dash.cloudflare.com/) with your domain (e.g., `getinvolvd.com`) managed by Cloudflare.
-
-### Steps
-
-1.  **Clone the repository** on your server.
-2.  **Configure `.env`**: Make sure your `.env` contains secure passwords and the appropriate API URLs. Your production `VITE_API_URL` should point to `https://api.getinvolvd.com`.
-3.  **Start the services locally** on the server:
-    ```bash
-    docker-compose up -d --build
-    ```
-4.  **Install `cloudflared`** on your server (or run it as an additional Docker container). If installing directly on Ubuntu:
-    ```bash
-    curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-    sudo dpkg -i cloudflared.deb
-    ```
-5.  **Authenticate and Create the Tunnel**:
-    ```bash
-    cloudflared tunnel login
-    cloudflared tunnel create getinvolved-tunnel
-    ```
-6.  **Route the Traffic**: Map your subdomains to the specific local ports you defined in `docker-compose.yml`.
-    ```bash
-    cloudflared tunnel route dns getinvolved-tunnel api.getinvolvd.com
-    cloudflared tunnel route dns getinvolved-tunnel admin.getinvolvd.com
-    cloudflared tunnel route dns getinvolved-tunnel www.getinvolvd.com
-    ```
-7.  **Create the Configuration File**: Create a `config.yml` (usually in `~/.cloudflared/`) pointing the domains to the localhost ports:
-    ```yaml
-    tunnel: <YOUR-TUNNEL-UUID>
-    credentials-file: /root/.cloudflared/<YOUR-TUNNEL-UUID>.json
-
-    ingress:
-      - hostname: admin.getinvolvd.com
-        service: http://localhost:3000
-      - hostname: www.getinvolvd.com
-        service: http://localhost:3001
-      - hostname: api.getinvolvd.com
-        service: http://localhost:8080
-      - service: http_status:404
-    ```
-8.  **Run the Tunnel as a Service**:
-    ```bash
-    cloudflared tunnel --config ~/.cloudflared/config.yml run getinvolved-tunnel
-    ```
-    *(Tip: install it as a system service with `sudo cloudflared service install` to make it start automatically on boot).*
-
-Now your platforms are securely accessible from the internet with automatic SSL certificates managed by Cloudflare!
+Il vecchio self-hosting con `docker-compose.yml` e sottodomini `api.`/`admin.`
+non è più supportato: vedi "File e codice legacy" in `docs/ELEFIX.md`.
