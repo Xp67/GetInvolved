@@ -82,7 +82,7 @@ L'organizzatore dell'evento e i Super Admin possono sempre tutto sul proprio eve
 | `tickets.refund` | Rimborsi | rimborsi, annullo biglietti, elenco/dettaglio ordini |
 | `tickets.sales_view` | Statistiche vendite | statistiche, elenco/dettaglio ordini |
 
-I permessi nuovi si creano da soli al `migrate` (anche sui database esistenti) e vengono dati al ruolo Super Admin. Regola di visibilità del pannello (AGENTS.md): una sezione si mostra se l'utente ha almeno uno dei suoi permessi; per esempio la sezione "Scanner" con `tickets.scan` o `tickets.manage` (o organizzatore), "Vendite" con `tickets.sales_view`, `tickets.refund` o `tickets.manage`. La lista permessi dell'utente è in `GET /api/user/profile/` come già oggi.
+I permessi nuovi si creano da soli al `migrate` (anche sui database esistenti) e vengono dati al ruolo Super Admin. Regola di visibilità del pannello (AGENTS.md): una sezione si mostra se l'utente ha almeno uno dei suoi permessi; per esempio la sezione "Scanner" con `tickets.scan` o `tickets.manage` (o organizzatore), "Ordini e rimborsi" con `tickets.refund` o `tickets.manage`, "Vendite" con `tickets.sales_view` o `tickets.manage` (le statistiche 7.6 rispondono `403` a chi ha solo `tickets.refund`; i pagamenti da rimborsare li vede comunque con 7.7). La lista permessi dell'utente è in `GET /api/user/profile/` come già oggi.
 
 ---
 
@@ -403,7 +403,10 @@ Permesso: `tickets.sales_view` (o organizzatore).
 - `sold` = biglietti validi + usati; `revenue_cents` per categoria = somma dei prezzi pagati dei biglietti venduti (al netto dei rimborsati).
 - `gross_cents` = incassato dai pagamenti principali; `net_cents` = incasso meno i rimborsi dei pagamenti principali; `refunded_cents` comprende anche i rimborsi dei pagamenti doppi.
 - `checked_in_without_fiscal` (piano B): entrati senza titolo battuto. A fine serata deve tornare a 0, o è il numero di scontrini mancanti.
-- `payment_issues`: pagamenti doppi o tardivi ancora da rimborsare (pulsante → 7.4).
+- `payment_issues`: pagamenti doppi o tardivi ancora da rimborsare (pulsante → 7.4). Lo stesso elenco c'è da solo in 7.7.
+
+### 7.7 `GET /api/biglietteria/organizer/events/<event_id>/payment-issues/`
+Permesso: `tickets.refund` **o** `tickets.sales_view` (o `tickets.manage`, o organizzatore). Solo i pagamenti doppi o tardivi da rimborsare, così chi fa i rimborsi li vede senza avere le statistiche. Risposta `200 {"payment_issues": [...]}`, stesso formato di 7.6. La sezione "Ordini e rimborsi" del pannello usa questo.
 
 ---
 

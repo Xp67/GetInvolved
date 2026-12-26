@@ -23,6 +23,8 @@ urlpatterns = [
     # Organizer
     path('organizer/events/<int:event_id>/orders/', views.EventOrdersView.as_view(), name='bigl-event-orders'),
     path('organizer/events/<int:event_id>/stats/', views.EventStatsView.as_view(), name='bigl-event-stats'),
+    path('organizer/events/<int:event_id>/payment-issues/', views.EventPaymentIssuesView.as_view(),
+         name='bigl-event-payment-issues'),
     path('organizer/orders/<uuid:public_id>/', views.OrganizerOrderDetailView.as_view(), name='bigl-org-order'),
     path('organizer/orders/<uuid:public_id>/refund/', views.OrderRefundView.as_view(), name='bigl-order-refund'),
     path('organizer/payments/<int:payment_id>/refund/', views.PaymentRefundView.as_view(), name='bigl-payment-refund'),

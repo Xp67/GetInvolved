@@ -12,7 +12,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import {
-    apiErrorMessage, getEventStats, getOrder, listOrders, refundOrder, refundPayment, resendOrderEmail, voidTicket,
+    apiErrorMessage, getOrder, getPaymentIssues, listOrders, refundOrder, refundPayment, resendOrderEmail, voidTicket,
 } from '../api';
 import type { OrganizerOrder, OrderPayment, PaymentIssue } from '../types';
 import { ConfirmDialog, EventScoped } from '../components/common';
@@ -82,17 +82,17 @@ export function OrdersView({ eventId }: { eventId: number }) {
     }, [eventId, query, status, page]);
 
     const loadIssues = useCallback(async () => {
-        const [stats, late] = await Promise.allSettled([
-            getEventStats(eventId),
+        const [issuesRes, late] = await Promise.allSettled([
+            getPaymentIssues(eventId),
             listOrders(eventId, { status: 'needs_refund', page_size: 200 }),
         ]);
-        if (stats.status === 'fulfilled') {
-            setIssues(stats.value.payment_issues || []);
+        if (issuesRes.status === 'fulfilled') {
+            setIssues(issuesRes.value || []);
             setIssuesNote('');
         } else {
             setIssues([]);
-            // Senza `tickets.sales_view` l'elenco dei pagamenti doppi non arriva (7.6)
-            setIssuesNote('Pagamenti doppi non visibili con i tuoi permessi: qui sotto solo gli ordini da rimborsare.');
+            // Rete o errore del server (con `tickets.refund` l'endpoint 7.7 risponde)
+            setIssuesNote('Pagamenti doppi non caricati: qui sotto solo gli ordini da rimborsare. Riprova più tardi.');
         }
         setNeedsRefund(late.status === 'fulfilled' ? late.value.results : []);
     }, [eventId]);

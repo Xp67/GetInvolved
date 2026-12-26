@@ -4,7 +4,7 @@
 import type { AxiosError } from 'axios';
 import api from '../api';
 import type {
-    CheckinResponse, EventStats, OrganizerOrder, Paginated, PaymentsStatus, ScannerListResponse, ScannerStats,
+    CheckinResponse, EventStats, OrganizerOrder, Paginated, PaymentIssue, PaymentsStatus, ScannerListResponse, ScannerStats,
     ScannerTicket, StripeAlert, SyncResponse, SyncScan,
 } from './types';
 import { ScannerNetworkError, type HttpResult, type ScannerApi } from './scanner/engine';
@@ -112,6 +112,11 @@ export async function resendOrderEmail(orderId: string) {
 }
 
 // --- Vendite (7.6) ------------------------------------------------------------------
+
+/** Pagamenti doppi o tardivi da rimborsare: con `tickets.refund` o `tickets.sales_view`. */
+export async function getPaymentIssues(eventId: number) {
+    return (await api.get<{ payment_issues: PaymentIssue[] }>(`${BASE}/organizer/events/${eventId}/payment-issues/`)).data.payment_issues;
+}
 
 export async function getEventStats(eventId: number) {
     return (await api.get<EventStats>(`${BASE}/organizer/events/${eventId}/stats/`)).data;

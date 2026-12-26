@@ -34,8 +34,6 @@ def event_stats(event):
     primary = PaymentRecord.objects.filter(order__event=event, kind=PaymentRecord.KIND_PRIMARY)
     gross = primary.aggregate(n=Sum('amount_cents'))['n'] or 0
     refunded = PaymentRecord.objects.filter(order__event=event).aggregate(n=Sum('refunded_cents'))['n'] or 0
-    issues = PaymentRecord.objects.filter(order__event=event).exclude(kind=PaymentRecord.KIND_PRIMARY)
-    open_issues = [p for p in issues if p.needs_refund]
     fiscal = FiscalTitle.objects.filter(ticket__category__event=event)
     active = tickets.filter(status__in=Ticket.ACTIVE_STATUSES)
 
@@ -62,8 +60,15 @@ def event_stats(event):
                 fiscal_title__status__in=[FiscalTitle.STATUS_PRINTED, FiscalTitle.STATUS_ISSUED]).count(),
         },
         'orders_by_status': dict(orders.values_list('status').annotate(n=Count('id'))),
-        'payment_issues': [{
-            'payment_id': p.id, 'order_id': str(p.order.public_id), 'order_reference': p.order.reference,
-            'kind': p.kind, 'amount_cents': p.amount_cents, 'refunded_cents': p.refunded_cents,
-        } for p in open_issues],
+        'payment_issues': payment_issues(event),
     }
+
+
+def payment_issues(event):
+    """Duplicate or late payments still to refund (refund each with organizer/payments/<id>/refund/)."""
+    issues = (PaymentRecord.objects.filter(order__event=event).exclude(kind=PaymentRecord.KIND_PRIMARY)
+              .select_related('order').order_by('id'))
+    return [{
+        'payment_id': p.id, 'order_id': str(p.order.public_id), 'order_reference': p.order.reference,
+        'kind': p.kind, 'amount_cents': p.amount_cents, 'refunded_cents': p.refunded_cents,
+    } for p in issues if p.needs_refund]

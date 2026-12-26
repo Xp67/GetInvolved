@@ -112,6 +112,29 @@ class RefundTests(TicketingFixture, TestCase):
         self.assertEqual(self.order.status, Order.STATUS_PAID)
         self.assertEqual(self.order.refunded_cents, 0)
 
+    def test_payment_issues_visible_to_who_can_refund(self):
+        self.pay(self.order, intent='pi_doppio')
+        dup = PaymentRecord.objects.get(payment_intent_id='pi_doppio')
+        url = f'/api/biglietteria/organizer/events/{self.event.id}/payment-issues/'
+        cashier = make_user('cassa')
+        grant(cashier, Perms.TICKETS_REFUND)
+        self.api.force_authenticate(cashier)
+        res = self.api.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([(i['payment_id'], i['kind']) for i in res.data['payment_issues']],
+                         [(dup.id, PaymentRecord.KIND_DUPLICATE)])
+        # stats stay reserved to tickets.sales_view
+        self.assertEqual(self.api.get(f'/api/biglietteria/organizer/events/{self.event.id}/stats/').status_code, 403)
+        viewer = make_user('analista')
+        grant(viewer, Perms.TICKETS_SALES_VIEW)
+        self.api.force_authenticate(viewer)
+        self.assertEqual(self.api.get(url).status_code, 200)
+        for user in (make_user('porta'), None):
+            if user:
+                grant(user, Perms.TICKETS_SCAN)
+            self.api.force_authenticate(user)
+            self.assertIn(self.api.get(url).status_code, (401, 403))
+
     def test_refund_needs_refund_order(self):
         from biglietteria.tests.helpers import expire
         res, _ = self.checkout(self.pre1, 3)

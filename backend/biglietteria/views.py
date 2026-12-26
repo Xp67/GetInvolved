@@ -358,6 +358,17 @@ class EventStatsView(APIView):
         return Response(stats.event_stats(event))
 
 
+class EventPaymentIssuesView(APIView):
+    """Payments to refund (duplicate/late): who can refund them must see them."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, event_id):
+        event = get_object_or_404(Event, pk=event_id)
+        if not (can_refund(request.user, event) or can_view_sales(request.user, event)):
+            return _forbidden()
+        return Response({'payment_issues': stats.payment_issues(event)})
+
+
 # --- Scanner --------------------------------------------------------------------
 
 def _scanner_event(request, event_id):
