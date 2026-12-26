@@ -220,13 +220,21 @@ def discounted_orders_count(profile, event):
     ).count()
 
 
-def discount_available(rule, profile):
-    """True if the rule gives a discount and this PR's code has not used up its discounted orders."""
+def discount_available(rule, profile, lock=False):
+    """True if the rule gives a discount and this PR's code has not used up its discounted orders.
+
+    lock=True (checkout, inside its transaction): the PR profile row is locked before
+    counting, so two checkouts with the same code at once can't both take the last
+    discounted order. The checkout also holds the event lock; this one makes the cap safe
+    on its own, whatever the caller locks.
+    """
     if rule.discount_type == PrEventRule.DISCOUNT_NONE or rule.discount_value <= 0:
         return False
-    if rule.max_discounted_orders_per_pr and \
-            discounted_orders_count(profile, rule.event) >= rule.max_discounted_orders_per_pr:
-        return False
+    if rule.max_discounted_orders_per_pr:
+        if lock and transaction.get_connection().in_atomic_block:
+            PrProfile.objects.select_for_update().filter(pk=profile.pk).exists()
+        if discounted_orders_count(profile, rule.event) >= rule.max_discounted_orders_per_pr:
+            return False
     return True
 
 
@@ -291,7 +299,7 @@ def resolve_codice_pr(codice, evento, *, subtotal_cents=0, buyer=None, lines=Non
     if reason:
         return PrResolution(valid=False, message=REASON_MESSAGES[reason], reason=reason)
     discount = 0
-    if lines and discount_available(rule, profile):
+    if lines and discount_available(rule, profile, lock=True):
         discount = compute_discount(rule, lines)
     return PrResolution(valid=True, reference=profile.reference, discount_cents=min(discount, subtotal_cents))
 

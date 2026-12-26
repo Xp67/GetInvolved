@@ -137,3 +137,27 @@ class ConcurrencyTests(TransactionTestCase):
         self.assertEqual((order.status, order.tickets.count()), (Order.STATUS_PAID, 2))
         self.assertEqual(PaymentRecord.objects.filter(order=order).count(), 1)
         self.assertEqual(GatewayEvent.objects.count(), 1)
+
+    def test_pr_discount_cap_holds_with_parallel_checkouts(self):
+        from pr import services as pr_services
+        from pr.models import PrEventRule
+
+        # A category outside the band group, room for everyone
+        free = TicketCategory.objects.create(event=self.event, name='Privé', price=Decimal('20'), total_quantity=50)
+        self.event.legal_capacity = 0
+        self.event.save()
+        promoter = make_user('promoter')
+        pr_services.join(promoter, accept_terms=True, nickname='Lupetta')
+        pr_services.change_code(promoter, 'LUPA10')
+        PrEventRule.objects.create(event=self.event, enabled=True, discount_type=PrEventRule.DISCOUNT_PERCENT,
+                                   discount_value=Decimal('10'), commission_cents=100, max_discounted_orders_per_pr=1)
+
+        def buy(i):
+            order, _ = services.create_order(self.buyers[i], self.event.id,
+                                             [services.ItemRequest(free.id, 1, [f'Ospite {i}'])],
+                                             str(uuid.uuid4()), codice_pr='LUPA10')
+            return order.discount_cents
+
+        discounts = _run_parallel(buy, THREADS)
+        self.assertEqual(sum(1 for d in discounts if d > 0), 1, discounts)
+        self.assertEqual(Order.objects.filter(discount_cents__gt=0).count(), 1)
