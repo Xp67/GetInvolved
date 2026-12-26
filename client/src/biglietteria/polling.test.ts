@@ -55,6 +55,16 @@ describe('pollOrderUntilFinal', () => {
         expect(calls).toBe(3);
     });
 
+    it('stopWhen: pagamento rifiutato, l’ordine resta pending con l’errore', async () => {
+        let calls = 0;
+        const r = await pollOrderUntilFinal(async () => {
+            calls++;
+            return { ...order('pending'), last_payment_error: calls >= 2 ? 'Carta rifiutata' : '' } as Order;
+        }, { ...fakeClock(), stopWhen: (o) => !!o.last_payment_error });
+        expect(r.outcome).toBe('stopped');
+        expect(calls).toBe(2);
+    });
+
     it('si interrompe con AbortSignal', async () => {
         const ctrl = new AbortController();
         let calls = 0;

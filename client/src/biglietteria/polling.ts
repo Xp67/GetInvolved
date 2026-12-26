@@ -17,6 +17,8 @@ export interface PollOptions {
     timeoutMs?: number;
     signal?: AbortSignal;
     onUpdate?: (order: Order) => void;
+    /** Ferma l'attesa anche senza stato finale (es. pagamento rifiutato: l'ordine resta `pending` con `last_payment_error`). */
+    stopWhen?: (order: Order) => boolean;
     /** Per i test. */
     sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
     now?: () => number;
@@ -26,6 +28,8 @@ export type PollResult =
     | { outcome: 'final'; order: Order }
     /** Ancora `pending` allo scadere del tempo: "pagamento in verifica". */
     | { outcome: 'timeout'; order: Order | null }
+    /** `stopWhen` ha detto basta. */
+    | { outcome: 'stopped'; order: Order }
     | { outcome: 'aborted'; order: Order | null };
 
 function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -59,6 +63,7 @@ export async function pollOrderUntilFinal(
             if (opts.signal?.aborted) return { outcome: 'aborted', order: last };
             opts.onUpdate?.(order);
             if (isFinalStatus(order.status)) return { outcome: 'final', order };
+            if (opts.stopWhen?.(order)) return { outcome: 'stopped', order };
         } catch {
             // errore temporaneo: si riprova
         }

@@ -7,6 +7,12 @@ import '@fontsource/roboto/300.css';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
+// --- biglietteria ---
+import { capturePrFromLocation } from './biglietteria/prCode';
+
+// Link dei PR (`?pr=CODICE`): salva il codice e lo toglie dall'URL prima che parta il router.
+capturePrFromLocation();
+// --- fine biglietteria ---
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
