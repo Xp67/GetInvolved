@@ -186,41 +186,7 @@ class ValidazioneTest(Base):
         self.assertEqual(r.json()["codice"], "nickname_mancante")
 
 
-class ZuccoTest(Base):
-    def setUp(self):
-        super().setUp()
-        self.gioco.verificatore = "zucco"
-        self.gioco.versione_regole = "6"
-        self.gioco.durata_min_s = 3
-        self.gioco.save()
-
-    def dati_zucco(self, seme, **altro):
-        return {"versione": 6, "seed": seme, "tick": 600, "input": [[10, "salto"], [300, "giu"]], "punteggio": 100, "caramelle": 4, "prova": False, **altro}
-
-    def test_partita_coerente(self):
-        dati = self.avvia()
-        self.invecchia(dati, 15)
-        r = self.invia(dati, punteggio=100, caramelle=4, dati=self.dati_zucco(dati["seme"]))
-        self.assertEqual(r.status_code, 200, r.content)
-        self.assertFalse(r.json()["verificata"])  # il rigioco con sim.js non c'è ancora
-
-    def test_seme_diverso(self):
-        dati = self.avvia()
-        self.invecchia(dati, 15)
-        r = self.invia(dati, punteggio=100, caramelle=4, dati=self.dati_zucco(dati["seme"] + 1))
-        self.assertEqual(r.json()["codice"], "seme")
-
-    def test_tick_oltre_il_tempo_passato(self):
-        dati = self.avvia()
-        self.invecchia(dati, 15)
-        r = self.invia(dati, punteggio=100, caramelle=4, dati=self.dati_zucco(dati["seme"], tick=60 * 120))
-        self.assertEqual(r.json()["codice"], "durata")
-
-    def test_versione_vecchia(self):
-        dati = self.avvia()
-        self.invecchia(dati, 15)
-        r = self.invia(dati, punteggio=100, caramelle=4, dati=self.dati_zucco(dati["seme"], versione=5))
-        self.assertEqual(r.json()["codice"], "versione")
+# I controlli di Zucco, con il rigioco della partita, sono in test_zucco.py.
 
 
 class LimitiTest(Base):

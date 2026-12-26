@@ -28,6 +28,18 @@ PREDEFINITI = {
     "FUSO_SETTIMANA": "Europe/Rome",
     # Posizioni massime chieste alla classifica.
     "CLASSIFICA_MAX_N": 100,
+    # Rigioco delle partite sul server (oggi solo Zucco, con Node: verificatori/zucco/).
+    # Spento, o con Node assente o in errore, le partite restano valide ma non verificate.
+    "RIGIOCO_ATTIVO": True,
+    # Percorso di node; None = quello nel PATH.
+    "RIGIOCO_NODE": None,
+    # Secondi massimi per rigiocare una partita (12 minuti di gioco costano una decina di millisecondi).
+    "RIGIOCO_TIMEOUT_S": 5,
+    # Byte massimi della richiesta a Node (seme, input, versione).
+    "RIGIOCO_MAX_BYTE": 256 * 1024,
+    # Slug dei giochi in cui solo le partite verificate entrano in classifica (premi).
+    # Le altre restano valide e contano per gli obiettivi di comunità. Es. ["zucco"].
+    "VERIFICA_OBBLIGATORIA": [],
 }
 
 
