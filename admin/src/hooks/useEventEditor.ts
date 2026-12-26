@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
 import type { LocationData } from "../components/AddressAutocomplete";
-import { Html5QrcodeScanner } from "html5-qrcode";
 
 interface SnackbarState {
     open: boolean;
@@ -36,14 +35,13 @@ export function useEventEditor(id: string | undefined) {
     const [posterImage, setPosterImage] = useState<File | null>(null);
     const [heroImage, setHeroImage] = useState<File | null>(null);
     const [organizerLogo, setOrganizerLogo] = useState<File | null>(null);
+    // --- biglietteria --- (capienza legale, 0 = nessun limite; massimo biglietti per ordine)
+    const [legalCapacity, setLegalCapacity] = useState("0");
+    const [maxTicketsPerOrder, setMaxTicketsPerOrder] = useState("6");
+    // --- fine biglietteria ---
 
-    // Ticket categories & attendees
+    // Ticket categories (lo scanner sta in pages/sections/CheckIn.tsx, API nuove della biglietteria)
     const [categories, setCategories] = useState<any[]>([]);
-    const [attendees, setAttendees] = useState<any[]>([]);
-
-    // QR scanner
-    const [scannerOpen, setScannerOpen] = useState(false);
-    const scannerRef = useRef<any>(null);
 
     // Snackbar
     const [snackbar, setSnackbar] = useState<SnackbarState>({
@@ -55,7 +53,6 @@ export function useEventEditor(id: string | undefined) {
     useEffect(() => {
         fetchUser();
         fetchEvent();
-        fetchAttendees();
     }, [id]);
 
     const fetchUser = async () => {
@@ -85,20 +82,12 @@ export function useEventEditor(id: string | undefined) {
             setBackgroundColor(d.background_color || "#FFFFFF");
             setTicketClauses(d.ticket_clauses || "");
             setCategories(d.ticket_categories || []);
+            setLegalCapacity(String(d.legal_capacity ?? 0));
+            setMaxTicketsPerOrder(String(d.max_tickets_per_order ?? 6));
         } catch {
             setSnackbar({ open: true, message: "Errore nel caricamento dell'evento", severity: "error" });
         } finally {
             setLoading(false);
-        }
-    };
-
-    const fetchAttendees = async () => {
-        if (!id) return;
-        try {
-            const res = await api.get(`/api/tickets/event/${id}/`);
-            setAttendees(res.data);
-        } catch (err) {
-            console.error("Error fetching attendees", err);
         }
     };
 
@@ -126,6 +115,8 @@ export function useEventEditor(id: string | undefined) {
             if (endTime) formData.append("end_time", endTime);
             formData.append("background_color", backgroundColor);
             formData.append("ticket_clauses", ticketClauses);
+            if (legalCapacity !== "") formData.append("legal_capacity", legalCapacity);
+            if (maxTicketsPerOrder !== "") formData.append("max_tickets_per_order", maxTicketsPerOrder);
             if (posterImage) formData.append("poster_image", posterImage);
             if (heroImage) formData.append("hero_image", heroImage);
             if (organizerLogo) formData.append("organizer_logo", organizerLogo);
@@ -211,43 +202,6 @@ export function useEventEditor(id: string | undefined) {
         }
     };
 
-    const validateTicket = async (codeOrId: string | number, isCode = true) => {
-        try {
-            const payload = isCode ? { ticket_code: codeOrId } : { ticket_id: codeOrId };
-            const res = await api.post("/api/tickets/validate/", payload);
-            setSnackbar({
-                open: true,
-                message: res.data.message + " per " + res.data.owner_name,
-                severity: "success",
-            });
-            fetchAttendees();
-            if (scannerOpen) stopScanner();
-        } catch (err: any) {
-            setSnackbar({
-                open: true,
-                message: err.response?.data?.error || "Errore nella validazione",
-                severity: "error",
-            });
-        }
-    };
-
-    const startScanner = () => {
-        setScannerOpen(true);
-        setTimeout(() => {
-            const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
-            scanner.render(
-                (decodedText: string) => { scanner.clear(); validateTicket(decodedText, true); },
-                () => {}
-            );
-            scannerRef.current = scanner;
-        }, 100);
-    };
-
-    const stopScanner = () => {
-        if (scannerRef.current) scannerRef.current.clear();
-        setScannerOpen(false);
-    };
-
     return {
         // State
         loading, saving, user, event,
@@ -263,9 +217,9 @@ export function useEventEditor(id: string | undefined) {
         posterImage, setPosterImage,
         heroImage, setHeroImage,
         organizerLogo, setOrganizerLogo,
+        legalCapacity, setLegalCapacity,
+        maxTicketsPerOrder, setMaxTicketsPerOrder,
         categories,
-        attendees,
-        scannerOpen,
         snackbar, setSnackbar,
         // Actions
         fetchEvent,
@@ -275,9 +229,6 @@ export function useEventEditor(id: string | undefined) {
         handleArchive,
         handleForceStatus,
         handleDeleteCategory,
-        validateTicket,
-        startScanner,
-        stopScanner,
         navigate,
     };
 }

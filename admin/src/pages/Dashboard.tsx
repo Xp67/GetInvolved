@@ -19,13 +19,14 @@ function Dashboard() {
     const navigate = useNavigate();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const [currentSection, setCurrentSection] = useState('eventi');
+    const [searchParams] = useSearchParams();
+    // ?section= apre una sezione precisa (es. pagamenti dal link nelle email di Stripe)
+    const [currentSection, setCurrentSection] = useState(searchParams.get('section') || 'eventi');
     const [user, setUser] = useState<AppUser | null>(null);
     const [loading, setLoading] = useState(true);
 
     // Event state for events section (passed as props)
     const [events, setEvents] = useState<any[]>([]);
-    const [searchParams] = useSearchParams();
     const [eventFilter, setEventFilter] = useState(searchParams.get('filter') || 'active');
 
     const config = DashboardConfig(user);
@@ -35,6 +36,13 @@ function Dashboard() {
     useEffect(() => {
         fetchUser();
     }, []);
+
+    // Sezione non visibile con i permessi dell'utente: si passa alla prima visibile
+    useEffect(() => {
+        if (loading || !user) return;
+        const visible = config.filter(s => s.show);
+        if (visible.length && !visible.some(s => s.id === currentSection)) setCurrentSection(visible[0].id);
+    }, [loading, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (currentSection === 'eventi') {

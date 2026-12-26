@@ -39,5 +39,23 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'pr.manage'
         ],
         // --- fine programma PR ---
+        // --- biglietteria ---
+        // L'organizzatore dell'evento le vede comunque dentro "Gestione Evento".
+        scanner: [
+            'tickets.scan',
+            'tickets.manage'
+        ],
+        ordini: [
+            'tickets.refund',
+            'tickets.manage'
+        ],
+        vendite: [
+            'tickets.sales_view',
+            'tickets.manage'
+        ],
+        pagamenti: [
+            'payments.manage'
+        ]
+        // --- fine biglietteria ---
     }
 };

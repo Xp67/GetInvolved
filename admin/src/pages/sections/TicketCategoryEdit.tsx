@@ -22,6 +22,10 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
     const [price, setPrice] = useState('');
     const [totalQty, setTotalQty] = useState('');
     const [description, setDescription] = useState('');
+    // --- biglietteria --- fasce in sequenza (docs/API_BIGLIETTERIA.md, sezione 1)
+    const [tierGroup, setTierGroup] = useState('');
+    const [sortOrder, setSortOrder] = useState('0');
+    // --- fine biglietteria ---
 
     const [startDate, setStartDate] = useState('');
     const [startTime, setStartTime] = useState('');
@@ -44,6 +48,8 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
             setPrice(category.price || '');
             setTotalQty(category.total_quantity || '');
             setDescription(category.description || '');
+            setTierGroup(category.tier_group || '');
+            setSortOrder(String(category.sort_order ?? 0));
             setStartDate(category.sale_start_date || '');
             setStartTime(category.sale_start_time ? category.sale_start_time.substring(0, 5) : '');
             setEndDate(category.sale_end_date || '');
@@ -78,6 +84,8 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
             formData.append('price', price);
             formData.append('total_quantity', totalQty);
             formData.append('description', description);
+            formData.append('tier_group', tierGroup.trim());
+            formData.append('sort_order', sortOrder === '' ? '0' : sortOrder);
 
             if (startDate) formData.append('sale_start_date', startDate);
             // Default time to 00:00 if date is provided but no time
@@ -183,6 +191,43 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
                             </Grid>
                         </CardContent>
                     </Card>
+
+                    {/* --- biglietteria --- */}
+                    <Card variant="outlined" sx={{ mb: 3, borderRadius: 3 }}>
+                        <CardContent>
+                            <Typography variant="h6" fontWeight="bold" gutterBottom>Fasce di prezzo</Typography>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                                I biglietti con lo stesso gruppo sono fasce in sequenza (es. Early bird, Prevendita 1, Prevendita 2):
+                                se ne vende una alla volta, nell'ordine indicato. Quando una fascia finisce i posti o la sua data
+                                di fine vendita passa, parte da sola la successiva. Lascia il gruppo vuoto per un biglietto
+                                indipendente (es. Privé).
+                            </Typography>
+                            <Grid container spacing={2} sx={{ mt: 1 }}>
+                                <Grid size={{ xs: 12, sm: 8 }}>
+                                    <AppTextField
+                                        label="Gruppo di fasce (facoltativo)"
+                                        value={tierGroup}
+                                        onChange={(e: any) => setTierGroup(e.target.value)}
+                                        placeholder="es. ingresso"
+                                        inputProps={{ maxLength: 50 }}
+                                        fullWidth
+                                    />
+                                </Grid>
+                                <Grid size={{ xs: 12, sm: 4 }}>
+                                    <AppTextField
+                                        label="Ordine"
+                                        type="number"
+                                        value={sortOrder}
+                                        onChange={(e: any) => setSortOrder(e.target.value)}
+                                        helperText="1 = prima fascia"
+                                        inputProps={{ min: 0, step: 1 }}
+                                        fullWidth
+                                    />
+                                </Grid>
+                            </Grid>
+                        </CardContent>
+                    </Card>
+                    {/* --- fine biglietteria --- */}
 
                     <Card variant="outlined" sx={{ borderRadius: 3 }}>
                         <CardContent>

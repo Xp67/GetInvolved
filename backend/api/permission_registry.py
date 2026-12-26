@@ -39,6 +39,9 @@ class Perms:
     # --- programma PR ---
     PR_MANAGE = 'pr.manage'
     # --- fine programma PR ---
+    # --- Pagamenti (biglietteria: collegamento Stripe Connect) ---
+    PAYMENTS_MANAGE = 'payments.manage'
+    # --- fine Pagamenti ---
 
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
@@ -80,6 +83,11 @@ PERMISSION_SEED = [
         ('Gestione PR, regole e pagamenti', Perms.PR_MANAGE),
     ]),
     # --- fine programma PR ---
+    # --- Pagamenti (biglietteria) ---
+    ('Pagamenti', [
+        ('Gestione pagamenti (Stripe)', Perms.PAYMENTS_MANAGE),
+    ]),
+    # --- fine Pagamenti ---
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
     ]),

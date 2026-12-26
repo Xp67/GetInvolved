@@ -37,6 +37,10 @@ interface GeneralInfoProps {
     setHeroImage: (val: File | null) => void;
     organizerLogo: File | null;
     setOrganizerLogo: (val: File | null) => void;
+    legalCapacity?: string;
+    setLegalCapacity?: (val: string) => void;
+    maxTicketsPerOrder?: string;
+    setMaxTicketsPerOrder?: (val: string) => void;
     handleEventSubmit: (e: React.FormEvent) => void;
     saving: boolean;
     handlePublish: () => void;
@@ -50,6 +54,7 @@ export default function GeneralInfo({
     eventDate, setEventDate, startTime, setStartTime, endTime, setEndTime,
     backgroundColor, setBackgroundColor, ticketClauses, setTicketClauses,
     posterImage, setPosterImage, heroImage, setHeroImage, organizerLogo, setOrganizerLogo,
+    legalCapacity = '0', setLegalCapacity = () => {}, maxTicketsPerOrder = '6', setMaxTicketsPerOrder = () => {},
     handleEventSubmit, saving, handlePublish, handleArchive, handleForceStatus
 }: GeneralInfoProps) {
     const isLocked = event?.status === 'CONCLUDED' || event?.status === 'ARCHIVED';
@@ -153,6 +158,24 @@ export default function GeneralInfo({
                     <Typography variant="body2" color="text.secondary">{event?.google_wallet_class_id || 'Verrà generato al salvataggio'}</Typography>
                 </Grid>
             </Grid>
+
+            {/* --- biglietteria --- */}
+            <Typography variant="h6" sx={{ mt: 4, mb: 1 }}>Vendita biglietti</Typography>
+            <Grid container spacing={3}>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <AppTextField id="event-legal-capacity-input" fullWidth type="number" label="Capienza legale"
+                        value={legalCapacity} onChange={(e: any) => setLegalCapacity(e.target.value)} disabled={isLocked}
+                        inputProps={{ min: 0, step: 1 }}
+                        helperText="Massimo di persone ammesse dal locale, su tutte le fasce insieme. 0 = nessun limite." />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <AppTextField id="event-max-per-order-input" fullWidth type="number" label="Biglietti massimi per ordine"
+                        value={maxTicketsPerOrder} onChange={(e: any) => setMaxTicketsPerOrder(e.target.value)} disabled={isLocked}
+                        inputProps={{ min: 1, step: 1 }}
+                        helperText="Quanti biglietti può comprare una persona in un solo acquisto." />
+                </Grid>
+            </Grid>
+            {/* --- fine biglietteria --- */}
 
             {/* Ticket Clauses */}
             <Typography variant="h6" sx={{ mt: 4, mb: 2 }}>Clausole Biglietto</Typography>

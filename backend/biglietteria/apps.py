@@ -2,6 +2,10 @@ from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 
 
+# Categories of PERMISSION_SEED this app owns (Pagamenti: payments.manage, Stripe Connect).
+SEEDED_CATEGORIES = ('Biglietti', 'Pagamenti')
+
+
 def seed_ticketing_permissions(sender, **kwargs):
     """Create the ticketing permissions on databases migrated before they existed.
 
@@ -12,7 +16,7 @@ def seed_ticketing_permissions(sender, **kwargs):
     from api.permission_registry import PERMISSION_SEED
 
     for category_name, perms in PERMISSION_SEED:
-        if category_name != 'Biglietti':
+        if category_name not in SEEDED_CATEGORIES:
             continue
         category, _ = PermissionCategory.objects.get_or_create(name=category_name)
         for display_name, codename in perms:
