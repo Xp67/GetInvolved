@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'whitenoise.runserver_nostatic',
     'django_apscheduler',
+    'giochi',
 ]
 
 MIDDLEWARE = [
@@ -182,3 +183,17 @@ AUTH_USER_MODEL = 'api.User'
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+# --- giochi ---
+# Classifiche e obiettivo di comunità dei giochi (app giochi). Valori predefiniti e
+# spiegazioni in giochi/conf.py; qui solo quello che si vuole cambiare.
+GIOCHI = {
+    "LIMITI": {
+        "avvio_utente": "20/min",
+        "avvio_ip": "60/min",
+        "risultato_utente": "20/min",
+        "risultato_ip": "60/min",
+    },
+    "FUSO_SETTIMANA": "Europe/Rome",
+}
+# --- fine giochi ---
