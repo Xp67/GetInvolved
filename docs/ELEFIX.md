@@ -444,6 +444,29 @@ Backup: lo fa ELEFIX (`pg_dump` notturno, ripristino dal portale team). **Il
 volume media non è nel backup ELEFIX**: locandine e loghi vanno salvati a parte
 (TODO: copia periodica di `inst_<slug>_media`).
 
+## Noti, da valutare
+
+Problemi minori trovati nella revisione di sicurezza e correttezza, lasciati
+così di proposito (nessuno blocca la vendita):
+
+- **Rimborso parziale dalla dashboard Stripe:** `refunds.apply_gateway_refund`
+  aggiorna gli importi ma non sa quali biglietti sono rimborsati, quindi non
+  annulla biglietti né storna le provvigioni PR. Un rimborso totale le storna.
+  I rimborsi vanno fatti dal pannello (Ordini e rimborsi), che sa quali
+  biglietti annullare.
+- **Regola dello sconto PR letta all'emissione:** il totale dell'ordine è
+  fissato al checkout, ma la ripartizione dello sconto sui singoli biglietti
+  (`pr.discount_categories`) usa la regola com'è quando arriva il pagamento.
+  Se l'organizzatore cambia le fasce scontate nei 30 minuti di mezzo cambiano
+  solo i prezzi per biglietto (e quindi i rimborsi parziali per biglietto),
+  non quanto si è pagato.
+- **Nessuna Content-Security-Policy:** le due SPA, il widget ELEFIX e
+  Stripe.js andrebbero elencati in una CSP; oggi ci sono solo `nosniff`,
+  `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` e HSTS.
+- **Id dell'organizzatore nell'API pubblica:** `GET /api/event/public/<id>/`
+  espone `organizer` (id numerico) e `organizer_name`. Nessun altro dato
+  personale, ma l'id non serve al sito.
+
 ## File e codice legacy
 
 Restano nel repo ma ELEFIX non li usa: `docker-compose.yml` (vecchio
