@@ -203,7 +203,7 @@ def _env_list(name, default=""):
 
 
 # ELEFIX inietta DJANGO_ENV=prod in ogni istanza.
-DJANGO_ENV = os.getenv("DJANGO_ENV", "dev").strip().lower()
+DJANGO_ENV = (os.getenv("DJANGO_ENV") or "dev").strip().lower()
 IS_PRODUCTION = DJANGO_ENV in ("prod", "production")
 
 # Falso se manca: in sviluppo si mette DEBUG=1 nel .env.
@@ -222,8 +222,8 @@ ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS") or (["*"] if DEBUG else ["localhost",
 # URL pubblica canonica (dominio personalizzato se attivo, altrimenti il
 # subdominio ELEFIX). Serve per canonical, og:url e link assoluti.
 SITE_URL = os.getenv("SITE_URL", "").strip().rstrip("/")
-SITE_URL_MODE = os.getenv("SITE_URL_MODE", "subdomain")
-SITE_URL_STATUS = os.getenv("SITE_URL_STATUS", "active")
+SITE_URL_MODE = os.getenv("SITE_URL_MODE") or "subdomain"
+SITE_URL_STATUS = os.getenv("SITE_URL_STATUS") or "active"
 
 # ELEFIX non inietta CSRF_TRUSTED_ORIGINS: se manca la si ricava da SITE_URL,
 # CORS_ALLOWED_ORIGINS e dagli host pubblici di ALLOWED_HOSTS.
@@ -259,14 +259,14 @@ SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)
 SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=False)
 # HSTS breve di default (si torna indietro in un'ora); da alzare quando il
 # dominio è stabile.
-SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0" if DEBUG else "3600"))
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS") or ("0" if DEBUG else "3600"))
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Il pannello mostra l'anteprima della pagina evento in un iframe della stessa origine.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 
 if DB_NAME:
     DATABASES["default"]["PORT"] = DB_PORT or "5432"
-    DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE", "60"))
+    DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE") or "60")
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
     DATABASES["default"].setdefault("OPTIONS", {})["connect_timeout"] = 5
 
@@ -281,13 +281,13 @@ if CACHE_URL:
 
 # Media: ELEFIX monta il volume persistente su services.app.media_path
 # (elefix.yaml: /app/backend/media, che è BASE_DIR/media nel container).
-MEDIA_ROOT = os.getenv("MEDIA_ROOT", MEDIA_ROOT)
+MEDIA_ROOT = os.getenv("MEDIA_ROOT") or MEDIA_ROOT
 STATIC_URL = "/static/"
 
 # Build Vite servite da Django: client in FRONTEND_DIST_DIR, pannello in
 # FRONTEND_DIST_DIR/gestione. WhiteNoise serve i file, le view in
 # backend/spa.py servono index.html (fallback delle SPA e meta per i social).
-FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR", str(BASE_DIR / "frontend_dist")))
+FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR") or (BASE_DIR / "frontend_dist"))
 ADMIN_SPA_PREFIX = "gestione"
 if FRONTEND_DIST_DIR.is_dir():
     WHITENOISE_ROOT = str(FRONTEND_DIST_DIR)
@@ -305,7 +305,7 @@ WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
 # Testi per titolo e anteprime social (backend/spa.py). Variabili dichiarate in
 # elefix.yaml, valori per busthorror.com in extra_env dell'istanza.
 SITE_NAME = os.getenv("SITE_NAME") or os.getenv("ELEFIX_INSTANCE_DISPLAY_NAME") or "GetInvolved"
-SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION", "Scopri gli eventi e compra il tuo biglietto.")
+SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Scopri gli eventi e compra il tuo biglietto."
 SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
 
 # Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
@@ -313,8 +313,8 @@ ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")
 ELEFIX_PUBLIC_BASE_URL = os.getenv("ELEFIX_PUBLIC_BASE_URL", "").rstrip("/") or ELEFIX_BASE_URL
 ELEFIX_INSTANCE_SLUG = os.getenv("ELEFIX_INSTANCE_SLUG", "")
 ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv("ELEFIX_INSTANCE_AUTH_TOKEN", "")
-ELEFIX_ENVIRONMENT = os.getenv("ELEFIX_ENVIRONMENT", "production")
-APP_VERSION = os.getenv("APP_VERSION", "dev")
+ELEFIX_ENVIRONMENT = os.getenv("ELEFIX_ENVIRONMENT") or "production"
+APP_VERSION = os.getenv("APP_VERSION") or "dev"
 WIDGET_SRC = os.getenv("WIDGET_SRC", "")
 WIDGET_ENDPOINT = os.getenv("WIDGET_ENDPOINT", "")
 WIDGET_TOKEN = os.getenv("WIDGET_TOKEN", "")
@@ -326,7 +326,7 @@ ELEFIX_EMAIL_ENABLED = os.getenv("ELEFIX_EMAIL_ENABLED", "0") == "1"
 EMAIL_NOTIFICATIONS_ENABLED = os.getenv("EMAIL_NOTIFICATIONS_ENABLED", "0") == "1"
 EMAIL_NOTIFICATIONS_SUBSCRIBE_URL = os.getenv("EMAIL_NOTIFICATIONS_SUBSCRIBE_URL", "")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_PORT = int(os.getenv("EMAIL_PORT") or "587")
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
@@ -353,7 +353,7 @@ SCHEDULER_IN_PROCESS = _env_bool("SCHEDULER_IN_PROCESS", default=False)
 
 # Log su stdout: ELEFIX li mostra con `docker logs inst_<slug>_app` e nel
 # portale. Senza questo, con DEBUG spento gli errori 500 non finiscono nei log.
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_LEVEL = (os.getenv("LOG_LEVEL") or "INFO").upper()
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -381,7 +381,7 @@ if SENTRY_DSN:
         dsn=SENTRY_DSN,
         environment=os.getenv("SENTRY_ENVIRONMENT", ELEFIX_ENVIRONMENT),
         release=APP_VERSION,
-        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0")),
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE") or "0"),
         send_default_pii=False,
     )
 # --- fine produzione ELEFIX ---
