@@ -210,12 +210,13 @@ def meta_tags(meta: dict) -> str:
         ]
     if meta.get("noindex"):
         tags.append('<meta name="robots" content="noindex" />')
-    return "\n    ".join(tags)
+    return "\n  ".join(tags)
 
 
 _TITLE_RE = re.compile(r"<title>.*?</title>\s*", re.IGNORECASE | re.DOTALL)
 _DESCRIPTION_RE = re.compile(r"<meta\s+name=[\"']description[\"'][^>]*>\s*", re.IGNORECASE)
 _HEAD_RE = re.compile(r"<head[^>]*>", re.IGNORECASE)
+_CHARSET_RE = re.compile(r"<meta\s+charset=[^>]*>", re.IGNORECASE)
 
 
 def inject_head(html: str, head_start: str = "", head_end: str = "") -> str:
@@ -223,7 +224,9 @@ def inject_head(html: str, head_start: str = "", head_end: str = "") -> str:
     html = _TITLE_RE.sub("", html, count=1)
     html = _DESCRIPTION_RE.sub("", html, count=1)
     if head_start:
-        html = _HEAD_RE.sub(lambda m: f"{m.group(0)}\n    {head_start}", html, count=1)
+        # Subito dopo <meta charset>, che deve restare il primo tag di <head>.
+        anchor = _CHARSET_RE if _CHARSET_RE.search(html) else _HEAD_RE
+        html = anchor.sub(lambda m: f"{m.group(0)}\n  {head_start}", html, count=1)
     if head_end:
         html = html.replace("</head>", f"  {head_end}\n</head>", 1)
     return html
@@ -275,6 +278,6 @@ def admin_spa(request, *args, **kwargs):
         return _missing_build("admin")
     head = (
         f"<title>Gestione · {escape(settings.SITE_NAME)}</title>\n"
-        '    <meta name="robots" content="noindex" />'
+        '  <meta name="robots" content="noindex" />'
     )
     return _html_response(inject_head(html, head_start=head, head_end=widget_tag()))

@@ -1,0 +1,236 @@
+"""Test dell'integrazione ELEFIX: healthcheck, SPA, anteprime social, email, job."""
+import datetime
+import json
+import shutil
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from django.core import mail
+from django.core.management import call_command
+from django.test import RequestFactory, TestCase, override_settings
+
+from api.models import Event, User
+from backend import spa
+from backend.middleware import ForwardedProtoMiddleware
+
+CLIENT_INDEX = """<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="description" content="vecchia" />
+  <title>GetInvolved</title>
+  <script type="module" crossorigin src="/assets/index-AbCdEf12.js"></script>
+</head>
+<body><div id="root"></div></body>
+</html>"""
+
+ADMIN_INDEX = CLIENT_INDEX.replace("/assets/", "/gestione/assets/")
+
+
+class SpaTestBase(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.dist = Path(tempfile.mkdtemp())
+        (cls.dist / "gestione").mkdir()
+        (cls.dist / "index.html").write_text(CLIENT_INDEX, encoding="utf-8")
+        (cls.dist / "gestione" / "index.html").write_text(ADMIN_INDEX, encoding="utf-8")
+        cls._override = override_settings(
+            FRONTEND_DIST_DIR=cls.dist,
+            SITE_URL="https://busthorror.com",
+            SITE_NAME="Bus Thorror",
+            SITE_DESCRIPTION="La festa di Halloween.",
+            SITE_OG_IMAGE="/media/og.jpg",
+            WIDGET_SRC="",
+            WIDGET_TOKEN="",
+        )
+        cls._override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._override.disable()
+        shutil.rmtree(cls.dist, ignore_errors=True)
+        super().tearDownClass()
+
+    def make_event(self, **kwargs):
+        organizer = User.objects.create_user(
+            username=f"org{User.objects.count()}", email=f"org{User.objects.count()}@example.com",
+            password="x",
+        )
+        defaults = dict(
+            title="Halloween 2027", description="<p>Due notti   di festa</p>",
+            location="Bologna", date=datetime.date(2027, 10, 30), status="PUBLISHED",
+            organizer=organizer,
+        )
+        defaults.update(kwargs)
+        return Event.objects.create(**defaults)
+
+
+class HealthTests(SpaTestBase):
+    def test_health_ok(self):
+        for url in ("/api/health", "/api/health/"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["status"], "ok")
+
+    def test_health_fails_in_production_without_build(self):
+        with override_settings(IS_PRODUCTION=True, FRONTEND_DIST_DIR=Path(tempfile.gettempdir()) / "niente"):
+            self.assertEqual(self.client.get("/api/health").status_code, 503)
+
+    def test_robots(self):
+        body = self.client.get("/robots.txt").content.decode()
+        self.assertIn("Disallow: /gestione/", body)
+
+
+class ClientSpaTests(SpaTestBase):
+    def test_home_meta(self):
+        response = self.client.get("/")
+        html = response.content.decode()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-cache")
+        self.assertIn("<title>Bus Thorror</title>", html)
+        self.assertIn('content="La festa di Halloween."', html)
+        self.assertNotIn("vecchia", html)
+        self.assertIn('<meta property="og:url" content="https://busthorror.com/" />', html)
+        self.assertIn('<meta property="og:image" content="https://busthorror.com/media/og.jpg" />', html)
+        self.assertIn('<link rel="canonical" href="https://busthorror.com/" />', html)
+        self.assertEqual(html.count("<title>"), 1)
+        self.assertNotIn("data-elefix-token", html)
+
+    def test_any_route_falls_back_to_index(self):
+        for url in ("/login", "/profile", "/qualcosa/di/nuovo"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertIn('id="root"', response.content.decode())
+        self.assertIn('name="robots" content="noindex"', self.client.get("/login").content.decode())
+
+    def test_event_meta(self):
+        event = self.make_event(hero_image="events/heroes/hero.jpg")
+        html = self.client.get(f"/event/{event.pk}").content.decode()
+        self.assertIn("<title>Halloween 2027 · Bus Thorror</title>", html)
+        self.assertIn("30 ottobre 2027 · Bologna. Due notti di festa", html)
+        self.assertIn("https://busthorror.com/media/events/heroes/hero.jpg", html)
+        self.assertIn('content="summary_large_image"', html)
+
+    def test_event_meta_is_escaped(self):
+        event = self.make_event(title='<script>alert("x")</script>')
+        html = self.client.get(f"/event/{event.pk}").content.decode()
+        self.assertNotIn('<script>alert("x")</script>', html)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_draft_event_uses_defaults(self):
+        event = self.make_event(status="DRAFT", title="Segreto")
+        html = self.client.get(f"/event/{event.pk}").content.decode()
+        self.assertNotIn("Segreto", html)
+        self.assertIn("<title>Bus Thorror</title>", html)
+
+    def test_games_meta(self):
+        for url in ("/giochi/", "/giochi/classifica"):
+            html = self.client.get(url).content.decode()
+            self.assertIn("<title>Giochi · Bus Thorror</title>", html, url)
+
+    def test_missing_asset_is_404(self):
+        self.assertEqual(self.client.get("/assets/manca-12345678.js").status_code, 404)
+
+    def test_backend_routes_are_not_swallowed(self):
+        self.assertEqual(self.client.get("/api/non-esiste/").status_code, 404)
+        self.assertEqual(self.client.get("/admin").status_code, 301)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)  # login Django admin
+
+
+class AdminSpaTests(SpaTestBase):
+    def test_redirect_to_slash(self):
+        response = self.client.get("/gestione")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/gestione/")
+
+    def test_admin_routes_serve_admin_index(self):
+        for url in ("/gestione/", "/gestione/dashboard", "/gestione/dashboard/eventi/3/edit"):
+            html = self.client.get(url).content.decode()
+            self.assertIn("/gestione/assets/index-AbCdEf12.js", html, url)
+            self.assertIn('name="robots" content="noindex"', html)
+
+    def test_widget_only_with_token(self):
+        self.assertNotIn("data-elefix-token", self.client.get("/gestione/").content.decode())
+        with override_settings(
+            WIDGET_SRC="https://elefix.example/widget.js", WIDGET_TOKEN="tok",
+            WIDGET_ENDPOINT="https://elefix.example/api/v1/widget/submit/",
+        ):
+            html = self.client.get("/gestione/dashboard").content.decode()
+            self.assertIn('data-elefix-token="tok"', html)
+            self.assertIn('src="https://elefix.example/widget.js"', html)
+            # mai sul sito pubblico
+            self.assertNotIn("data-elefix-token", self.client.get("/").content.decode())
+
+
+class ForwardedProtoTests(TestCase):
+    def test_request_becomes_secure(self):
+        request = RequestFactory().get("/", HTTP_X_FORWARDED_PROTO="http")
+        seen = {}
+
+        def view(req):
+            seen["secure"] = req.is_secure()
+            return None
+
+        ForwardedProtoMiddleware(view)(request)
+        self.assertTrue(seen["secure"])
+
+
+@override_settings(
+    EMAIL_BACKEND="backend.elefix_email.ElefixEmailBackend",
+    ELEFIX_BASE_URL="http://web:8000",
+    ELEFIX_INSTANCE_SLUG="busthorror",
+    ELEFIX_INSTANCE_AUTH_TOKEN="segreto",
+)
+class ElefixEmailTests(TestCase):
+    def test_send_through_broker(self):
+        response = mock.Mock(status_code=200, content=b"{}")
+        response.json.return_value = {"message_id": "m1", "status": "sent"}
+        with mock.patch("backend.elefix_email.requests.post", return_value=response) as post:
+            msg = mail.EmailMultiAlternatives(
+                "Il tuo biglietto", "testo", "Bus Thorror <noreply@example.com>", ["a@example.com"],
+            )
+            msg.attach_alternative("<p>html</p>", "text/html")
+            msg.attach("biglietto.pdf", b"%PDF", "application/pdf")
+            self.assertEqual(msg.send(), 1)
+        url = post.call_args.args[0]
+        kwargs = post.call_args.kwargs
+        self.assertEqual(url, "http://web:8000/api/v1/mailer/instances/busthorror/send/")
+        self.assertEqual(kwargs["headers"]["X-Elefix-Auth-Token"], "segreto")
+        payload = kwargs["json"]
+        self.assertEqual(payload["category"], "account")
+        self.assertEqual(payload["from_name"], "Bus Thorror")
+        self.assertEqual(payload["html"], "<p>html</p>")
+        self.assertEqual(payload["attachments"][0]["content_base64"], "JVBERg==")
+        json.dumps(payload)  # serializzabile
+
+    def test_broker_error_raises(self):
+        response = mock.Mock(status_code=403, content=b"{}")
+        response.json.return_value = {"code": "addon_required"}
+        with mock.patch("backend.elefix_email.requests.post", return_value=response):
+            msg = mail.EmailMessage("x", "y", "a@example.com", ["b@example.com"],
+                                    headers={"X-Elefix-Email-Category": "notification"})
+            from backend.elefix_email import ElefixEmailError
+            with self.assertRaises(ElefixEmailError) as ctx:
+                msg.send()
+            self.assertEqual(ctx.exception.code, "addon_required")
+
+
+class SchedulerTests(SpaTestBase):
+    def test_run_scheduler_once(self):
+        past = self.make_event(date=datetime.date(2020, 1, 1))
+        future = self.make_event(date=datetime.date(2099, 1, 1))
+        call_command("run_scheduler", "--once")
+        past.refresh_from_db()
+        future.refresh_from_db()
+        self.assertEqual(past.status, "CONCLUDED")
+        self.assertEqual(future.status, "PUBLISHED")
+
+
+class MetaHelpersTests(TestCase):
+    def test_inject_head_keeps_scripts(self):
+        html = spa.inject_head(CLIENT_INDEX, head_start="<title>X</title>", head_end="<script>w</script>")
+        self.assertIn("<title>X</title>", html)
+        self.assertIn("/assets/index-AbCdEf12.js", html)
+        self.assertIn("<script>w</script>\n</head>", html)
