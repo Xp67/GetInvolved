@@ -79,7 +79,7 @@ Senza regole, o con il programma chiuso (`enabled: false`), i codici su quell'ev
 ### 1.7 Numeri del PR, classifica, clic
 - Il PR vede: clic sul link (totali e ultimi 30 giorni), biglietti venduti (non stornati), provvigioni maturate, pagabili e pagate, per evento e in totale, la sua posizione in classifica e le regole di ogni evento.
 - **Classifica** per evento: PR attivi, ordinati per biglietti venduti, con solo `nickname` e numero di biglietti. A pari biglietti, pari posizione. Il PR può togliersi dalla classifica (`show_in_leaderboard`). Chi è escluso dalle classifiche dei giochi è escluso anche qui.
-- **Clic:** il sito, quando arriva un `?pr=`, può chiamare `POST /api/pr/clicks/`. Contiamo i clic per PR e per giorno, senza salvare IP o browser.
+- **Clic:** il sito, quando arriva un `?pr=` ben formato, chiama `POST /api/pr/clicks/` una volta per arrivo (`client/src/biglietteria/prCode.ts`, `reportPrClick`). Contiamo i clic per PR e per giorno, senza salvare IP o browser.
 
 ## 2. Modello dei dati
 
