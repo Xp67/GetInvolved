@@ -44,7 +44,7 @@ class Order(models.Model):
     PROVIDER_ELEFIX = 'elefix'
     PROVIDER_FREE = 'free'
     PROVIDER_CHOICES = [
-        (PROVIDER_STRIPE, 'Stripe Checkout (chiavi proprie)'),
+        (PROVIDER_STRIPE, 'Stripe con chiavi proprie (sviluppo)'),
         (PROVIDER_ELEFIX, 'Stripe Connect via ELEFIX'),
         (PROVIDER_FREE, 'Gratuito'),
     ]
@@ -70,9 +70,7 @@ class Order(models.Model):
     idempotency_key = models.CharField(max_length=80)
 
     payment_provider = models.CharField(max_length=10, choices=PROVIDER_CHOICES, default=PROVIDER_STRIPE)
-    stripe_checkout_session_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
     stripe_payment_intent_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
-    checkout_url = models.URLField(max_length=1000, blank=True, default='')
     last_payment_error = models.TextField(blank=True, default='')
 
     expires_at = models.DateTimeField()
@@ -131,7 +129,6 @@ class PaymentRecord(models.Model):
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payments')
     provider = models.CharField(max_length=10, choices=Order.PROVIDER_CHOICES)
     payment_intent_id = models.CharField(max_length=255, unique=True)
-    checkout_session_id = models.CharField(max_length=255, blank=True, default='')
     amount_cents = models.PositiveIntegerField()
     refunded_cents = models.PositiveIntegerField(default=0)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=KIND_PRIMARY)
@@ -220,6 +217,7 @@ class OutboxEmail(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     attempts = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
     locked_until = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True, default='')
     # [{"at": iso, "error": "..."}], newest last
@@ -252,11 +250,13 @@ class WalletPass(models.Model):
     attempts = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
     last_error = models.TextField(blank=True, default='')
+    # The add-on refused the data (400/409/401): no automatic retry until someone looks
+    rejected = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     @property
     def needs_sync(self):
-        return not self.object_id or self.synced_state != self.desired_state
+        return not self.rejected and (not self.object_id or self.synced_state != self.desired_state)
 
     def __str__(self):
         return f'Wallet {self.ticket.ticket_code} · {self.synced_state or "da creare"}'

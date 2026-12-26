@@ -33,8 +33,10 @@ BASE_SETTINGS = dict(
     ELEFIX_BASE_URL='',
     ELEFIX_INSTANCE_AUTH_TOKEN='',
     ELEFIX_INSTANCE_SLUG='',
-    ELEFIX_API_URL='',
-    ELEFIX_INSTANCE_TOKEN='',
+    GOOGLE_WALLET_ENABLED='0',
+    GOOGLE_WALLET_STATUS_URL='',
+    GOOGLE_WALLET_PASSES_URL='',
+    BIGLIETTERIA_WALLET_ISSUER_NAME='',
     ELEFIX_EMAIL_ENABLED=False,
     ELEFIX_ENVIRONMENT='production',
     TITOLO_FISCALE_MODE='registratore',
@@ -87,8 +89,11 @@ class TicketingFixture:
         user = user or self.buyer
         self.api.force_authenticate(user)
         n = next(_counter)
-        session = SimpleNamespace(id=f'cs_test_{n}', url=f'https://checkout.stripe.test/{n}')
-        with mock.patch('stripe.checkout.Session.create', return_value=session) as create:
+
+        def fake_intent(**kw):
+            return SimpleNamespace(id=f'pi_test_{n}', client_secret=f'pi_test_{n}_secret', amount=kw['amount'])
+
+        with mock.patch('stripe.PaymentIntent.create', side_effect=fake_intent) as create:
             res = self.api.post('/api/biglietteria/checkout/', {
                 'event': self.event.id,
                 'items': [{'category': category.id, 'quantity': qty,
@@ -115,12 +120,12 @@ class TicketingFixture:
                                 HTTP_STRIPE_SIGNATURE=signature or self.stripe_signed(payload))
 
     def pay(self, order, intent=None, event_id=None, amount=None):
-        return self.stripe_event('checkout.session.completed', {
-            'id': order.stripe_checkout_session_id,
+        return self.stripe_event('payment_intent.succeeded', {
+            'id': intent or order.stripe_payment_intent_id,
+            'object': 'payment_intent',
             'metadata': {'order_id': str(order.public_id)},
-            'payment_status': 'paid',
-            'payment_intent': intent or f'pi_{order.reference}',
-            'amount_total': order.total_cents if amount is None else amount,
+            'status': 'succeeded',
+            'amount_received': order.total_cents if amount is None else amount,
         }, event_id=event_id)
 
     def buy(self, category, qty=1, **kw):

@@ -1,14 +1,26 @@
-"""Periodic maintenance, idempotent: order expiry, Wallet and fiscal retries.
+"""Periodic jobs, all idempotent and tolerant to delay (ELEFIX standby).
 
-Run by the APScheduler (api/scheduler.py) and by `manage.py biglietteria_maintenance`.
+Registered by `register_jobs(scheduler)`, called from api/scheduler.py register_jobs().
+On ELEFIX they run in the single `manage.py run_scheduler` process of the container.
+Manual runs: `manage.py send_outbox` and `manage.py biglietteria_maintenance`.
 """
 import logging
 
+from apscheduler.triggers.interval import IntervalTrigger
 from django.db import close_old_connections
 
-from . import fiscale, services, wallet
+from . import fiscale, outbox, services, wallet
 
 logger = logging.getLogger(__name__)
+
+
+def send_outbox_job():
+    close_old_connections()
+    try:
+        return outbox.process_outbox()
+    except Exception:
+        logger.exception('biglietteria outbox job failed')
+        return 'error'
 
 
 def run_maintenance():
@@ -26,3 +38,10 @@ def run_maintenance():
             logger.exception('biglietteria job %s failed', name)
             done[name] = 'error'
     return done
+
+
+def register_jobs(target):
+    target.add_job(send_outbox_job, trigger=IntervalTrigger(seconds=30), id='biglietteria_send_outbox',
+                   max_instances=1, coalesce=True, replace_existing=True)
+    target.add_job(run_maintenance, trigger=IntervalTrigger(minutes=1), id='biglietteria_maintenance',
+                   max_instances=1, coalesce=True, replace_existing=True)

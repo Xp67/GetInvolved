@@ -1,8 +1,9 @@
-"""Client of the ELEFIX Google Wallet add-on. Every detail of the contract (paths, auth,
-payload) lives in this module, so adapting to the add-on's final conventions is local.
+"""Client of the ELEFIX Google Wallet add-on (ELEFIX docs/ADDON_GOOGLE_WALLET.md). Every
+detail of the contract (URLs, auth, payload, error codes) lives in this module.
 
-The product never signs Wallet passes itself. Wallet trouble never blocks a sale or an
-entry: failures are saved on the WalletPass row and retried later by the periodic job.
+The product never signs Wallet passes itself and holds no Google key. Wallet trouble never
+blocks a sale, a refund or an entry: failures are saved on the WalletPass row and retried
+later by the periodic job.
 """
 import logging
 from datetime import timedelta
@@ -18,60 +19,76 @@ from .utils import cents_str, event_end, event_start
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT = 5
+TIMEOUT = 15  # ELEFIX makes up to 2-3 calls to Google per request
 STATUS_CACHE_KEY = 'biglietteria:wallet:active'
 STATUS_CACHE_SECONDS = 300
 # Retry delays after a failure, in minutes
 BACKOFF_MINUTES = [1, 5, 15, 60, 180, 720]
-
-STATUS_PATH = '/api/v1/addons/google-wallet/status/'
-PASSES_PATH = '/api/v1/addons/google-wallet/passes/'
+# After the add-on says "inactive", check again this late
+INACTIVE_RECHECK = timedelta(hours=6)
 
 
 class WalletUnavailable(Exception):
-    """Timeout, network error or 5xx: try again later."""
+    """Timeout, network error, 502 google_error, 503 not_configured: try again later."""
 
 
 class WalletInactive(Exception):
-    """The add-on is not active for this instance (403 addon_inactive): hide the button."""
+    """Add-on off (GOOGLE_WALLET_ENABLED != 1, or 403 addon_inactive): hide the button."""
 
 
-def _base_and_headers():
-    # Injected by ELEFIX for product -> ELEFIX calls (RUNTIME_CONTRACT, layer 1)
-    if settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_AUTH_TOKEN:
-        return settings.ELEFIX_BASE_URL, {'X-Elefix-Auth-Token': settings.ELEFIX_INSTANCE_AUTH_TOKEN}
-    if settings.ELEFIX_API_URL and settings.ELEFIX_INSTANCE_TOKEN:
-        return settings.ELEFIX_API_URL, {'Authorization': f'Bearer {settings.ELEFIX_INSTANCE_TOKEN}'}
-    return None, None
+class WalletRejected(Exception):
+    """400 invalid_payload, 409 ticket_event_mismatch, 401/403 auth: our bug or config.
+    Logged on the pass, no automatic retry."""
+
+
+def _base():
+    return (f'{settings.ELEFIX_BASE_URL}/api/v1/wallet/instances/{settings.ELEFIX_INSTANCE_SLUG}/google'
+            if settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_SLUG else '')
+
+
+def status_url():
+    return settings.GOOGLE_WALLET_STATUS_URL or (f'{_base()}/status/' if _base() else '')
+
+
+def passes_url():
+    url = settings.GOOGLE_WALLET_PASSES_URL or (f'{_base()}/passes/' if _base() else '')
+    return url if not url or url.endswith('/') else url + '/'
 
 
 def is_configured():
-    return _base_and_headers()[0] is not None
+    """First filter: nothing is called unless ELEFIX says the add-on is on."""
+    return (settings.GOOGLE_WALLET_ENABLED == '1' and bool(settings.ELEFIX_INSTANCE_AUTH_TOKEN)
+            and bool(passes_url()))
 
 
-def _request(method, path, body=None):
-    base, headers = _base_and_headers()
-    if base is None:
-        raise WalletInactive('ELEFIX non configurato')
+def _request(method, url, body=None):
+    if not is_configured():
+        raise WalletInactive('GOOGLE_WALLET_ENABLED != 1')
     try:
-        resp = requests.request(method, f'{base}{path}', json=body, headers=headers, timeout=TIMEOUT)
+        resp = requests.request(method, url, json=body, timeout=TIMEOUT,
+                                headers={'X-Elefix-Auth-Token': settings.ELEFIX_INSTANCE_AUTH_TOKEN})
     except requests.RequestException as exc:
         raise WalletUnavailable(str(exc)) from exc
-    if resp.status_code == 403:
-        try:
-            code = resp.json().get('code')
-        except ValueError:
-            code = None
-        if code in ('addon_inactive', 'addon_required'):
-            cache.set(STATUS_CACHE_KEY, False, STATUS_CACHE_SECONDS)
-            raise WalletInactive(code)
-        raise WalletUnavailable(f'403 {resp.text[:200]}')
-    if resp.status_code >= 400:
-        raise WalletUnavailable(f'{resp.status_code} {resp.text[:200]}')
     try:
-        return resp.json()
-    except ValueError as exc:
-        raise WalletUnavailable('risposta non JSON') from exc
+        data = resp.json()
+    except ValueError:
+        data = {}
+    code = data.get('code') if isinstance(data, dict) else None
+    if resp.status_code < 400:
+        return data
+    detail = f'{resp.status_code} {code or ""} {data.get("errors") or data.get("detail") or ""}'.strip()
+    if resp.status_code == 403 and code == 'addon_inactive':
+        cache.set(STATUS_CACHE_KEY, False, STATUS_CACHE_SECONDS)
+        raise WalletInactive(code)
+    if resp.status_code == 404 and code == 'pass_not_found':
+        raise PassNotFound(detail)
+    if resp.status_code in (400, 401, 403, 404, 409):
+        raise WalletRejected(detail)
+    raise WalletUnavailable(detail)  # 5xx (google_error, not_configured) and anything else
+
+
+class PassNotFound(WalletRejected):
+    pass
 
 
 def is_active(use_cache=True):
@@ -83,10 +100,10 @@ def is_active(use_cache=True):
         if cached is not None:
             return cached
     try:
-        active = bool(_request('GET', STATUS_PATH).get('active'))
+        active = bool(_request('GET', status_url()).get('active'))
     except WalletInactive:
         active = False
-    except WalletUnavailable as exc:
+    except (WalletUnavailable, WalletRejected) as exc:
         logger.info('Wallet status unknown: %s', exc)
         cache.set(STATUS_CACHE_KEY, False, 60)
         return False
@@ -99,15 +116,17 @@ def _logo_url(event, category):
     if not image:
         return None
     url = f'{settings.BACKEND_PUBLIC_URL}{image.url}'
-    # Google refuses images it cannot fetch
-    return None if 'localhost' in url or '127.0.0.1' in url else url
+    # Google downloads it: public https only
+    return url if url.startswith('https://') and 'localhost' not in url and '127.0.0.1' not in url else None
 
 
 def pass_payload(ticket):
     category = ticket.category
     event = category.event
     start, end = event_start(event), event_end(event)
-    return {
+    if start is None:
+        raise WalletRejected('evento senza data e ora di inizio')
+    payload = {
         'ticket_code': str(ticket.ticket_code),
         'barcode_value': str(ticket.ticket_code),
         'holder_name': ticket.display_holder_name,
@@ -117,25 +136,28 @@ def pass_payload(ticket):
         'event': {
             'id': str(event.id),
             'title': event.title,
-            'start': start.isoformat() if start else None,
+            'start': start.isoformat(),
             'end': end.isoformat() if end else None,
             'venue_name': event.location,
             'address': event.location,
             'logo_url': _logo_url(event, category),
         },
     }
+    if settings.BIGLIETTERIA_WALLET_ISSUER_NAME:
+        payload['issuer_name'] = settings.BIGLIETTERIA_WALLET_ISSUER_NAME[:100]
+    return payload
 
 
 def create_pass(ticket):
-    """POST the pass (idempotent on ticket_code). Returns {'object_id', 'save_url'}."""
-    return _request('POST', PASSES_PATH, pass_payload(ticket))
+    """POST the pass (idempotent on ticket_code). Returns {'object_id', 'save_url', 'state'}."""
+    return _request('POST', passes_url(), pass_payload(ticket))
 
 
 def set_state(ticket, state, holder_name=None):
     body = {'state': state}
     if holder_name:
         body['holder_name'] = holder_name
-    return _request('PATCH', f'{PASSES_PATH}{ticket.ticket_code}/', body)
+    return _request('PATCH', f'{passes_url()}{ticket.ticket_code}/', body)
 
 
 # --- Local state ----------------------------------------------------------------
@@ -171,15 +193,31 @@ def sync_pass(wallet_pass):
             data = create_pass(ticket)
             wallet_pass.object_id = data.get('object_id', '')
             wallet_pass.save_url = data.get('save_url', '') or wallet_pass.save_url
-            wallet_pass.synced_state = WalletPass.STATE_ACTIVE
+            wallet_pass.synced_state = data.get('state') or WalletPass.STATE_ACTIVE
         if wallet_pass.synced_state != wallet_pass.desired_state:
-            data = set_state(ticket, wallet_pass.desired_state)
-            wallet_pass.synced_state = data.get('state', wallet_pass.desired_state)
+            try:
+                data = set_state(ticket, wallet_pass.desired_state)
+                wallet_pass.synced_state = data.get('state', wallet_pass.desired_state)
+            except PassNotFound:
+                # ELEFIX forgot it: create again if it must be active, otherwise done
+                wallet_pass.object_id = ''
+                wallet_pass.save_url = ''
+                wallet_pass.synced_state = '' if wallet_pass.desired_state == WalletPass.STATE_ACTIVE else wallet_pass.desired_state
+                if wallet_pass.desired_state == WalletPass.STATE_ACTIVE:
+                    wallet_pass.save()
+                    return sync_pass(wallet_pass)
     except WalletInactive as exc:
-        # Not an error: the add-on is off. Check again later without burning attempts.
+        # Add-on off: not an error. A refund in this state does not make the pass INACTIVE on
+        # the phone; the door check is ours anyway. Check again much later.
         wallet_pass.last_error = f'add-on non attivo ({exc})'
-        wallet_pass.next_attempt_at = timezone.now() + timedelta(hours=1)
+        wallet_pass.next_attempt_at = timezone.now() + INACTIVE_RECHECK
         wallet_pass.save(update_fields=['last_error', 'next_attempt_at', 'updated_at'])
+        return False
+    except WalletRejected as exc:
+        wallet_pass.rejected = True
+        wallet_pass.last_error = f'rifiutato: {exc}'[:1000]
+        wallet_pass.save(update_fields=['rejected', 'last_error', 'updated_at'])
+        logger.error('Wallet pass for %s refused by the add-on: %s', ticket.ticket_code, exc)
         return False
     except WalletUnavailable as exc:
         wallet_pass.attempts += 1
@@ -229,7 +267,11 @@ def save_url_for(ticket):
         return wallet_pass.save_url
     if not is_active():
         raise WalletInactive('addon_inactive')
+    if wallet_pass.rejected:
+        raise WalletUnavailable(wallet_pass.last_error)
     sync_pass(wallet_pass)
     if not wallet_pass.save_url:
+        if 'add-on non attivo' in wallet_pass.last_error:
+            raise WalletInactive('addon_inactive')
         raise WalletUnavailable(wallet_pass.last_error or 'save_url non ancora disponibile')
     return wallet_pass.save_url

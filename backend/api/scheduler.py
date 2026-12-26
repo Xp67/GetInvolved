@@ -12,10 +12,10 @@ logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler(timezone=settings.TIME_ZONE)
 
 
-def start():
+def register_jobs(target):
     from api.jobs import conclude_past_events
 
-    scheduler.add_job(
+    target.add_job(
         conclude_past_events,
         trigger=IntervalTrigger(minutes=30),
         id="conclude_past_events",
@@ -23,16 +23,17 @@ def start():
         replace_existing=True,
     )
     # --- biglietteria ---
-    import sys
-    if getattr(settings, 'BIGLIETTERIA_SCHEDULER_ENABLED', False) and 'test' not in sys.argv:
-        from biglietteria.jobs import run_maintenance
-        scheduler.add_job(
-            run_maintenance,
-            trigger=IntervalTrigger(minutes=1),
-            id="biglietteria_maintenance",
-            max_instances=1,
-            replace_existing=True,
-        )
+    if getattr(settings, 'BIGLIETTERIA_SCHEDULER_ENABLED', False):
+        from biglietteria.jobs import register_jobs as register_ticketing_jobs
+        register_ticketing_jobs(target)
     # --- fine biglietteria ---
+
+
+def start():
+    import sys
+    if 'test' in sys.argv:
+        # --- biglietteria --- no background jobs against the test database
+        return
+    register_jobs(scheduler)
     scheduler.start()
     logger.info("APScheduler started – conclude_past_events runs every 30 min.")

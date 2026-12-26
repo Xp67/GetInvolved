@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import TestCase
@@ -13,16 +14,17 @@ from .helpers import TicketingFixture, base_settings, expire, make_user
 @base_settings
 class CheckoutTests(TicketingFixture, TestCase):
 
-    def test_checkout_creates_pending_order_and_stripe_session(self):
+    def test_checkout_creates_pending_order_and_payment_intent(self):
         res, create = self.checkout(self.early, 2, names=['Anna Bianchi', 'Bea Verdi'])
         self.assertEqual(res.status_code, 201, res.data)
-        self.assertEqual(res.data['payment']['flow'], 'redirect')
-        self.assertTrue(res.data['payment']['checkout_url'].startswith('https://checkout.stripe.test/'))
+        payment = res.data['payment']
+        self.assertEqual((payment['provider'], payment['flow'], payment['connected_account_id']), ('stripe', 'elements', ''))
+        self.assertTrue(payment['client_secret'].endswith('_secret'))
         kwargs = create.call_args.kwargs
-        self.assertEqual(kwargs['line_items'][0]['price_data']['unit_amount'], 1500)
-        self.assertEqual(kwargs['line_items'][0]['quantity'], 2)
+        self.assertEqual((kwargs['amount'], kwargs['currency']), (3000, 'eur'))
         self.assertEqual(kwargs['metadata']['order_id'], res.data['order']['id'])
         order = self.order_from(res)
+        self.assertEqual(order.stripe_payment_intent_id, payment['payment_intent_id'])
         self.assertEqual(order.status, Order.STATUS_PENDING)
         self.assertEqual(order.total_cents, 3000)
         self.assertEqual(order.lines.get().holder_names, ['Anna Bianchi', 'Bea Verdi'])
@@ -35,13 +37,16 @@ class CheckoutTests(TicketingFixture, TestCase):
 
     def test_same_idempotency_key_returns_same_order(self):
         res1, _ = self.checkout(self.early, 1, key='chiave-1')
-        res2, create2 = self.checkout(self.early, 1, key='chiave-1')
+        intent = SimpleNamespace(id=res1.data['payment']['payment_intent_id'],
+                                 client_secret=res1.data['payment']['client_secret'], amount=1500)
+        with mock.patch('stripe.PaymentIntent.retrieve', return_value=intent):
+            res2, create2 = self.checkout(self.early, 1, key='chiave-1')
         self.assertEqual(res1.status_code, 201)
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(res1.data['order']['id'], res2.data['order']['id'])
         self.assertEqual(Order.objects.count(), 1)
         create2.assert_not_called()
-        self.assertEqual(res2.data['payment']['checkout_url'], res1.data['payment']['checkout_url'])
+        self.assertEqual(res2.data['payment']['client_secret'], res1.data['payment']['client_secret'])
 
     def test_holder_name_required_for_every_ticket(self):
         res, _ = self.checkout(self.early, 2, names=['Anna'])
@@ -127,7 +132,7 @@ class CheckoutTests(TicketingFixture, TestCase):
     def test_gateway_down_releases_reservation(self):
         import stripe
         self.api.force_authenticate(self.buyer)
-        with mock.patch('stripe.checkout.Session.create', side_effect=stripe.APIConnectionError('giù')):
+        with mock.patch('stripe.PaymentIntent.create', side_effect=stripe.APIConnectionError('giù')):
             res = self.api.post('/api/biglietteria/checkout/', {
                 'event': self.event.id, 'items': [{'category': self.early.id, 'quantity': 2, 'holder_names': ['A', 'B']}],
                 'idempotency_key': 'k-down'}, format='json')
@@ -139,7 +144,7 @@ class CheckoutTests(TicketingFixture, TestCase):
         res, _ = self.checkout(self.early, 2)
         order = self.order_from(res)
         self.api.force_authenticate(self.buyer)
-        with mock.patch('stripe.checkout.Session.expire') as exp:
+        with mock.patch('stripe.PaymentIntent.cancel') as exp:
             r = self.api.post(f'/api/biglietteria/orders/{order.public_id}/cancel/')
         self.assertEqual(r.status_code, 200)
         exp.assert_called_once()
@@ -167,7 +172,7 @@ class CheckoutTests(TicketingFixture, TestCase):
         order = self.order_from(res)
         self.assertEqual((order.subtotal_cents, order.discount_cents, order.total_cents), (3000, 500, 2500))
         self.assertEqual(order.pr_reference, 'user:7')
-        self.assertEqual(create.call_args.kwargs['line_items'][0]['price_data']['unit_amount'], 2500)
+        self.assertEqual(create.call_args.kwargs['amount'], 2500)
         self.pay(order)
         prices = sorted(order.tickets.values_list('unit_price_cents', flat=True))
         self.assertEqual(prices, [1250, 1250])
@@ -218,44 +223,31 @@ class WebhookTests(TicketingFixture, TestCase):
     def test_bad_signature_rejected(self):
         res, _ = self.checkout(self.early, 1)
         order = self.order_from(res)
-        r = self.stripe_event('checkout.session.completed', {'metadata': {'order_id': str(order.public_id)},
-                                                             'payment_status': 'paid'}, signature='t=1,v1=falsa')
+        r = self.stripe_event('payment_intent.succeeded', {'id': order.stripe_payment_intent_id,
+                                                           'amount_received': 1500}, signature='t=1,v1=falsa')
         self.assertEqual(r.status_code, 400)
         self.assertEqual(Ticket.objects.count(), 0)
 
-    def test_unpaid_session_completed_does_not_issue(self):
+    def test_failed_attempt_keeps_order_open_cancel_fails_it(self):
         res, _ = self.checkout(self.early, 1)
         order = self.order_from(res)
-        self.stripe_event('checkout.session.completed', {
-            'id': order.stripe_checkout_session_id, 'metadata': {'order_id': str(order.public_id)},
-            'payment_status': 'unpaid', 'payment_intent': 'pi_x'})
+        self.stripe_event('payment_intent.payment_failed', {
+            'id': order.stripe_payment_intent_id, 'last_payment_error': {'message': 'Carta rifiutata'}})
         order.refresh_from_db()
-        self.assertEqual(order.status, Order.STATUS_PENDING)
+        self.assertEqual((order.status, order.last_payment_error), (Order.STATUS_PENDING, 'Carta rifiutata'))
         self.assertEqual(Ticket.objects.count(), 0)
-
-    def test_async_payment_failed_and_expired(self):
-        res, _ = self.checkout(self.early, 1)
-        order = self.order_from(res)
-        self.stripe_event('checkout.session.async_payment_failed', {
-            'id': order.stripe_checkout_session_id, 'metadata': {'order_id': str(order.public_id)}})
+        self.stripe_event('payment_intent.canceled', {'id': order.stripe_payment_intent_id})
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_FAILED)
-
-        res, _ = self.checkout(self.early, 1)
-        order2 = self.order_from(res)
-        self.stripe_event('checkout.session.expired', {
-            'id': order2.stripe_checkout_session_id, 'metadata': {'order_id': str(order2.public_id)}})
-        order2.refresh_from_db()
-        self.assertEqual(order2.status, Order.STATUS_EXPIRED)
         self.assertEqual(availability.category_remaining(self.early), 2)
 
     def test_expiry_job(self):
         res, _ = self.checkout(self.early, 2)
         order = self.order_from(res)
         expire(order)
-        with mock.patch('stripe.checkout.Session.expire') as exp:
+        with mock.patch('stripe.PaymentIntent.cancel') as exp:
             self.assertEqual(expire_stale_orders(), 1)
-        exp.assert_called_once_with(order.stripe_checkout_session_id, api_key='sk_test_finta')
+        exp.assert_called_once_with(order.stripe_payment_intent_id, api_key='sk_test_finta')
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_EXPIRED)
 

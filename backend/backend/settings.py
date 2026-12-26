@@ -189,67 +189,84 @@ CORS_ALLOW_CREDENTIALS = True
 
 # --- biglietteria ---
 # Ticketing: payments, tickets, outbox email, scanner, refunds. See docs/API_BIGLIETTERIA.md.
-# Names follow the ELEFIX runtime contract (docs RUNTIME_CONTRACT.md) where one exists.
-def _env_bool(name, default=False):
+# Names follow the ELEFIX runtime contract where one exists. Values another block of this
+# file already set (ELEFIX product settings) are kept: `_bigl_default` never overrides them.
+def _bigl_default(name, value):
+    return globals()[name] if name in globals() else value
+
+
+def _bigl_bool(name, default=False):
     return os.getenv(name, '1' if default else '0').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
-# Public site, used in email links and in the Stripe return URLs. SITE_URL is injected by ELEFIX.
-SITE_URL = os.getenv('SITE_URL', '').rstrip('/')
-FRONTEND_URL = os.getenv('FRONTEND_URL', SITE_URL or 'http://localhost:5173').rstrip('/')
-# Public base of this backend, used for the signed PDF / Wallet links in the email
+# Public site (email links). SITE_URL is injected by ELEFIX.
+SITE_URL = _bigl_default('SITE_URL', os.getenv('SITE_URL', '').rstrip('/'))
+FRONTEND_URL = _bigl_default('FRONTEND_URL', os.getenv('FRONTEND_URL', SITE_URL or 'http://localhost:5173').rstrip('/'))
+# Public base of this backend, for the signed PDF / Wallet links in the email
 BACKEND_PUBLIC_URL = os.getenv('BACKEND_PUBLIC_URL', SITE_URL or 'http://localhost:8000').rstrip('/')
 
 # ELEFIX contract (core layer): server-to-server calls to the broker and add-ons
-ELEFIX_BASE_URL = os.getenv('ELEFIX_BASE_URL', '').rstrip('/')
-ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv('ELEFIX_INSTANCE_AUTH_TOKEN', '')
-ELEFIX_INSTANCE_SLUG = os.getenv('ELEFIX_INSTANCE_SLUG', '')
-ELEFIX_INSTANCE_DISPLAY_NAME = os.getenv('ELEFIX_INSTANCE_DISPLAY_NAME', '')
-ELEFIX_ENVIRONMENT = os.getenv('ELEFIX_ENVIRONMENT', 'production')
-# Fallback when the injected credentials are not there (Bearer token)
-ELEFIX_API_URL = os.getenv('ELEFIX_API_URL', '').rstrip('/')
-ELEFIX_INSTANCE_TOKEN = os.getenv('ELEFIX_INSTANCE_TOKEN', '')
+ELEFIX_BASE_URL = _bigl_default('ELEFIX_BASE_URL', os.getenv('ELEFIX_BASE_URL', '').rstrip('/'))
+ELEFIX_INSTANCE_AUTH_TOKEN = _bigl_default('ELEFIX_INSTANCE_AUTH_TOKEN', os.getenv('ELEFIX_INSTANCE_AUTH_TOKEN', ''))
+ELEFIX_INSTANCE_SLUG = _bigl_default('ELEFIX_INSTANCE_SLUG', os.getenv('ELEFIX_INSTANCE_SLUG', ''))
+ELEFIX_INSTANCE_DISPLAY_NAME = _bigl_default('ELEFIX_INSTANCE_DISPLAY_NAME', os.getenv('ELEFIX_INSTANCE_DISPLAY_NAME', ''))
+ELEFIX_ENVIRONMENT = _bigl_default('ELEFIX_ENVIRONMENT', os.getenv('ELEFIX_ENVIRONMENT', 'production'))
 
 # Payments: 'elefix' = Stripe Connect through the ELEFIX broker (production),
-# 'stripe' = our own Stripe Checkout keys (local development), 'auto' = elefix when the
-# ELEFIX credentials are injected and no STRIPE_SECRET_KEY is set, otherwise stripe.
+# 'stripe' = our own Stripe keys (local development), 'auto' = elefix when the ELEFIX
+# credentials are injected and no STRIPE_SECRET_KEY is set, otherwise stripe.
 BIGLIETTERIA_PAYMENT_PROVIDER = os.getenv('BIGLIETTERIA_PAYMENT_PROVIDER', 'auto')
-STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY', '')
+STRIPE_PUBLISHABLE_KEY = _bigl_default('STRIPE_PUBLISHABLE_KEY', os.getenv('STRIPE_PUBLISHABLE_KEY', ''))
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
 BIGLIETTERIA_CURRENCY = os.getenv('BIGLIETTERIA_CURRENCY', 'eur')
 # Event dates/times and sale windows are entered as local times of this zone
 BIGLIETTERIA_EVENT_TIMEZONE = os.getenv('BIGLIETTERIA_EVENT_TIMEZONE', 'Europe/Rome')
-# Seats stay reserved this long after an order is created. Stripe Checkout sessions
-# last at least 30 minutes, the reservation outlives them by a margin.
-BIGLIETTERIA_CHECKOUT_MINUTES = int(os.getenv('BIGLIETTERIA_CHECKOUT_MINUTES', '30'))
-BIGLIETTERIA_RESERVATION_MINUTES = int(os.getenv('BIGLIETTERIA_RESERVATION_MINUTES', '35'))
+# Seats stay reserved this long after an order is created
+BIGLIETTERIA_RESERVATION_MINUTES = int(os.getenv('BIGLIETTERIA_RESERVATION_MINUTES', '30'))
 # Signed links in the email (PDF, Wallet) stay valid this many days
 BIGLIETTERIA_LINK_MAX_AGE_DAYS = int(os.getenv('BIGLIETTERIA_LINK_MAX_AGE_DAYS', '400'))
-# Periodic jobs (order expiry, Wallet and fiscal retries) inside the APScheduler
-BIGLIETTERIA_SCHEDULER_ENABLED = _env_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
+
+# Google Wallet add-on (injected by ELEFIX, docs/ADDON_GOOGLE_WALLET.md)
+GOOGLE_WALLET_ENABLED = os.getenv('GOOGLE_WALLET_ENABLED', '0')
+GOOGLE_WALLET_STATUS_URL = os.getenv('GOOGLE_WALLET_STATUS_URL', '')
+GOOGLE_WALLET_PASSES_URL = os.getenv('GOOGLE_WALLET_PASSES_URL', '')
+BIGLIETTERIA_WALLET_ISSUER_NAME = os.getenv('BIGLIETTERIA_WALLET_ISSUER_NAME', ELEFIX_INSTANCE_DISPLAY_NAME)
 
 # Fiscal title: 'registratore' (plan B, receipt printed at the door) or 'provider' (plan A)
 TITOLO_FISCALE_MODE = os.getenv('TITOLO_FISCALE_MODE', 'registratore')
 TITOLO_FISCALE_PROVIDER_URL = os.getenv('TITOLO_FISCALE_PROVIDER_URL', '')
 TITOLO_FISCALE_PROVIDER_API_KEY = os.getenv('TITOLO_FISCALE_PROVIDER_API_KEY', '')
 
-# Email: ELEFIX mailer broker when ELEFIX_EMAIL_ENABLED=1, otherwise Django's backend
-# (SMTP when EMAIL_HOST is set, console otherwise).
-ELEFIX_EMAIL_ENABLED = os.getenv('ELEFIX_EMAIL_ENABLED', '0') == '1'
+# Email. The tickets email is category "account" (always allowed by ELEFIX).
+# ELEFIX allows 30 emails/minute and 1000/day per instance: the outbox stays under both.
+ELEFIX_EMAIL_ENABLED = _bigl_default('ELEFIX_EMAIL_ENABLED', os.getenv('ELEFIX_EMAIL_ENABLED', '0') == '1')
 BIGLIETTERIA_EMAIL_CATEGORY = os.getenv('BIGLIETTERIA_EMAIL_CATEGORY', 'account')
 BIGLIETTERIA_EMAIL_FROM_NAME = os.getenv('BIGLIETTERIA_EMAIL_FROM_NAME', ELEFIX_INSTANCE_DISPLAY_NAME)
 BIGLIETTERIA_EMAIL_REPLY_TO = os.getenv('BIGLIETTERIA_EMAIL_REPLY_TO', '')
-BIGLIETTERIA_EMAIL_MAX_ATTEMPTS = int(os.getenv('BIGLIETTERIA_EMAIL_MAX_ATTEMPTS', '8'))
+BIGLIETTERIA_EMAIL_MAX_ATTEMPTS = int(os.getenv('BIGLIETTERIA_EMAIL_MAX_ATTEMPTS', '10'))
+BIGLIETTERIA_EMAIL_PER_MINUTE = int(os.getenv('BIGLIETTERIA_EMAIL_PER_MINUTE', '25'))
+BIGLIETTERIA_EMAIL_PER_DAY = int(os.getenv('BIGLIETTERIA_EMAIL_PER_DAY', '950'))
 STAGING_EMAIL_ALLOWLIST = [a.strip().lower() for a in os.getenv('STAGING_EMAIL_ALLOWLIST', '').split(',') if a.strip()]
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'biglietti@busthorror.com')
-EMAIL_HOST = os.getenv('EMAIL_HOST', '')
-if EMAIL_HOST:
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-    EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
-    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-    EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
-else:
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = _bigl_default('DEFAULT_FROM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'biglietti@busthorror.com'))
+if 'EMAIL_BACKEND' not in globals():
+    EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+    if EMAIL_HOST:
+        EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+        EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+        EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+        EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+        EMAIL_USE_TLS = _bigl_bool('EMAIL_USE_TLS', True)
+    else:
+        EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Periodic jobs (outbox every 30 s, order expiry + Wallet + fiscal retries every minute).
+# On ELEFIX they run in `manage.py run_scheduler` (api/scheduler.py register_jobs).
+BIGLIETTERIA_SCHEDULER_ENABLED = _bigl_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
+
+# Concurrency tests on SQLite (biglietteria/tests/test_concurrency.py): a file test
+# database where every transaction takes the write lock at BEGIN. Off by default.
+if os.getenv('BIGLIETTERIA_CONCURRENCY_TESTS') == '1' and DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    DATABASES['default'].setdefault('TEST', {})['NAME'] = str(BASE_DIR / 'test_concurrency.sqlite3')
+    DATABASES['default'].setdefault('OPTIONS', {}).update({'transaction_mode': 'IMMEDIATE', 'timeout': 30})
 # --- fine biglietteria ---

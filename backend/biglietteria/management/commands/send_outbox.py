@@ -13,7 +13,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--loop', action='store_true', help='Keep running')
         parser.add_argument('--interval', type=float, default=10.0, help='Seconds between polls in --loop mode')
-        parser.add_argument('--batch', type=int, default=20, help='Emails per round')
+        parser.add_argument('--batch', type=int, default=25, help="Emails per round (capped by the rate limit)")
 
     def handle(self, *args, **options):
         self._stop = False

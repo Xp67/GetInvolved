@@ -36,7 +36,7 @@ class RefundTests(TicketingFixture, TestCase):
         res, create = self.refund()
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(create.call_args.kwargs['amount'], 3000)
-        self.assertEqual(create.call_args.kwargs['payment_intent'], f'pi_{self.order.reference}')
+        self.assertEqual(create.call_args.kwargs['payment_intent'], self.order.stripe_payment_intent_id)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.STATUS_REFUNDED)
         self.assertEqual(self.order.refunded_cents, 3000)
@@ -86,7 +86,7 @@ class RefundTests(TicketingFixture, TestCase):
         self.assertEqual(Refund.objects.get().status, Refund.STATUS_FAILED)
 
     def test_refund_from_stripe_dashboard_webhook(self):
-        self.stripe_event('charge.refunded', {'payment_intent': f'pi_{self.order.reference}', 'amount_refunded': 3000})
+        self.stripe_event('charge.refunded', {'payment_intent': self.order.stripe_payment_intent_id, 'amount_refunded': 3000})
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.STATUS_REFUNDED)
         self.assertEqual(set(self.order.tickets.values_list('status', flat=True)), {Ticket.STATUS_REFUNDED})
@@ -94,7 +94,7 @@ class RefundTests(TicketingFixture, TestCase):
 
     def test_own_refund_not_counted_twice_by_webhook(self):
         self.refund()
-        self.stripe_event('charge.refunded', {'payment_intent': f'pi_{self.order.reference}', 'amount_refunded': 3000})
+        self.stripe_event('charge.refunded', {'payment_intent': self.order.stripe_payment_intent_id, 'amount_refunded': 3000})
         self.order.refresh_from_db()
         self.assertEqual(self.order.refunded_cents, 3000)
         self.assertEqual(Refund.objects.count(), 1)

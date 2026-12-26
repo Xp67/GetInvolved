@@ -1,7 +1,8 @@
 """Payment confirmations. Tickets are issued only here, never on the browser's return.
 
-- `stripe_webhook`: our own Stripe account (local development), signature checked with
-  STRIPE_WEBHOOK_SECRET.
+- `stripe_webhook`: our own Stripe account (local development and tests), signature
+  checked with STRIPE_WEBHOOK_SECRET. Events: payment_intent.succeeded / payment_failed /
+  canceled, charge.refunded.
 - `elefix_payment_update`: ELEFIX Stripe Connect broker (production), fixed path
   `/api/v1/payments/internal/payment-update/`, checked with X-Elefix-Auth-Token and the
   HMAC in X-Elefix-Signature (PRODUCT_INTEGRATION_GUIDE §8.4, §8.7).
@@ -10,6 +11,7 @@ import hashlib
 import hmac
 import json
 import logging
+import uuid
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -21,6 +23,8 @@ from . import refunds, services
 from .models import GatewayEvent, Order
 
 logger = logging.getLogger(__name__)
+
+MAX_BODY_BYTES = 64 * 1024
 
 
 def _seen(provider, event_id, event_type):
@@ -38,19 +42,18 @@ def _forget(provider, event_id):
     GatewayEvent.objects.filter(provider=provider, event_id=event_id).delete()
 
 
-def _order_from_session(session):
-    ref = (session.get('metadata') or {}).get('order_id') or session.get('client_reference_id')
-    if ref:
-        order = Order.objects.filter(public_id=ref).first() if _is_uuid(ref) else None
+def _order_from_intent(intent):
+    if intent.get('id'):
+        order = Order.objects.filter(stripe_payment_intent_id=intent['id']).first()
         if order:
             return order
-    if session.get('id'):
-        return Order.objects.filter(stripe_checkout_session_id=session['id']).first()
+    ref = (intent.get('metadata') or {}).get('order_id')
+    if ref and _is_uuid(ref):
+        return Order.objects.filter(public_id=ref).first()
     return None
 
 
 def _is_uuid(value):
-    import uuid
     try:
         uuid.UUID(str(value))
         return True
@@ -86,24 +89,23 @@ def stripe_webhook(request):
 
 
 def _handle_stripe_event(event_type, obj):
-    if event_type in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
-        order = _order_from_session(obj)
+    if event_type == 'payment_intent.succeeded':
+        order = _order_from_intent(obj)
         if order is None:
-            logger.warning('Checkout session %s without a known order', obj.get('id'))
+            logger.warning('PaymentIntent %s without a known order', obj.get('id'))
             return
-        if obj.get('payment_status') != 'paid':
-            return  # async methods (bank debit): wait for async_payment_succeeded
-        services.confirm_payment(order.pk, obj.get('payment_intent') or f"cs:{obj.get('id')}",
-                                 int(obj.get('amount_total') or 0), Order.PROVIDER_STRIPE,
-                                 session_id=obj.get('id') or '')
-    elif event_type == 'checkout.session.async_payment_failed':
-        order = _order_from_session(obj)
+        services.confirm_payment(order.pk, obj['id'], int(obj.get('amount_received') or obj.get('amount') or 0),
+                                 Order.PROVIDER_STRIPE)
+    elif event_type == 'payment_intent.payment_failed':
+        order = _order_from_intent(obj)
         if order:
-            services.mark_failed(order.pk, 'Pagamento non riuscito')
-    elif event_type == 'checkout.session.expired':
-        order = _order_from_session(obj)
-        if order and order.stripe_checkout_session_id == obj.get('id'):
-            services.mark_expired(order.pk)
+            # The customer can try another card on the same intent until the reservation ends
+            error = (obj.get('last_payment_error') or {}).get('message') or 'Pagamento rifiutato'
+            services.note_payment_error(order.pk, error)
+    elif event_type == 'payment_intent.canceled':
+        order = _order_from_intent(obj)
+        if order:
+            services.mark_failed(order.pk, 'Pagamento annullato')
     elif event_type == 'charge.refunded':
         if obj.get('payment_intent'):
             refunds.apply_gateway_refund(obj['payment_intent'], int(obj.get('amount_refunded') or 0))
@@ -112,6 +114,11 @@ def _handle_stripe_event(event_type, obj):
 @csrf_exempt
 @require_POST
 def elefix_payment_update(request):
+    try:
+        if int(request.headers.get('Content-Length') or 0) > MAX_BODY_BYTES:
+            return HttpResponse(status=413)
+    except ValueError:
+        return HttpResponse(status=400)
     token = settings.ELEFIX_INSTANCE_AUTH_TOKEN
     if not token or not hmac.compare_digest(request.headers.get('X-Elefix-Auth-Token', ''), token):
         return HttpResponse(status=403)
@@ -137,6 +144,7 @@ def elefix_payment_update(request):
         return JsonResponse({'ok': True, 'ignored': True})
 
     kind, status = data.get('kind', ''), data.get('status', '')
+    # Idempotent on (payment_intent_id, kind); refunds also by amount, they can come in steps
     delivery_id = f"{intent_id}:{kind}:{status}:{data.get('refunded_amount_cents', 0)}"
     if _seen(Order.PROVIDER_ELEFIX, delivery_id, kind):
         return JsonResponse({'ok': True, 'duplicate': True})

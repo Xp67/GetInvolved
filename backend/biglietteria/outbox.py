@@ -1,8 +1,13 @@
 """Email outbox: rows written next to the event that causes them (in the same
 transaction), sent later by `manage.py send_outbox`. Nothing is sent from a webhook.
 
-Delivery: ELEFIX mailer broker (PRODUCT_INTEGRATION_GUIDE §22) when ELEFIX_EMAIL_ENABLED=1,
-otherwise Django's EMAIL_BACKEND (SMTP from env, console when EMAIL_HOST is empty).
+Delivery: Django's EMAIL_BACKEND. On ELEFIX that is the product's ElefixEmailBackend (mailer
+broker, PRODUCT_INTEGRATION_GUIDE §22); without it and with ELEFIX_EMAIL_ENABLED=1 this module
+calls the broker itself; otherwise SMTP from env, console when EMAIL_HOST is empty.
+
+ELEFIX allows 30 emails per minute and 1000 per day per instance: each round sends at most
+BIGLIETTERIA_EMAIL_PER_MINUTE (25) per rolling minute and BIGLIETTERIA_EMAIL_PER_DAY per 24
+hours; the rest waits in the queue. 429 and 5xx are retried with backoff.
 """
 import base64
 import html
@@ -180,6 +185,12 @@ def send_via_elefix(message):
     raise PermanentEmailError(f'{resp.status_code} {code} {data.get("detail", "")}'.strip())
 
 
+PERMANENT_BROKER_CODES = {
+    'invalid_recipient', 'invalid_category', 'missing_subject', 'missing_body',
+    'too_many_recipients', 'invalid_attachment', 'attachment_too_large',
+}
+
+
 def send_via_django(message):
     mail = EmailMultiAlternatives(
         subject=message.subject, body=message.text, from_email=settings.DEFAULT_FROM_EMAIL, to=[message.to],
@@ -188,15 +199,24 @@ def send_via_django(message):
     mail.attach_alternative(message.html, 'text/html')
     for name, data, ctype in message.attachments:
         mail.attach(name, data, ctype)
+    if settings.BIGLIETTERIA_EMAIL_CATEGORY == 'notification':
+        mail.extra_headers['X-Elefix-Email-Category'] = 'notification'
     try:
         mail.send()
-    except Exception as exc:  # SMTP errors are all worth a retry
-        raise RetryableEmailError(f'{type(exc).__name__}: {exc}') from exc
+    except Exception as exc:
+        # SMTP errors are all worth a retry; the ELEFIX backend's error carries the broker code
+        code = getattr(exc, 'code', None)
+        if code in PERMANENT_BROKER_CODES:
+            raise PermanentEmailError(f'{code}: {exc}') from exc
+        raise RetryableEmailError(f'{type(exc).__name__}: {exc}',
+                                  retry_after_seconds=getattr(exc, 'retry_after_seconds', None)
+                                  or (3600 if code in ('addon_required', 'quota_exhausted') else None)) from exc
     return ''
 
 
 def deliver(message):
-    if settings.ELEFIX_EMAIL_ENABLED and settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_SLUG:
+    backend = getattr(settings, 'EMAIL_BACKEND', '') or ''
+    if 'Elefix' not in backend and settings.ELEFIX_EMAIL_ENABLED and settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_SLUG:
         return send_via_elefix(message)
     return send_via_django(message)
 
@@ -226,6 +246,7 @@ def _log_error(email, error):
 
 def send_one(email):
     email.attempts += 1
+    email.last_attempt_at = timezone.now()
     try:
         if _staging_blocked(email.to):
             email.status = OutboxEmail.STATUS_SKIPPED
@@ -255,9 +276,21 @@ def send_one(email):
     return email.status
 
 
-def process_outbox(batch=20):
-    """Send what is due. Returns {status: count}."""
+def send_budget(now=None):
+    """How many emails may go out now without passing the ELEFIX rate limits."""
+    now = now or timezone.now()
+    last_minute = OutboxEmail.objects.filter(last_attempt_at__gte=now - timedelta(seconds=60)).count()
+    last_day = OutboxEmail.objects.filter(sent_at__gte=now - timedelta(days=1)).count()
+    return max(0, min(settings.BIGLIETTERIA_EMAIL_PER_MINUTE - last_minute,
+                      settings.BIGLIETTERIA_EMAIL_PER_DAY - last_day))
+
+
+def process_outbox(batch=25):
+    """Send what is due, within the rate limits. Returns {status: count}."""
     now = timezone.now()
+    batch = min(batch, send_budget(now))
+    if batch <= 0:
+        return {}
     candidates = OutboxEmail.objects.filter(
         Q(status=OutboxEmail.STATUS_PENDING, next_attempt_at__lte=now)
         | Q(status=OutboxEmail.STATUS_SENDING, locked_until__lt=now)

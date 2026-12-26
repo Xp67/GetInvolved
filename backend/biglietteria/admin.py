@@ -30,7 +30,7 @@ class RefundInline(admin.TabularInline):
 class OrderAdmin(admin.ModelAdmin):
     list_display = ['reference', 'event', 'buyer_email', 'status', 'total_cents', 'refunded_cents', 'payment_provider', 'created_at']
     list_filter = ['status', 'payment_provider', 'event']
-    search_fields = ['reference', 'buyer_email', 'public_id', 'stripe_payment_intent_id', 'stripe_checkout_session_id',
+    search_fields = ['reference', 'buyer_email', 'public_id', 'stripe_payment_intent_id',
                      'tickets__holder_name']
     readonly_fields = [f.name for f in Order._meta.fields]
     inlines = [OrderLineInline, PaymentInline, RefundInline]

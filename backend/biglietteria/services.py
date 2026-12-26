@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from api.models import Event, Ticket, TicketCategory
+from api.models import Event, Ticket
 
 from . import availability, fiscale, outbox, pr, wallet
 from .models import Order, OrderLine, PaymentRecord
@@ -192,7 +192,7 @@ def _seats_still_free(order):
     return left is None or left >= sum(l.quantity for l in lines)
 
 
-def _issue(order, payment_intent_id, amount_cents, provider, session_id=''):
+def _issue(order, payment_intent_id, amount_cents, provider):
     """Issue the tickets of a locked order. Caller holds the locks."""
     lines = list(order.lines.select_related('category').order_by('id'))
     prices, slots = [], []
@@ -209,7 +209,7 @@ def _issue(order, payment_intent_id, amount_cents, provider, session_id=''):
         for (line, name), price in zip(slots, paid_prices)
     ]
     PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
-                                 checkout_session_id=session_id, amount_cents=amount_cents)
+                                 amount_cents=amount_cents)
     order.status = Order.STATUS_PAID
     order.paid_at = timezone.now()
     order.last_payment_error = ''
@@ -220,7 +220,7 @@ def _issue(order, payment_intent_id, amount_cents, provider, session_id=''):
     return tickets
 
 
-def confirm_payment(order_id, payment_intent_id, amount_cents, provider, session_id=''):
+def confirm_payment(order_id, payment_intent_id, amount_cents, provider):
     """The gateway confirmed a payment (webhook). Idempotent: safe on every retry.
 
     Returns (order, outcome) with outcome in 'issued', 'already_processed', 'duplicate',
@@ -237,8 +237,7 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider, session
         if order.status in Order.PAID_STATUSES:
             # Second successful payment for the same order: keep the tickets, flag the money
             PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
-                                         checkout_session_id=session_id, amount_cents=amount_cents,
-                                         kind=PaymentRecord.KIND_DUPLICATE)
+                                         amount_cents=amount_cents, kind=PaymentRecord.KIND_DUPLICATE)
             logger.error('Order %s paid twice (%s): to be refunded', order.reference, payment_intent_id)
             return order, 'duplicate'
 
@@ -247,8 +246,7 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider, session
         if not _seats_still_free(order):
             # Paid after the reservation lapsed and the seats went to someone else
             PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
-                                         checkout_session_id=session_id, amount_cents=amount_cents,
-                                         kind=PaymentRecord.KIND_LATE)
+                                         amount_cents=amount_cents, kind=PaymentRecord.KIND_LATE)
             order.status = Order.STATUS_NEEDS_REFUND
             order.paid_at = timezone.now()
             order.save(update_fields=['status', 'paid_at', 'updated_at'])
@@ -256,7 +254,7 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider, session
             logger.error('Order %s paid without seats left: to be refunded', order.reference)
             return order, 'no_capacity'
 
-        _issue(order, payment_intent_id, amount_cents, provider, session_id)
+        _issue(order, payment_intent_id, amount_cents, provider)
         return order, 'issued'
 
 
@@ -336,6 +334,6 @@ def resume_payment(order):
     from .payments import get_gateway
     if order.status != Order.STATUS_PENDING or not order.is_reserving:
         return None
-    if not (order.checkout_url or order.stripe_payment_intent_id):
+    if not order.stripe_payment_intent_id:
         return start_payment(order)
     return get_gateway(order.payment_provider).resume_payment(order)

@@ -6,18 +6,17 @@
   connected account; the browser pays with Stripe.js (Payment Element) using
   `publishable_key` + `connected_account_id`; ELEFIX confirms with a signed POST to
   `/api/v1/payments/internal/payment-update/`.
-- `StripeCheckoutGateway`: local development with our own STRIPE_SECRET_KEY: a Stripe
-  Checkout Session (redirect), confirmed by the `checkout.session.completed` webhook.
+- `StripeDirectGateway`: local development and tests with our own STRIPE_SECRET_KEY: a
+  PaymentIntent on our account, confirmed by the Stripe webhook `payment_intent.succeeded`.
 
-In both cases tickets are issued only when the server-side confirmation arrives.
+Both return the same instructions to the browser (`flow: "elements"`), so the frontend has
+one payment flow. Tickets are issued only when the server-side confirmation arrives.
 """
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
 
 import requests
 from django.conf import settings
-from django.utils import timezone
 
 from .models import Order
 
@@ -51,14 +50,13 @@ def get_gateway(name=None):
     name = name or provider_name()
     if name == Order.PROVIDER_ELEFIX:
         return ElefixGateway()
-    return StripeCheckoutGateway()
+    return StripeDirectGateway()
 
 
-def frontend_url(path):
-    return f'{settings.FRONTEND_URL}{path}'
-
-
-class StripeCheckoutGateway:
+class StripeDirectGateway:
+    """Development fallback with our own Stripe keys. Same browser flow as production:
+    a PaymentIntent paid with the Payment Element, confirmed by the Stripe webhook
+    `payment_intent.succeeded`."""
     name = Order.PROVIDER_STRIPE
 
     def _stripe(self):
@@ -67,61 +65,53 @@ class StripeCheckoutGateway:
             raise PaymentError('STRIPE_SECRET_KEY non configurata')
         return stripe
 
+    def _instructions(self, intent):
+        return {
+            'provider': self.name,
+            'flow': 'elements',
+            'client_secret': intent.client_secret,
+            'payment_intent_id': intent.id,
+            'publishable_key': settings.STRIPE_PUBLISHABLE_KEY,
+            'connected_account_id': '',
+            'amount_cents': intent.amount,
+        }
+
     def start_payment(self, order):
         stripe = self._stripe()
-        line_items = [{
-            'quantity': line.quantity,
-            'price_data': {
-                'currency': order.currency,
-                'unit_amount': line.unit_price_cents,
-                'product_data': {'name': f'{order.event.title} · {line.category.name}'},
-            },
-        } for line in order.lines.select_related('category')]
-        if order.discount_cents:
-            # Discounted order (PR code): one line with the amount actually due
-            line_items = [{
-                'quantity': 1,
-                'price_data': {
-                    'currency': order.currency,
-                    'unit_amount': order.total_cents,
-                    'product_data': {'name': f'{order.event.title} · ordine {order.reference} ({order.quantity} biglietti)'},
-                },
-            }]
-        params = dict(
-            api_key=settings.STRIPE_SECRET_KEY,
-            mode='payment',
-            customer_email=order.buyer_email,
-            client_reference_id=str(order.public_id),
-            metadata={'order_id': str(order.public_id), 'order_reference': order.reference},
-            payment_intent_data={'metadata': {'order_id': str(order.public_id)}},
-            line_items=line_items,
-            success_url=frontend_url(f'/ordini/{order.public_id}?esito=ok'),
-            cancel_url=frontend_url(f'/ordini/{order.public_id}?esito=annullato'),
-            # Stripe accepts 30 minutes to 24 hours
-            expires_at=int((timezone.now() + timedelta(minutes=max(settings.BIGLIETTERIA_CHECKOUT_MINUTES, 30))).timestamp()) + 60,
-            idempotency_key=f'checkout:{order.public_id}',
-        )
         try:
-            session = stripe.checkout.Session.create(**params)
+            intent = stripe.PaymentIntent.create(
+                api_key=settings.STRIPE_SECRET_KEY,
+                amount=order.total_cents,
+                currency=order.currency,
+                receipt_email=order.buyer_email,
+                description=f'{order.event.title} · ordine {order.reference}',
+                metadata={'order_id': str(order.public_id), 'booking_id': str(order.id), 'order_reference': order.reference},
+                automatic_payment_methods={'enabled': True},
+                idempotency_key=f'intent:{order.public_id}',
+            )
         except stripe.StripeError as exc:
             raise PaymentError(str(exc)) from exc
-        order.stripe_checkout_session_id = session.id
-        order.checkout_url = session.url
-        order.save(update_fields=['stripe_checkout_session_id', 'checkout_url', 'updated_at'])
-        return {'provider': self.name, 'flow': 'redirect', 'checkout_url': session.url}
+        order.stripe_payment_intent_id = intent.id
+        order.save(update_fields=['stripe_payment_intent_id', 'updated_at'])
+        return self._instructions(intent)
 
     def resume_payment(self, order):
-        return {'provider': self.name, 'flow': 'redirect', 'checkout_url': order.checkout_url}
+        stripe = self._stripe()
+        try:
+            intent = stripe.PaymentIntent.retrieve(order.stripe_payment_intent_id, api_key=settings.STRIPE_SECRET_KEY)
+        except stripe.StripeError as exc:
+            raise PaymentError(str(exc)) from exc
+        return self._instructions(intent)
 
     def cancel(self, order):
-        if not order.stripe_checkout_session_id:
+        if not order.stripe_payment_intent_id:
             return
         stripe = self._stripe()
         try:
-            stripe.checkout.Session.expire(order.stripe_checkout_session_id, api_key=settings.STRIPE_SECRET_KEY)
+            stripe.PaymentIntent.cancel(order.stripe_payment_intent_id, api_key=settings.STRIPE_SECRET_KEY)
         except stripe.StripeError as exc:
-            # Already expired or completed: the webhook tells us which
-            logger.info('Could not expire session %s: %s', order.stripe_checkout_session_id, exc)
+            # Already paid or cancelled: the webhook tells us which
+            logger.info('Could not cancel intent %s: %s', order.stripe_payment_intent_id, exc)
 
     def refund(self, payment_intent_id, amount_cents, idempotency_key):
         stripe = self._stripe()

@@ -59,7 +59,8 @@ class ConfigView(APIView):
         provider = provider_name()
         return Response({
             'payment_provider': provider,
-            'payment_flow': 'elements' if provider == Order.PROVIDER_ELEFIX else 'redirect',
+            # Same browser flow with both gateways: Stripe.js Payment Element on a PaymentIntent
+            'payment_flow': 'elements',
             'stripe_publishable_key': settings.STRIPE_PUBLISHABLE_KEY,
             'currency': settings.BIGLIETTERIA_CURRENCY,
             'wallet_available': wallet.is_active(),
