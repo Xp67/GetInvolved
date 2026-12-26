@@ -32,6 +32,15 @@ export function formatDate(iso: string | null | undefined): string {
     return new Intl.DateTimeFormat('it-IT', { timeZone: EVENT_TIMEZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }
 
+/** "In vendita dal 1 settembre 2027, 10:00" (ora italiana), o '' se la data manca. */
+export function saleStartText(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    // data e ora separate: il formato combinato cambia fra versioni di ICU ("alle ore")
+    return `In vendita dal ${formatDate(iso)}, ${formatTime(iso)}`;
+}
+
 /** mm:ss di un intervallo in millisecondi (0 se negativo). */
 export function formatCountdown(ms: number): string {
     const total = Math.max(0, Math.ceil(ms / 1000));

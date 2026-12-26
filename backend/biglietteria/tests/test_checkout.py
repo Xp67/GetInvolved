@@ -123,6 +123,17 @@ class CheckoutTests(TicketingFixture, TestCase):
         self.assertTrue(by_id[self.vip.id]['on_sale'])
         self.assertEqual(by_id[self.early.id]['price_cents'], 1500)
 
+    def test_offer_gives_opening_date_of_bands_not_started(self):
+        from datetime import date, time
+        self.vip.sale_start_date, self.vip.sale_start_time = date(2099, 9, 1), time(10, 0)
+        self.vip.save()
+        data = self.client.get(f'/api/biglietteria/events/{self.event.id}/offer/').json()
+        by_id = {c['id']: c for c in data['categories']}
+        self.assertEqual(by_id[self.vip.id]['state'], 'not_started')
+        # Local time of BIGLIETTERIA_EVENT_TIMEZONE (Europe/Rome, CEST in September)
+        self.assertEqual(by_id[self.vip.id]['sale_start'], '2099-09-01T10:00:00+02:00')
+        self.assertIsNone(by_id[self.early.id]['sale_start'])
+
     def test_sale_window_end_moves_to_next_band(self):
         from datetime import date
         self.early.sale_end_date = date(2020, 1, 1)

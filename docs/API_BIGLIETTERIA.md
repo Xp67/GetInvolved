@@ -120,16 +120,19 @@ Pubblico. Cosa si può comprare adesso. `404` se l'evento non è pubblicato.
   "sold_out": false,
   "categories": [
     {"id": 10, "name": "Early bird", "description": "", "price_cents": 1500, "tier_group": "ingresso",
-     "sort_order": 1, "on_sale": true, "state": "on_sale", "remaining": 2},
+     "sort_order": 1, "on_sale": true, "state": "on_sale", "remaining": 2, "sale_start": null},
     {"id": 11, "name": "Prevendita 1", "description": "", "price_cents": 2000, "tier_group": "ingresso",
-     "sort_order": 2, "on_sale": false, "state": "waiting", "remaining": 3},
+     "sort_order": 2, "on_sale": false, "state": "waiting", "remaining": 3, "sale_start": null},
     {"id": 13, "name": "Privé", "description": "", "price_cents": 5000, "tier_group": "",
-     "sort_order": 10, "on_sale": true, "state": "on_sale", "remaining": 4}
+     "sort_order": 10, "on_sale": true, "state": "on_sale", "remaining": 4, "sale_start": null},
+    {"id": 14, "name": "Ridotto in costume", "description": "", "price_cents": 1200, "tier_group": "",
+     "sort_order": 20, "on_sale": false, "state": "not_started", "remaining": 5,
+     "sale_start": "2027-09-01T10:00:00+02:00"}
   ]
 }
 ```
 
-`state`: `on_sale` | `waiting` (fascia successiva, apre quando finisce la precedente) | `sold_out` | `not_started` | `ended`. `remaining` tiene già conto delle prenotazioni in corso e della capienza legale. Suggerimento: mostrare le fasce `sold_out` barrate (crea urgenza), la `on_sale` evidenziata, le `waiting` col prezzo successivo.
+`state`: `on_sale` | `waiting` (fascia successiva, apre quando finisce la precedente) | `sold_out` | `not_started` | `ended`. `remaining` tiene già conto delle prenotazioni in corso e della capienza legale. `sale_start` (ISO con l'offset di `BIGLIETTERIA_EVENT_TIMEZONE`) c'è solo per le fasce `not_started` e dice quando apre la vendita; il sito mostra "In vendita dal …". Per le altre è `null`. Suggerimento: mostrare le fasce `sold_out` barrate (crea urgenza), la `on_sale` evidenziata, le `waiting` col prezzo successivo.
 
 ### 4.3 `POST /api/biglietteria/checkout/`
 

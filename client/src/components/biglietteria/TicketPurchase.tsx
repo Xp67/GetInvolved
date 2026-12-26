@@ -12,7 +12,7 @@ import { checkout, getOffer, validatePrCode, PR_REASON_MESSAGES } from '../../bi
 import {
     OFFER_STALE_CODES, getTierChange, shouldKeepIdempotencyKey, toApiProblem, type ApiProblem, type TierChange,
 } from '../../biglietteria/errors';
-import { formatCents, newIdempotencyKey } from '../../biglietteria/format';
+import { formatCents, newIdempotencyKey, saleStartText } from '../../biglietteria/format';
 import { hasUsableSession, useBiglietteriaConfig } from '../../biglietteria/hooks';
 import { readPrCode, safeLocalStorage } from '../../biglietteria/prCode';
 import {
@@ -426,7 +426,8 @@ function CategoryRow({ cat, qty, max, currency, onChange }: {
                     </Typography>
                     {cat.description && <Typography variant="body2" color="text.secondary">{cat.description}</Typography>}
                     <Stack direction="row" spacing={1} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
-                        {!buyable && <Chip size="small" label={soldOut ? 'Esaurita' : STATE_TEXT[cat.state] ?? 'Non disponibile'} />}
+                        {!buyable && <Chip size="small" label={soldOut ? 'Esaurita'
+                            : (cat.state === 'not_started' && saleStartText(cat.sale_start)) || (STATE_TEXT[cat.state] ?? 'Non disponibile')} />}
                         {buyable && cat.remaining <= 10 && <Chip size="small" color="warning" label={`Ultimi ${cat.remaining}`} />}
                     </Stack>
                 </Box>

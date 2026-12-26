@@ -24,7 +24,7 @@ from .serializers import (
     CheckoutSerializer, FiscalTitleSerializer, OrderSerializer, OrganizerOrderSerializer,
     RefundRequestSerializer, RefundSerializer, ScanSerializer, SyncSerializer,
 )
-from .utils import event_end, event_start, to_cents
+from .utils import event_end, event_start, local_datetime, to_cents
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,14 @@ class ConfigView(APIView):
         })
 
 
+def _sale_start(entry):
+    if entry['state'] != 'not_started':
+        return None
+    c = entry['category']
+    start = local_datetime(c.sale_start_date, c.sale_start_time)
+    return start.isoformat() if start else None
+
+
 class EventOfferView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -93,6 +101,8 @@ class EventOfferView(APIView):
                 'on_sale': e['on_sale'],
                 'state': e['state'],
                 'remaining': e['remaining'],
+                # When a band that has not opened yet goes on sale ("In vendita dal ...")
+                'sale_start': _sale_start(e),
             } for e in entries],
         })
 

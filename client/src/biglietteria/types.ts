@@ -30,6 +30,8 @@ export interface OfferCategory {
     on_sale: boolean;
     state: CategoryState;
     remaining: number;
+    /** Solo per `not_started`: quando apre la vendita (ISO con offset). */
+    sale_start?: string | null;
 }
 
 export interface Offer {

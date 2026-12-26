@@ -17,6 +17,18 @@ test.describe('link dei PR', () => {
 });
 
 test.describe('pagina evento', () => {
+    test('fascia non ancora aperta: mostra la data di apertura', async ({ page }) => {
+        await mockBaseApi(page);
+        const o = offer();
+        o.categories = [...o.categories, {
+            id: 14, name: 'Ridotto in costume', description: '', price_cents: 1200, tier_group: '', sort_order: 20,
+            on_sale: false, state: 'not_started', remaining: 5, sale_start: '2027-09-01T10:00:00+02:00',
+        } as (typeof o.categories)[number]];
+        await page.route(`**/api/biglietteria/events/${EVENT_ID}/offer/`, (r) => json(r, 200, o));
+        await page.goto(`/event/${EVENT_ID}`);
+        await expect(page.getByText('In vendita dal 1 settembre 2027, 10:00')).toBeVisible();
+    });
+
     test('fasce: esaurita barrata, successiva in attesa, limite dei posti rimasti', async ({ page }) => {
         await mockBaseApi(page);
         await page.goto(`/event/${EVENT_ID}`);
