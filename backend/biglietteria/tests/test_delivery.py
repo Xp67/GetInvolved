@@ -243,6 +243,31 @@ class PdfTests(TicketingFixture, TestCase):
         r = self.api.get(f'/api/tickets/{ticket.id}/download/pdf/')
         self.assertEqual(r.status_code, 200)
 
+    def test_cancelled_tickets_never_get_a_pdf(self):
+        from api.services.ticket_pdf import TicketNotValid
+        anna = self.order.tickets.get(holder_name='Anna Bianchi')
+        other = self.order.tickets.exclude(pk=anna.pk).first()
+        for status in (Ticket.STATUS_REFUNDED, Ticket.STATUS_VOID):
+            Ticket.objects.filter(pk=anna.pk).update(status=status)
+            anna.refresh_from_db()
+            self.api.force_authenticate(self.buyer)
+            r = self.api.get(f'/api/tickets/{anna.id}/download/pdf/')
+            self.assertEqual(r.status_code, 410)
+            self.assertEqual((r.data['code'], r.data['status']), ('ticket_not_valid', status))
+            with self.assertRaises(TicketNotValid):
+                generate_tickets_pdf([anna])
+            # The order PDF (logged in and signed link) leaves the cancelled one out
+            from reportlab.pdfgen import canvas
+            drawn = []
+            orig = canvas.Canvas.drawCentredString
+            with mock.patch.object(canvas.Canvas, 'drawCentredString',
+                                   lambda c, x, y, t, *a, **k: drawn.append(t) or orig(c, x, y, t, *a, **k)), \
+                    mock.patch.object(canvas.Canvas, 'drawString',
+                                      lambda c, x, y, t, *a, **k: drawn.append(t)):
+                generate_tickets_pdf([anna, other])
+            self.assertNotIn(str(anna.ticket_code), ' '.join(drawn))
+            self.assertIn(str(other.ticket_code), ' '.join(drawn))
+
 
 @override_settings(**{**BASE_SETTINGS, **ELEFIX})
 class WalletTests(TicketingFixture, TestCase):

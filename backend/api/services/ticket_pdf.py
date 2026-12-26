@@ -165,8 +165,18 @@ def draw_ticket_page(p, ticket):
         p.restoreState()
 
 
+class TicketNotValid(Exception):
+    """Refunded or cancelled ticket: no PDF, it must never look valid."""
+
+
 def generate_tickets_pdf(tickets) -> BytesIO:
-    """A PDF with one page per ticket."""
+    """A PDF with one page per ticket. Only valid or used tickets: a refunded or
+    cancelled ticket is never drawn (its QR would look like a good one)."""
+    from api.models import Ticket
+
+    tickets = [t for t in tickets if t.status in Ticket.ACTIVE_STATUSES]
+    if not tickets:
+        raise TicketNotValid('nessun biglietto valido')
     buffer = BytesIO()
     p = canvas.Canvas(buffer, pagesize=A4)
     p.setTitle("Biglietti")

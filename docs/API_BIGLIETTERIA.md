@@ -515,6 +515,7 @@ Contatori per lo schermo dello scanner:
 |---|---|
 | `POST /api/tickets/purchase/` | solo per categorie **gratuite** (prezzo 0); per quelle a pagamento `400 {"error": ..., "code": "payment_required"}` → usare il checkout. Passa dallo stesso servizio ordini (capienza, fasce, limite per ordine). Corpo: `{"category": id, "holder_name": "facoltativo"}`. |
 | `POST /api/tickets/validate/` | usa lo stesso check-in dello scanner (atomico, registrato). Risposte come prima più `result`; i biglietti rimborsati/annullati sono respinti con `400` e `result: "refunded"`/`"void"`. Ammesso anche con `tickets.scan`. |
+| `GET /api/tickets/<id>/download/pdf/` | biglietto rimborsato o annullato: `410 {"code": "ticket_not_valid", "status": "refunded"|"void"}`, nessun PDF. Anche il PDF dell'ordine (5.5, link firmato, email) contiene solo i biglietti validi o già entrati. |
 | `GET /api/tickets/<id>/download/google/` | il link Wallet arriva dall'add-on ELEFIX: `200 {"url": ...}`, `403 {"code": "addon_inactive"}`, `503 {"code": "wallet_unavailable"}`. Il vecchio `api/services/google_wallet.py` (chiavi Google nel prodotto) è stato rimosso. |
 | `GET /api/tickets/my/`, `GET /api/tickets/event/<id>/` | campi nuovi del biglietto (5.8) |
 | `GET/PATCH` evento | campi nuovi `legal_capacity`, `max_tickets_per_order` |

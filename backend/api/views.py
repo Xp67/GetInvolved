@@ -21,7 +21,7 @@ from .serializers import (
     RegisterSerializer, AffiliateSerializer, TicketCategorySerializer,
     TicketSerializer, OnboardingSerializer, AdminOnboardingSerializer,
 )
-from .services.ticket_pdf import generate_ticket_pdf
+from .services.ticket_pdf import TicketNotValid, generate_ticket_pdf
 
 User = get_user_model()
 
@@ -401,8 +401,15 @@ class TicketDownloadPDFView(APIView):
         if not can_access_ticket(request.user, ticket):
             return Response({"error": "Accesso negato"}, status=status.HTTP_403_FORBIDDEN)
 
+        if ticket.status not in Ticket.ACTIVE_STATUSES:
+            # Refunded or cancelled: no PDF that would look like a valid ticket
+            return Response({"error": "Biglietto non più valido", "code": "ticket_not_valid", "status": ticket.status},
+                            status=status.HTTP_410_GONE)
         try:
             buffer = generate_ticket_pdf(ticket)
+        except TicketNotValid:
+            return Response({"error": "Biglietto non più valido", "code": "ticket_not_valid", "status": ticket.status},
+                            status=status.HTTP_410_GONE)
         except Exception:
             traceback.print_exc()
             return Response({"error": "Errore generazione PDF"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
