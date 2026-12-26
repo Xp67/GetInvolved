@@ -201,6 +201,26 @@ class ScannerTests(TicketingFixture, TestCase):
         code = getattr(ticket_or_code, 'ticket_code', ticket_or_code)
         return self.api.post(f'{self.base}/checkin/', {'ticket_code': str(code)}, format='json')
 
+    def test_scan_id_replay_stays_inside_its_event(self):
+        from api.models import Event, TicketCategory
+        from biglietteria.models import ScanLog
+        body = {'ticket_code': str(self.anna.ticket_code), 'device_id': 'tel-1', 'client_scan_id': 'scan-42'}
+        self.assertEqual(self.api.post(f'{self.base}/checkin/', body, format='json').data['result'], 'ok')
+        # Same id again on the same event: replay
+        r = self.api.post(f'{self.base}/checkin/', body, format='json')
+        self.assertTrue(r.data.get('replay'))
+        # Another event the door user can scan: the same id must not give back Anna's ticket
+        other = Event.objects.create(title='Altra festa', organizer=self.organizer, status='PUBLISHED')
+        cat = TicketCategory.objects.create(event=other, name='Ingresso', price=0, total_quantity=5)
+        other_ticket = Ticket.objects.create(category=cat, owner=self.buyer, holder_name='Zoe Neri')
+        r = self.api.post(f'/api/biglietteria/scanner/events/{other.id}/checkin/',
+                          {'ticket_code': str(other_ticket.ticket_code), 'device_id': 'tel-1',
+                           'client_scan_id': 'scan-42'}, format='json')
+        self.assertNotIn('replay', r.data)
+        self.assertEqual(r.data['ticket']['holder_name'], 'Zoe Neri')
+        self.assertNotIn('Anna', str(r.data))
+        self.assertTrue(ScanLog.objects.filter(event=other, ticket=other_ticket, result='ok').exists())
+
     def test_double_scan(self):
         r1 = self.scan(self.anna)
         self.assertEqual(r1.status_code, 200)

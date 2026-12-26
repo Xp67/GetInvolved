@@ -61,8 +61,12 @@ def check_in(event_id, code, user, scanned_at=None, offline=False, device_id='',
     if client_scan_id:
         previous = ScanLog.objects.filter(device_id=device_id, client_scan_id=client_scan_id).select_related('ticket').first()
         if previous is not None:
-            # Same scan sent again (sync retried): answer as the first time
-            return _response(previous.result, previous.ticket, replay=True)
+            if event_id is None or previous.event_id == int(event_id):
+                # Same scan sent again (sync retried): answer as the first time
+                return _response(previous.result, previous.ticket, replay=True)
+            # Same id already used on another event: never answer with that event's ticket.
+            # Treated as a new scan without id (logged normally, the id is unique per device).
+            client_scan_id = ''
 
     ticket, problem = _find(event_id, code)
     if ticket is None:
