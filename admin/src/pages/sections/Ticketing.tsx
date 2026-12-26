@@ -36,6 +36,7 @@ export default function Ticketing({
                                             {parseFloat(cat.price) === 0 ? 'GRATIS' : `${parseFloat(cat.price).toFixed(2)}€`}
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary">Disponibilità: {cat.remaining_quantity} / {cat.total_quantity}</Typography>
+                                        {cat.tier_group && <Typography variant="body2" color="text.secondary">Fasce "{cat.tier_group}", n. {cat.sort_order}</Typography>}
                                     </Box>
                                     <Stack direction="row" spacing={1}>
                                         <IconButton size="small" onClick={() => handleEditCategory(cat)} color="primary"><EditIcon /></IconButton>

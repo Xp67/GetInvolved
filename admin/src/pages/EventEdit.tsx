@@ -107,6 +107,10 @@ function EventEdit() {
                                 setHeroImage={editor.setHeroImage}
                                 organizerLogo={editor.organizerLogo}
                                 setOrganizerLogo={editor.setOrganizerLogo}
+                                legalCapacity={editor.legalCapacity}
+                                setLegalCapacity={editor.setLegalCapacity}
+                                maxTicketsPerOrder={editor.maxTicketsPerOrder}
+                                setMaxTicketsPerOrder={editor.setMaxTicketsPerOrder}
                                 handleEventSubmit={editor.handleEventSubmit}
                                 saving={editor.saving}
                                 handlePublish={editor.handlePublish}

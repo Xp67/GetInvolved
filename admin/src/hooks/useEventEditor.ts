@@ -35,6 +35,10 @@ export function useEventEditor(id: string | undefined) {
     const [posterImage, setPosterImage] = useState<File | null>(null);
     const [heroImage, setHeroImage] = useState<File | null>(null);
     const [organizerLogo, setOrganizerLogo] = useState<File | null>(null);
+    // --- biglietteria --- (capienza legale, 0 = nessun limite; massimo biglietti per ordine)
+    const [legalCapacity, setLegalCapacity] = useState("0");
+    const [maxTicketsPerOrder, setMaxTicketsPerOrder] = useState("6");
+    // --- fine biglietteria ---
 
     // Ticket categories (lo scanner sta in pages/sections/CheckIn.tsx, API nuove della biglietteria)
     const [categories, setCategories] = useState<any[]>([]);
@@ -78,6 +82,8 @@ export function useEventEditor(id: string | undefined) {
             setBackgroundColor(d.background_color || "#FFFFFF");
             setTicketClauses(d.ticket_clauses || "");
             setCategories(d.ticket_categories || []);
+            setLegalCapacity(String(d.legal_capacity ?? 0));
+            setMaxTicketsPerOrder(String(d.max_tickets_per_order ?? 6));
         } catch {
             setSnackbar({ open: true, message: "Errore nel caricamento dell'evento", severity: "error" });
         } finally {
@@ -109,6 +115,8 @@ export function useEventEditor(id: string | undefined) {
             if (endTime) formData.append("end_time", endTime);
             formData.append("background_color", backgroundColor);
             formData.append("ticket_clauses", ticketClauses);
+            if (legalCapacity !== "") formData.append("legal_capacity", legalCapacity);
+            if (maxTicketsPerOrder !== "") formData.append("max_tickets_per_order", maxTicketsPerOrder);
             if (posterImage) formData.append("poster_image", posterImage);
             if (heroImage) formData.append("hero_image", heroImage);
             if (organizerLogo) formData.append("organizer_logo", organizerLogo);
@@ -209,6 +217,8 @@ export function useEventEditor(id: string | undefined) {
         posterImage, setPosterImage,
         heroImage, setHeroImage,
         organizerLogo, setOrganizerLogo,
+        legalCapacity, setLegalCapacity,
+        maxTicketsPerOrder, setMaxTicketsPerOrder,
         categories,
         snackbar, setSnackbar,
         // Actions
