@@ -24,6 +24,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.http import HttpResponse
 # --- biglietteria ---
 from biglietteria.webhooks import elefix_payment_update
+from biglietteria.connect import legacy_payments_redirect
 # --- fine biglietteria ---
 
 def health(request):
@@ -41,6 +42,9 @@ urlpatterns = [
     path('api/biglietteria/', include('biglietteria.urls')),
     # Fixed path of the ELEFIX contract (payment confirmations from the Stripe Connect broker)
     path('api/v1/payments/internal/payment-update/', elefix_payment_update, name='elefix-payment-update'),
+    # Fixed link in ELEFIX/Stripe emails (Airlance's path) -> panel payments page.
+    # Must stay above the SPA catch-all at the bottom.
+    re_path(r'^admin-panel/impostazioni/pagamenti/?$', legacy_payments_redirect, name='legacy-payments-redirect'),
     # --- fine biglietteria ---
     # --- giochi ---
     path('api/giochi/', include('giochi.urls')),

@@ -398,8 +398,11 @@ class ScannerCheckInView(APIView):
             return denied
         s = ScanSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        # client_scan_id (optional): the phone reuses it if this request times out and the scan
+        # goes into the offline queue, so the later sync replays it instead of a false conflict.
         result = checkin.check_in(event.id, s.validated_data['ticket_code'], request.user,
-                                  device_id=request.data.get('device_id', ''))
+                                  device_id=str(request.data.get('device_id', '') or ''),
+                                  client_scan_id=str(request.data.get('client_scan_id', '') or ''))
         return Response(result, status=SCAN_HTTP_STATUS[result['result']])
 
 

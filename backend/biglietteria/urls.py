@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, webhooks
+from . import connect, views, webhooks
 
 # Mounted at /api/biglietteria/
 urlpatterns = [
@@ -27,6 +27,13 @@ urlpatterns = [
     path('organizer/orders/<uuid:public_id>/refund/', views.OrderRefundView.as_view(), name='bigl-order-refund'),
     path('organizer/payments/<int:payment_id>/refund/', views.PaymentRefundView.as_view(), name='bigl-payment-refund'),
     path('organizer/tickets/<uuid:ticket_code>/void/', views.TicketVoidView.as_view(), name='bigl-ticket-void'),
+
+    # Payments: Stripe Connect onboarding through ELEFIX (connect.py)
+    path('organizer/payments/status/', connect.PaymentsStatusView.as_view(), name='bigl-payments-status'),
+    path('organizer/payments/connect/', connect.PaymentsConnectView.as_view(), name='bigl-payments-connect'),
+    path('organizer/payments/account-session/', connect.PaymentsAccountSessionView.as_view(),
+         name='bigl-payments-account-session'),
+    path('organizer/payments/alerts/', connect.PaymentsAlertsView.as_view(), name='bigl-payments-alerts'),
 
     # Door scanner
     path('scanner/events/<int:event_id>/tickets/', views.ScannerTicketListView.as_view(), name='bigl-scan-list'),

@@ -36,6 +36,10 @@ class Perms:
     TICKETS_SALES_VIEW = 'tickets.sales_view'
     # --- fine biglietteria ---
 
+    # --- Pagamenti (biglietteria: collegamento Stripe Connect) ---
+    PAYMENTS_MANAGE = 'payments.manage'
+    # --- fine Pagamenti ---
+
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
 
@@ -71,6 +75,11 @@ PERMISSION_SEED = [
         ('Statistiche vendite', Perms.TICKETS_SALES_VIEW),
         # --- fine biglietteria ---
     ]),
+    # --- Pagamenti (biglietteria) ---
+    ('Pagamenti', [
+        ('Gestione pagamenti (Stripe)', Perms.PAYMENTS_MANAGE),
+    ]),
+    # --- fine Pagamenti ---
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
     ]),
