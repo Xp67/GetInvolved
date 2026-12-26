@@ -5,7 +5,8 @@ import { formatCountdown } from '../../biglietteria/format';
 import { useCountdown } from '../../biglietteria/hooks';
 
 interface Props {
-    expiresAt: string | null;
+    /** ISO del server, oppure epoch ms locale già corretto (clock.ts): preferito. */
+    expiresAt: string | number | null;
     totalMinutes?: number;
     onExpire?: () => void;
 }

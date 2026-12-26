@@ -14,6 +14,7 @@ import {
 import { toApiProblem, type ApiProblem } from '../biglietteria/errors';
 import { formatCents, formatEventDateTime, isAppleMobile, UUID_RE } from '../biglietteria/format';
 import { useBiglietteriaConfig } from '../biglietteria/hooks';
+import { reservationOpen } from '../biglietteria/clock';
 import { ORDER_STATUS } from '../biglietteria/labels';
 import { pollOrderUntilFinal } from '../biglietteria/polling';
 import type { CheckoutResponse, Order } from '../biglietteria/types';
@@ -186,7 +187,7 @@ export default function OrderPage() {
     const validTickets = order.tickets.filter((t) => t.status === 'valid' || t.status === 'used');
     const apple = isAppleMobile();
     const pending = order.status === 'pending';
-    const reservationOver = pending && !!order.expires_at && new Date(order.expires_at).getTime() <= Date.now();
+    const reservationOver = pending && !reservationOpen(order);
 
     return (
         <Container maxWidth="md" sx={{ py: { xs: 2, md: 4 } }}>
@@ -233,7 +234,7 @@ export default function OrderPage() {
                     <Typography variant="h6" component="h2" fontWeight={700} gutterBottom>Pagamento</Typography>
                     <Stack spacing={2}>
                         <ReservationCountdown
-                            expiresAt={order.expires_at}
+                            expiresAt={order.local_expires_ms ?? order.expires_at}
                             totalMinutes={config?.reservation_minutes ?? 30}
                             onExpire={() => { setTimeout(reload, 3000); }}
                         />

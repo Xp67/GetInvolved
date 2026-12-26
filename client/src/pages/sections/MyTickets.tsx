@@ -4,6 +4,7 @@ import { Alert, Box, Button, CircularProgress, Grid, Paper, Stack, Typography } 
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import TicketCard from '../../components/TicketCard';
 import { getMyOrders, getMyTickets } from '../../biglietteria/api';
+import { reservationOpen } from '../../biglietteria/clock';
 import { formatCents } from '../../biglietteria/format';
 import { ticketStatusOf } from '../../biglietteria/labels';
 import type { MyTicket, Order } from '../../biglietteria/types';
@@ -25,7 +26,7 @@ export default function MyTickets() {
         ])
             .then(([t, o]) => {
                 setTickets(t);
-                setPendingOrders(o.filter((x) => x.status === 'pending' && (!x.expires_at || new Date(x.expires_at).getTime() > Date.now())));
+                setPendingOrders(o.filter((x) => x.status === 'pending' && reservationOpen(x)));
             })
             .catch(() => setError(true))
             .finally(() => setLoading(false));

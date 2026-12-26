@@ -2,6 +2,7 @@
 // (`API_BASE_URL` di @shared/env) la mette il client axios condiviso.
 
 import api from '../api';
+import { withLocalDeadline } from './clock';
 import type {
     BiglietteriaConfig, CheckoutRequest, CheckoutResponse, MyTicket, Offer, Order, PrValidation, WalletLink,
 } from './types';
@@ -27,24 +28,27 @@ export async function getOffer(eventId: number | string): Promise<Offer> {
 }
 
 export async function checkout(body: CheckoutRequest): Promise<CheckoutResponse> {
-    return (await api.post<CheckoutResponse>(`${BASE}/checkout/`, body)).data;
+    const data = (await api.post<CheckoutResponse>(`${BASE}/checkout/`, body)).data;
+    return data?.order ? { ...data, order: withLocalDeadline(data.order) } : data;
 }
 
 export async function getMyOrders(): Promise<Order[]> {
     const data = (await api.get<Order[]>(`${BASE}/orders/`)).data;
-    return Array.isArray(data) ? data : [];
+    const now = Date.now();
+    return Array.isArray(data) ? data.map((o) => withLocalDeadline(o, now)) : [];
 }
 
 export async function getOrder(orderId: string): Promise<Order> {
-    return (await api.get<Order>(`${BASE}/orders/${orderId}/`)).data;
+    return withLocalDeadline((await api.get<Order>(`${BASE}/orders/${orderId}/`)).data);
 }
 
 export async function resumePayment(orderId: string): Promise<CheckoutResponse> {
-    return (await api.post<CheckoutResponse>(`${BASE}/orders/${orderId}/payment/`, {})).data;
+    const data = (await api.post<CheckoutResponse>(`${BASE}/orders/${orderId}/payment/`, {})).data;
+    return data?.order ? { ...data, order: withLocalDeadline(data.order) } : data;
 }
 
 export async function cancelOrder(orderId: string): Promise<Order> {
-    return (await api.post<Order>(`${BASE}/orders/${orderId}/cancel/`, {})).data;
+    return withLocalDeadline((await api.post<Order>(`${BASE}/orders/${orderId}/cancel/`, {})).data);
 }
 
 export async function resendOrderEmail(orderId: string): Promise<void> {

@@ -177,7 +177,9 @@ Risposta `201` (ordine nuovo) o `200` (stessa `idempotency_key`):
     "lines": [{"category": 10, "category_name": "Early bird", "quantity": 2, "unit_price_cents": 1500,
                "holder_names": ["Mario Rossi", "Anna Bianchi"]}],
     "tickets": [],
-    "expires_at": "2026-12-26T21:30:00Z",
+    "expires_at": "2026-12-26T22:30:00+01:00",
+    "expires_in_seconds": 1800,
+    "server_time": "2026-12-26T22:00:00.123456+01:00",
     "paid_at": null,
     "created_at": "2026-12-26T21:00:00Z",
     "last_payment_error": ""
@@ -193,6 +195,8 @@ Risposta `201` (ordine nuovo) o `200` (stessa `idempotency_key`):
   }
 }
 ```
+
+`expires_in_seconds` (in ogni risposta con un ordine: checkout, dettaglio, elenco, pagamento, annullo) sono i secondi alla scadenza della prenotazione calcolati dal server: `null` se l'ordine non è `pending`, `0` se è già scaduta, mai negativo. `server_time` è l'ora del server della risposta. Il conto alla rovescia va fatto da `expires_in_seconds` contato dal momento in cui arriva la risposta, non da `expires_at` confrontato con l'orologio del telefono (`client/src/biglietteria/clock.ts`).
 
 Pagamento nel browser (uguale in produzione e in sviluppo):
 

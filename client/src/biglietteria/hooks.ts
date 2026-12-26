@@ -32,9 +32,9 @@ export function hasUsableSession(): boolean {
     return !!refresh && !isExpired(refresh);
 }
 
-/** Millisecondi che mancano a `target` (ISO), aggiornati ogni secondo. */
-export function useCountdown(target: string | null | undefined): number | null {
-    const targetMs = target ? new Date(target).getTime() : NaN;
+/** Millisecondi che mancano a `target` (ISO o epoch ms locale), aggiornati ogni secondo. */
+export function useCountdown(target: string | number | null | undefined): number | null {
+    const targetMs = typeof target === 'number' ? target : target ? new Date(target).getTime() : NaN;
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         if (!Number.isFinite(targetMs)) return undefined;

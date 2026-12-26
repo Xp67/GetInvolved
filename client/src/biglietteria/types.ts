@@ -87,6 +87,11 @@ export interface Order {
     lines: OrderLine[];
     tickets: OrderTicket[];
     expires_at: string | null;
+    /** Secondi alla scadenza della prenotazione, calcolati dal server (null se non in attesa). */
+    expires_in_seconds?: number | null;
+    server_time?: string;
+    /** Solo client: istante locale della scadenza (clock.ts), da expires_in_seconds. */
+    local_expires_ms?: number | null;
     paid_at: string | null;
     created_at: string;
     last_payment_error: string;

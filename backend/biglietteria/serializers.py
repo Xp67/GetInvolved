@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from api.models import Ticket
@@ -43,12 +44,31 @@ class OrderSerializer(serializers.ModelSerializer):
     lines = OrderLineSerializer(many=True, read_only=True)
     tickets = OrderTicketSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
+    # The reservation countdown must not trust the phone clock: the client counts
+    # down `expires_in_seconds` from when it receives the response.
+    expires_in_seconds = serializers.SerializerMethodField()
+    server_time = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = ['id', 'reference', 'status', 'status_label', 'event', 'buyer_email', 'currency',
                   'subtotal_cents', 'discount_cents', 'total_cents', 'refunded_cents', 'codice_pr',
-                  'lines', 'tickets', 'expires_at', 'paid_at', 'created_at', 'last_payment_error']
+                  'lines', 'tickets', 'expires_at', 'expires_in_seconds', 'server_time',
+                  'paid_at', 'created_at', 'last_payment_error']
+
+    def _now(self):
+        if 'now' not in self.context:
+            # One instant for the whole response (also for a list of orders)
+            self.context['now'] = timezone.now()
+        return self.context['now']
+
+    def get_expires_in_seconds(self, order):
+        if order.status != Order.STATUS_PENDING or not order.expires_at:
+            return None
+        return max(0, int((order.expires_at - self._now()).total_seconds()))
+
+    def get_server_time(self, order):
+        return self._now().isoformat()
 
     def get_event(self, order):
         e = order.event

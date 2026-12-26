@@ -152,6 +152,27 @@ class CheckoutTests(TicketingFixture, TestCase):
         self.assertEqual(order.status, Order.STATUS_CANCELLED)
         self.assertEqual(availability.category_remaining(self.early), 2)
 
+    def test_order_carries_server_clock_for_the_countdown(self):
+        res, _ = self.checkout(self.early, 1)
+        self.assertEqual(res.status_code, 201)
+        body = res.data['order']
+        # Reserved for BIGLIETTERIA_RESERVATION_MINUTES (30) from now
+        self.assertTrue(29 * 60 <= body['expires_in_seconds'] <= 30 * 60, body['expires_in_seconds'])
+        self.assertTrue(body['server_time'])
+        order = self.order_from(res)
+        self.api.force_authenticate(self.buyer)
+        detail = self.api.get(f'/api/biglietteria/orders/{order.public_id}/').data
+        listing = self.api.get('/api/biglietteria/orders/').data
+        self.assertIsNotNone(detail['expires_in_seconds'])
+        self.assertEqual(listing[0]['expires_in_seconds'] is not None, True)
+        self.assertIn('server_time', listing[0])
+        # Past the deadline: 0, never negative; not pending: null
+        expire(order)
+        self.assertEqual(self.api.get(f'/api/biglietteria/orders/{order.public_id}/').data['expires_in_seconds'], 0)
+        order.status = Order.STATUS_CANCELLED
+        order.save()
+        self.assertIsNone(self.api.get(f'/api/biglietteria/orders/{order.public_id}/').data['expires_in_seconds'])
+
     def test_other_users_cannot_see_order(self):
         res, _ = self.checkout(self.early, 1)
         self.api.force_authenticate(make_user('altro'))

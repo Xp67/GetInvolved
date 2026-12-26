@@ -57,6 +57,20 @@ test('pagamento da rimborsare: messaggio chiaro, nessun biglietto', async ({ pag
     await expect(page.getByRole('button', { name: /PDF/ })).toHaveCount(0);
 });
 
+test('orologio del telefono sbagliato: il conto alla rovescia usa quello del server', async ({ page }) => {
+    await login(page);
+    await mockBaseApi(page);
+    await mockStripe(page);
+    // per il telefono expires_at è già passato da un'ora, per il server restano 10 minuti
+    await page.route(`**/api/biglietteria/orders/${ORDER_ID}/`, (r) => json(r, 200, order({
+        expires_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), expires_in_seconds: 600,
+    })));
+    await page.route(`**/api/biglietteria/orders/${ORDER_ID}/payment/`, (r) => json(r, 200, { order: order({ expires_in_seconds: 600 }), payment }));
+    await page.goto(`/ordini/${ORDER_ID}`);
+    await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:5\d|09:5\d)$/);
+    await expect(page.getByRole('button', { name: /Paga 40,00/ })).toBeVisible();
+});
+
 test('prenotazione scaduta', async ({ page }) => {
     await login(page);
     await mockBaseApi(page);
