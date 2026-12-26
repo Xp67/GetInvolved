@@ -2,11 +2,20 @@ import { useState, useEffect, ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '../authTokens';
-import api from '../apiClient';
+import api, { isRefreshRejected } from '../apiClient';
 import { Box, CircularProgress } from '@mui/material';
 
 interface ProtectedRouteProps {
     children: ReactNode;
+}
+
+function isExpired(token: string): boolean {
+    try {
+        const { exp } = jwtDecode<{ exp?: number }>(token);
+        return typeof exp !== 'number' || exp * 1000 <= Date.now();
+    } catch {
+        return true;
+    }
 }
 
 function ProtectedRoute({ children }: ProtectedRouteProps) {
@@ -27,8 +36,11 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
             } else {
                 setIsAuthorized(false);
             }
-        } catch {
-            setIsAuthorized(false);
+        } catch (err) {
+            // Senza rete il rinnovo non dice niente sulla sessione: con un refresh
+            // token non scaduto si resta dentro (lo scanner lavora offline) e il
+            // rinnovo si riprova alla prossima chiamata. Solo un rifiuto vero esce.
+            setIsAuthorized(!isRefreshRejected(err) && !isExpired(refresh));
         }
     };
 
