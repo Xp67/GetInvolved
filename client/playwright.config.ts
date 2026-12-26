@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 // Prova headless del sito con le API simulate (page.route) e uno Stripe.js
 // finto: nessun backend, nessuna chiave, nessuna chiamata esterna.
 // Il browser è Edge di sistema (channel msedge), sempre headless.
-const PORT = 4174;
+// porta poco comune: su questa macchina girano anche altre anteprime
+const PORT = Number(process.env.PW_PORT ?? 4187);
 
 export default defineConfig({
     testDir: './e2e',
