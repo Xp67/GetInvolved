@@ -273,6 +273,23 @@ class SchedulerTests(SpaTestBase):
         self.assertEqual(past.status, "CONCLUDED")
         self.assertEqual(future.status, "PUBLISHED")
 
+    def test_conclude_uses_italian_date(self):
+        from api.jobs import conclude_past_events
+
+        party = self.make_event(date=datetime.date(2027, 10, 31))
+        # 31/10 23:30 UTC = 1/11 00:30 a Roma (ora solare, UTC+1): la festa è passata.
+        late = datetime.datetime(2027, 10, 31, 23, 30, tzinfo=datetime.timezone.utc)
+        # 31/10 22:30 UTC = 31/10 23:30 a Roma: è ancora il giorno della festa.
+        early = datetime.datetime(2027, 10, 31, 22, 30, tzinfo=datetime.timezone.utc)
+        with mock.patch("django.utils.timezone.now", return_value=early):
+            conclude_past_events()
+        party.refresh_from_db()
+        self.assertEqual(party.status, "PUBLISHED")
+        with mock.patch("django.utils.timezone.now", return_value=late):
+            conclude_past_events()
+        party.refresh_from_db()
+        self.assertEqual(party.status, "CONCLUDED")
+
     @staticmethod
     def _job_ids():
         from apscheduler.schedulers.blocking import BlockingScheduler

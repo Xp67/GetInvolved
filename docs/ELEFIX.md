@@ -79,7 +79,14 @@ Job attuali, tutti tolleranti al ritardo (guida §35.2, standby):
 
 | Job | Ogni | Cosa fa |
 |---|---|---|
-| `conclude_past_events` | 30 min | eventi `PUBLISHED` con data passata → `CONCLUDED` |
+| `conclude_past_events` | 30 min | eventi `PUBLISHED` con data passata (ora italiana) → `CONCLUDED` |
+| `biglietteria_send_outbox` | 30 s | coda email dei biglietti (`OutboxEmail`), entro i limiti del broker |
+| `biglietteria_maintenance` | 1 min | scadenza degli ordini non pagati, sincronizzazione Wallet, ritentativi del titolo fiscale |
+
+I job della biglietteria si spengono con `BIGLIETTERIA_SCHEDULER_ENABLED=0`.
+Fuso orario: `TIME_ZONE = 'Europe/Rome'` con `USE_TZ` acceso. Nel database le
+ore restano in UTC; "oggi" è `timezone.localdate()`, cioè la data italiana,
+e le API restituiscono le date con l'offset italiano (`+01:00`/`+02:00`).
 
 Un job nuovo deve essere idempotente. Se deve partire a un'ora precisa anche
 con l'istanza addormentata (es. email programmate), lo standby va spento per

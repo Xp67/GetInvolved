@@ -11,8 +11,11 @@ logger = logging.getLogger(__name__)
 def conclude_past_events():
     """
     Mark all PUBLISHED events whose date is in the past as CONCLUDED.
+
+    "Today" is the local date in TIME_ZONE (Europe/Rome): an event dated
+    31 October concludes at midnight Italian time, not at 01:00/02:00.
     """
-    today = timezone.now().date()
+    today = timezone.localdate()
     updated = Event.objects.filter(
         status='PUBLISHED',
         date__isnull=False,

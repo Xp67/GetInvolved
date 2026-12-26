@@ -164,7 +164,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Ora italiana: date degli eventi, "oggi" dei job (timezone.localdate()),
+# orari dello scheduler. Nel database le date e ore restano in UTC (USE_TZ).
+TIME_ZONE = 'Europe/Rome'
 
 USE_I18N = True
 
