@@ -19,6 +19,10 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/gestione/`, `/gestione/*` | pannello organizzatore `admin` (Vite `base: '/gestione/'`, router con `basename`) | `backend/spa.py` → `index.html` del pannello + widget ELEFIX |
 | `/gestione/assets/*` | JS/CSS con hash del pannello | WhiteNoise, immutable |
 | `/api/` | API Django REST | Django |
+| `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
+| `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
+| `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
+| `/static/giochi/giochi-sdk.js` | SDK JS dei giochi | WhiteNoise (dopo `collectstatic`, fatto nel build) |
 | `/api/health` | healthcheck (DB raggiungibile, build presenti) | Django |
 | `/admin/` | admin Django | Django (statici da WhiteNoise su `/static/`) |
 | `/media/` | upload, sul volume persistente | Django |
@@ -102,10 +106,10 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | Widget feedback | montato solo nel pannello `/gestione/` se `WIDGET_SRC` e `WIDGET_TOKEN` ci sono; mai sul sito pubblico (pagine d'acquisto) | nessun pulsante, una riga nei log |
 | Log ed eventi | log su stdout (`docker logs inst_<slug>_app`, portale ELEFIX) | — |
 | Broker email | backend Django `backend.elefix_email.ElefixEmailBackend` | SMTP se `EMAIL_HOST`, altrimenti console |
-| Stripe Connect | da implementare (branch biglietteria), vedi sotto | il biglietto con QR resta valido; vendita offline/manuale |
+| Stripe Connect | usato dalla biglietteria (`biglietteria/payments.py`), vedi sotto | `409`: "vendite online non ancora attive"; il biglietto con QR resta valido |
 | GA4 | **non** caricato: serve prima un banner cookie (Garante privacy) | nessuna analytics |
 | Onboarding magic-link | **non** implementato: hook `issue_magic_link: ""` | primo admin creato a mano |
-| Google Wallet | add-on ELEFIX in costruzione (altro agente) | PDF e QR del biglietto |
+| Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
 
 Regola ELEFIX "fallback obbligatorio senza add-on": ogni funzione legata a un
 add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
@@ -155,6 +159,10 @@ errori 500 finiscono comunque nei log con traceback.
 | `SCHEDULER_ENABLED` | `1` | |
 | `LOG_LEVEL` | `INFO` | |
 | `SENTRY_DSN` | vuota (spento) | facoltativo |
+| `BIGLIETTERIA_*`, `TITOLO_FISCALE_*`, `STAGING_EMAIL_ALLOWLIST`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | vedi `elefix.yaml` e [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md) §12 | `TITOLO_FISCALE_PROVIDER_API_KEY` solo in `extra_env` |
+
+Un valore vuoto vale come "non impostata": ELEFIX inietta ogni variabile
+dichiarata, anche senza valore, e il codice usa il suo default.
 
 ### Solo del prodotto (non serve impostarle su ELEFIX)
 
@@ -214,6 +222,19 @@ Limiti noti: un altro container sulla stessa rete Docker potrebbe chiamare
 l'istanza con un `CF-Connecting-IP` inventato (l'IP serve per limiti e log, mai
 per i permessi). Se ELEFIX cambierà le label Caddy delle istanze (per esempio
 aggiungendo `X-Real-IP`), basta `REAL_IP_HEADER=X-Real-IP` in `extra_env`.
+
+## Biglietteria e giochi
+
+- **Biglietteria** (`backend/biglietteria/`): ordini con posti prenotati,
+  pagamento tramite il broker ELEFIX (sotto), biglietti con QR emessi solo
+  sul webhook, PDF, email in coda (`OutboxEmail`, 25 al minuto), Google
+  Wallet, titolo fiscale, scanner con modalità offline, rimborsi, statistiche.
+  Permessi `tickets.scan`, `tickets.refund`, `tickets.sales_view`.
+  Riferimento per il frontend: [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md).
+- **Giochi** (`backend/giochi/`): partite firmate, classifiche, obiettivo di
+  comunità, SDK `/static/giochi/giochi-sdk.js`; i giochi si creano con
+  `manage.py crea_giochi`. Limiti per utente e per IP nella cache Redis (vedi
+  "IP del visitatore"). Riferimento: [`API_GIOCHI.md`](API_GIOCHI.md).
 
 ## Pagamenti: Stripe Connect tramite ELEFIX (per la biglietteria)
 
@@ -308,7 +329,8 @@ solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
 - Mittente di default: `DEFAULT_FROM_EMAIL`, altrimenti
   `ELEFIX_EMAIL_FROM_DEFAULT`.
 - Con `ELEFIX_ENVIRONMENT=staging` le email vanno mandate solo a indirizzi di
-  prova (guida §36.4): non ancora gestito, GetInvolved non ha uno staging.
+  prova (guida §36.4): la coda della biglietteria manda solo a
+  `STAGING_EMAIL_ALLOWLIST`; le altre email di Django (reset password) no.
 
 ## Pubblicare una nuova versione a catalogo
 
@@ -321,7 +343,8 @@ Per ogni versione:
 ```sh
 # 1. CHANGELOG.md: nuova sezione "## [vX.Y.Z] - AAAA-MM-GG" con "### Riepilogo"
 # 2. verifiche
-cd backend && .venv/Scripts/python manage.py test backend api && cd ..
+cd backend && .venv/Scripts/python manage.py test && .venv/Scripts/python manage.py makemigrations --check --dry-run && cd ..
+node backend/giochi/tests/js/sdk.test.mjs
 cd admin && npm run build && cd ../client && npm run build && cd ..
 # 3. tag semver e push
 git tag vX.Y.Z
@@ -400,7 +423,5 @@ Restano nel repo ma ELEFIX non li usa: `docker-compose.yml` (vecchio
 self-hosting con `api.`/`admin.` su sottodomini separati: non funziona più col
 pannello su `/gestione/`), `backend/Dockerfile`, `admin/Dockerfile`,
 `client/Dockerfile`, `backend/Procfile`, `backend/app.yaml` (App Engine, punta a
-un modulo che non esiste). `api/services/google_wallet.py` prova ancora Google
-Secret Manager (progetto GCP fisso) e ripiega su `GOOGLE_WALLET_CREDENTIALS`:
-su ELEFIX il primo tentativo fallisce e stampa un traceback a ogni biglietto
-Wallet; la sostituzione è compito dell'add-on Google Wallet.
+un modulo che non esiste). Il vecchio `api/services/google_wallet.py` (Google
+Secret Manager) è stato tolto: Google Wallet passa dall'add-on ELEFIX.

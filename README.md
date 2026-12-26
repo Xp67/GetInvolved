@@ -7,6 +7,8 @@ ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](
 | Cartella | Cosa | In produzione |
 |---|---|---|
 | `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
+| `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
+| `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `client/` | sito pubblico, React + Vite + TS | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS | `/gestione/` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |
@@ -29,15 +31,20 @@ cd client && npm run dev                                      # sito su http://l
 cd admin && npm run dev                                       # pannello su http://localhost:3000/gestione/
 
 -- Test
-cd backend && .venv/Scripts/python manage.py test backend api
+cd backend && .venv/Scripts/python manage.py test                                    # tutti i test (api, backend, biglietteria, giochi)
+cd backend && BIGLIETTERIA_CONCURRENCY_TESTS=1 .venv/Scripts/python manage.py test biglietteria   # più i test di concorrenza
+cd backend && .venv/Scripts/python manage.py makemigrations --check --dry-run
+node backend/giochi/tests/js/sdk.test.mjs                                            # SDK dei giochi
 cd admin && npm run build && npx tsc --noEmit -p .
 cd client && npm run build && npx tsc --noEmit -p .
 
 -- Come in produzione, in locale (un solo server, build vere)
 cd admin && npm run build && cd ../client && npm run build && cd ..
 rm -rf backend/frontend_dist && cp -r client/dist backend/frontend_dist && cp -r admin/dist backend/frontend_dist/gestione
+cd backend && .venv/Scripts/python manage.py collectstatic --noinput             # /static/ (admin Django, SDK giochi)
 cd backend && DEBUG=0 SITE_URL=http://localhost:8000 .venv/Scripts/python manage.py runserver --noreload
 # http://localhost:8000/  http://localhost:8000/gestione/  http://localhost:8000/api/health
+# http://localhost:8000/api/giochi/  http://localhost:8000/static/giochi/giochi-sdk.js
 
 -- Database
 cd backend && .venv/Scripts/python manage.py makemigrations
@@ -71,7 +78,13 @@ docker exec -it inst_<slug>_app python manage.py createsuperuser              # 
 
 In sviluppo i due server Vite chiamano le API su `http://localhost:8000`
 (`VITE_API_URL` per cambiarlo). In produzione è tutto sulla stessa origine e
-le chiamate sono relative.
+le chiamate sono relative: gli URL di base stanno in `shared/src/env.ts`
+(`@shared/env`).
+
+Biglietteria in locale: con `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` di test
+nel `.env` paga con Stripe diretto, su ELEFIX passa dal broker (vedi
+`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi si creano con
+`manage.py crea_giochi` (vedi `docs/API_GIOCHI.md`).
 
 Il vecchio self-hosting con `docker-compose.yml` e sottodomini `api.`/`admin.`
 non è più supportato: vedi "File e codice legacy" in `docs/ELEFIX.md`.
