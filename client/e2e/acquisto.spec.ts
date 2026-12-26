@@ -171,6 +171,30 @@ test.describe('checkout', () => {
             .toHaveAttribute('href', 'https://pay.google.com/gp/v/save/finto');
     });
 
+    test('chiave non corrispondente: messaggio, chiave nuova al tentativo dopo, nessun ciclo', async ({ page }) => {
+        await login(page);
+        await mockBaseApi(page);
+        const keys: string[] = [];
+        await page.route('**/api/biglietteria/checkout/', (r) => {
+            keys.push(r.request().postDataJSON().idempotency_key);
+            if (keys.length === 1) {
+                return json(r, 409, { code: 'idempotency_mismatch', detail: 'x', order_id: '33333333-3333-4333-8333-333333333333' });
+            }
+            return json(r, 201, { order: order(), payment });
+        });
+        await mockStripe(page);
+        await page.goto(`/event/${EVENT_ID}`);
+        await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
+        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await expect(page.getByRole('alert').filter({ hasText: 'Il carrello è cambiato' })).toBeVisible();
+        await page.waitForTimeout(500);
+        expect(keys).toHaveLength(1); // nessun nuovo invio da solo
+        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await expect(page).toHaveURL(new RegExp(`/ordini/${ORDER_ID}`));
+        expect(keys).toHaveLength(2);
+        expect(keys[1]).not.toBe(keys[0]);
+    });
+
     test('errori: codice PR non valido sul campo, posti finiti con offerta aggiornata', async ({ page }) => {
         await login(page);
         await mockBaseApi(page);

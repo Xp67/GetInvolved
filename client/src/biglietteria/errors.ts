@@ -31,6 +31,7 @@ const FALLBACK_MESSAGES: Record<string, string> = {
     not_on_sale: 'Questo biglietto non è in vendita in questo momento.',
     not_enough_left: 'Non restano abbastanza biglietti.',
     capacity_reached: 'È stata raggiunta la capienza dell’evento.',
+    idempotency_mismatch: 'Il carrello è cambiato rispetto al tentativo precedente. Premi di nuovo per continuare.',
     payment_unavailable: 'Il servizio di pagamento non risponde. Riprova tra qualche istante.',
     not_pending: 'Questo ordine non è più in attesa di pagamento.',
     no_tickets: 'Questo ordine non ha biglietti validi.',

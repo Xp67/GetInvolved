@@ -48,6 +48,24 @@ class CheckoutTests(TicketingFixture, TestCase):
         create2.assert_not_called()
         self.assertEqual(res2.data['payment']['client_secret'], res1.data['payment']['client_secret'])
 
+    def test_same_key_with_different_items_is_refused(self):
+        res1, _ = self.checkout(self.early, 1, key='chiave-x', names=['Anna Bianchi'])
+        self.assertEqual(res1.status_code, 201)
+        for kwargs in ({'qty': 2, 'names': ['Anna Bianchi', 'Bea Verdi']},   # more tickets
+                       {'qty': 1, 'names': ['Carla Neri']},                  # other holder
+                       {'qty': 1, 'names': ['Anna Bianchi'], 'codice_pr': 'X1'}):  # PR code added
+            qty = kwargs.pop('qty')
+            res, create = self.checkout(self.early, qty, key='chiave-x', **kwargs)
+            self.assertEqual(res.status_code, 409, res.data)
+            self.assertEqual(res.data['code'], 'idempotency_mismatch')
+            self.assertEqual(res.data['order_id'], res1.data['order']['id'])
+            create.assert_not_called()
+        res, create = self.checkout(self.vip, 1, key='chiave-x', names=['Anna Bianchi'])
+        self.assertEqual(res.data['code'], 'idempotency_mismatch')
+        self.assertEqual(Order.objects.count(), 1)
+        # A new key is a new order
+        self.assertEqual(self.checkout(self.early, 1, key='chiave-y', names=['Carla Neri'])[0].status_code, 201)
+
     def test_holder_name_required_for_every_ticket(self):
         res, _ = self.checkout(self.early, 2, names=['Anna'])
         self.assertEqual(res.status_code, 400)

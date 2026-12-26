@@ -177,7 +177,8 @@ export default function TicketPurchase({ eventId }: Props) {
         }
     };
 
-    const handleProblem = (p: ApiProblem) => {
+    const handleProblem = (problemIn: ApiProblem) => {
+        let p = problemIn;
         if (p.code === 'unauthorized') { goToAuth('/login'); return; }
         if (p.code === 'tier_changed') {
             const tc = getTierChange(p);
@@ -187,6 +188,11 @@ export default function TicketPurchase({ eventId }: Props) {
             setPrError(p.message);
             document.getElementById('codice-pr')?.focus();
             return;
+        }
+        if (p.code === 'idempotency_mismatch') {
+            // La chiave del tentativo precedente non vale per questo carrello: già scartata
+            // (keyRef = null). Nessun nuovo invio automatico, ci pensa l'utente.
+            p = { ...p, message: 'Il carrello è cambiato rispetto al tentativo precedente. Controlla la scelta e premi di nuovo per continuare.' };
         }
         if (p.code === 'max_per_order' && offer && typeof p.data.max_per_order === 'number') {
             const max = p.data.max_per_order;

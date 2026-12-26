@@ -152,7 +152,7 @@ Richiesta:
 ```
 
 - `holder_names`: un nome non vuoto per **ogni** biglietto (max 120 caratteri).
-- `idempotency_key`: generata dal frontend (UUID) **una volta per tentativo d'acquisto** e riusata se la richiesta si ripete (doppio clic, rete caduta). Con la stessa chiave si ottiene lo stesso ordine e lo stesso pagamento. Per un nuovo acquisto, nuova chiave.
+- `idempotency_key`: generata dal frontend (UUID) **una volta per tentativo d'acquisto** e riusata se la richiesta si ripete (doppio clic, rete caduta). Con la stessa chiave e la stessa richiesta si ottiene lo stesso ordine e lo stesso pagamento; con la stessa chiave e una richiesta diversa `409 idempotency_mismatch`. Per un nuovo acquisto, nuova chiave.
 - `codice_pr`: facoltativo, il codice personale di un PR (programma PR, [PROGRAMMA_PR.md](PROGRAMMA_PR.md)), senza distinzione tra maiuscole e minuscole. Il sito lo precompila dal link `?pr=<CODICE>` (salvato 30 giorni in `localStorage`, chiave `gi_pr`); se il cliente scrive un altro codice, vale quello scritto. Prima del checkout il sito può controllarlo con `GET /api/biglietteria/pr-codes/validate/?code=<c>&event=<id>` (vedi PROGRAMMA_PR.md, §3.1).
   - Codice valido: l'ordine è attribuito al PR (`pr_reference`, visibile all'organizzatore) e il codice resta copiato nell'ordine (`codice_pr`). Lo sconto, se l'evento lo prevede, arriva in `discount_cents` ed è ripartito solo sui biglietti delle fasce scontate. Con lo sconto finito (tetto di ordini scontati del PR) o una fascia non scontata il codice vale solo come attribuzione: `discount_cents: 0`.
   - Codice non valido: `400 codice_pr_invalid` con `reason`: `not_found` (non esiste), `inactive` (PR sospeso o codice vecchio, sostituito dal PR), `not_applicable` (programma PR chiuso per l'evento), `own_code` (il PR usa il proprio codice: niente sconto né provvigione su sé stessi). Il sito può togliere il codice e riprovare senza.
@@ -236,6 +236,7 @@ Errori:
 | 409 | `not_on_sale` | categoria fuori finestra di vendita | `category`, `sale_state` |
 | 409 | `not_enough_left` | ne restano meno di quanti chiesti | `category`, `available` |
 | 409 | `capacity_reached` | capienza legale dell'evento raggiunta | `available` |
+| 409 | `idempotency_mismatch` | la `idempotency_key` è già stata usata da questo account per un checkout diverso (altro evento, altre fasce o quantità, altri titolari, altro codice PR): non si restituisce l'ordine vecchio. Il client genera una chiave nuova e fa ripremere il pulsante, senza reinvio automatico | `order_id` (l'ordine creato con quella chiave) |
 | 409 | `too_many_pending` | l'account ha già `BIGLIETTERIA_MAX_PENDING_ORDERS` (default 2) ordini non pagati e non scaduti per l'evento: completarli o annullarli | `pending_orders` (id degli ordini) |
 | 502 | `payment_unavailable` | gateway di pagamento non raggiungibile (l'ordine passa a `failed`, posti liberati): riprovare con una **nuova** `idempotency_key` | |
 

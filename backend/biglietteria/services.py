@@ -128,6 +128,27 @@ def _allocate_discount(prices, discount, eligible=None):
     return [p - s for p, s in zip(prices, shares)]
 
 
+def _request_fingerprint(event_id, lines, codice_pr):
+    """What identifies a checkout request: event, (category, quantity, names) per line, PR code."""
+    norm = sorted((int(c), int(q), tuple(str(n or '').strip() for n in (names or []))) for c, q, names in lines)
+    return int(event_id), norm, (codice_pr or '').strip().upper()
+
+
+def _same_request_or_error(order, event_id, items, codice_pr):
+    """The order made with this idempotency key, if the request is the same one; else 409."""
+    try:
+        asked = _request_fingerprint(event_id, [(i.category_id, i.quantity, i.holder_names) for i in items], codice_pr)
+    except (TypeError, ValueError):
+        asked = None
+    made = _request_fingerprint(order.event_id, [(l.category_id, l.quantity, l.holder_names)
+                                                 for l in order.lines.all()], order.codice_pr)
+    if asked != made:
+        raise CheckoutError('idempotency_mismatch',
+                            'Questa richiesta non corrisponde al tentativo precedente: riprova con una chiave nuova.',
+                            status=409, order_id=str(order.public_id))
+    return order
+
+
 def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
     """Create a pending order holding the seats, or return the one already made with this key.
 
@@ -138,7 +159,7 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
         raise CheckoutError('idempotency_key_required', 'Manca idempotency_key.')
     existing = Order.objects.filter(buyer=buyer, idempotency_key=idempotency_key).first()
     if existing:
-        return existing, False
+        return _same_request_or_error(existing, event_id, items, codice_pr), False
 
     try:
         with transaction.atomic():
@@ -199,7 +220,7 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
         # Same idempotency key sent twice at the same moment
         existing = Order.objects.filter(buyer=buyer, idempotency_key=idempotency_key).first()
         if existing:
-            return existing, False
+            return _same_request_or_error(existing, event_id, items, codice_pr), False
         raise
     return order, True
 
