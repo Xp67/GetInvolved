@@ -71,6 +71,9 @@ INSTALLED_APPS = [
     # --- giochi ---
     'giochi',
     # --- fine giochi ---
+    # --- programma PR ---
+    'pr',
+    # --- fine programma PR ---
 ]
 
 MIDDLEWARE = [
@@ -522,3 +525,9 @@ GIOCHI = {
     "FUSO_SETTIMANA": "Europe/Rome",
 }
 # --- fine giochi ---
+
+# --- programma PR ---
+# Programma PR (app pr). Valori predefiniti e spiegazioni in pr/conf.py; qui solo
+# quello che si vuole cambiare. Vedi docs/PROGRAMMA_PR.md.
+PR = {}
+# --- fine programma PR ---
