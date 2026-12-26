@@ -31,9 +31,18 @@ def register_jobs(target):
         coalesce=True,
         replace_existing=True,
     )
+    # --- biglietteria ---
+    if getattr(settings, 'BIGLIETTERIA_SCHEDULER_ENABLED', False):
+        from biglietteria.jobs import register_jobs as register_ticketing_jobs
+        register_ticketing_jobs(target)
+    # --- fine biglietteria ---
 
 
 def start():
+    import sys
+    if 'test' in sys.argv:
+        # --- biglietteria --- no background jobs against the test database
+        return
     register_jobs(scheduler)
     scheduler.start()
     logger.info("APScheduler started in process – conclude_past_events runs every 30 min.")

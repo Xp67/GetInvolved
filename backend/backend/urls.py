@@ -22,6 +22,9 @@ from django.views.static import serve
 from api.views import CreateUserView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.http import HttpResponse
+# --- biglietteria ---
+from biglietteria.webhooks import elefix_payment_update
+# --- fine biglietteria ---
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -34,6 +37,11 @@ urlpatterns = [
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api-auth/', include('rest_framework.urls')),
+    # --- biglietteria ---
+    path('api/biglietteria/', include('biglietteria.urls')),
+    # Fixed path of the ELEFIX contract (payment confirmations from the Stripe Connect broker)
+    path('api/v1/payments/internal/payment-update/', elefix_payment_update, name='elefix-payment-update'),
+    # --- fine biglietteria ---
     path('api/', include('api.urls')),
 ]
 
