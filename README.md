@@ -9,6 +9,7 @@ ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](
 | `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
 | `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
+| `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
 | `client/` | sito pubblico, React + Vite + TS | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS | `/gestione/` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |

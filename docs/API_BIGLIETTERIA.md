@@ -150,7 +150,10 @@ Richiesta:
 
 - `holder_names`: un nome non vuoto per **ogni** biglietto (max 120 caratteri).
 - `idempotency_key`: generata dal frontend (UUID) **una volta per tentativo d'acquisto** e riusata se la richiesta si ripete (doppio clic, rete caduta). Con la stessa chiave si ottiene lo stesso ordine e lo stesso pagamento. Per un nuovo acquisto, nuova chiave.
-- `codice_pr`: facoltativo. Per ora nessun codice è valido (vedi `biglietteria/pr.py`, hook `resolve_codice_pr`): con un codice la risposta è `400 codice_pr_invalid`. Quando il programma PR ci sarà, lo sconto arriva in `discount_cents`.
+- `codice_pr`: facoltativo, il codice personale di un PR (programma PR, [PROGRAMMA_PR.md](PROGRAMMA_PR.md)), senza distinzione tra maiuscole e minuscole. Il sito lo precompila dal link `?pr=<CODICE>` (salvato 30 giorni in `localStorage`, chiave `gi_pr`); se il cliente scrive un altro codice, vale quello scritto. Prima del checkout il sito può controllarlo con `GET /api/biglietteria/pr-codes/validate/?code=<c>&event=<id>` (vedi PROGRAMMA_PR.md, §3.1).
+  - Codice valido: l'ordine è attribuito al PR (`pr_reference`, visibile all'organizzatore) e il codice resta copiato nell'ordine (`codice_pr`). Lo sconto, se l'evento lo prevede, arriva in `discount_cents` ed è ripartito solo sui biglietti delle fasce scontate. Con lo sconto finito (tetto di ordini scontati del PR) o una fascia non scontata il codice vale solo come attribuzione: `discount_cents: 0`.
+  - Codice non valido: `400 codice_pr_invalid` con `reason`: `not_found` (non esiste), `inactive` (PR sospeso o codice vecchio, sostituito dal PR), `not_applicable` (programma PR chiuso per l'evento), `own_code` (il PR usa il proprio codice: niente sconto né provvigione su sé stessi). Il sito può togliere il codice e riprovare senza.
+  - La provvigione del PR matura **solo a pagamento confermato** (quando si emettono i biglietti) e si storna se il biglietto viene rimborsato o annullato.
 - Più `items` nello stesso ordine sono ammessi (es. 2 Early bird + 1 Privé), entro `max_tickets_per_order` in totale.
 
 Risposta `201` (ordine nuovo) o `200` (stessa `idempotency_key`):
@@ -217,7 +220,7 @@ Errori:
 | 400 | `holder_name_too_long` | nome oltre 120 caratteri | |
 | 400 | `invalid_quantity` | quantità < 1 | |
 | 400 | `max_per_order` | troppi biglietti nell'ordine | `max_per_order` |
-| 400 | `codice_pr_invalid` | codice PR non valido | |
+| 400 | `codice_pr_invalid` | codice PR non valido | `reason`: `not_found` / `inactive` / `not_applicable` / `own_code` |
 | 400 | `idempotency_key_required` | chiave vuota | |
 | 404 | `event_not_found` / `category_not_found` | | |
 | 409 | `sales_closed` | evento non pubblicato | |
@@ -355,6 +358,8 @@ Risposta `200`:
 Errori: `409 not_refundable` (ordine non pagato), `400 ticket_not_in_order`, `409 ticket_already_refunded`, `400 invalid_amount` (oltre il rimborsabile; il messaggio dice quanto resta), `409 nothing_to_refund`, `409 no_payment`, `502 gateway_error` (il gateway ha rifiutato: **niente è cambiato**, il tentativo resta in `refunds` con `status: "failed"` ed `error`).
 
 Chiedere conferma prima di inviare: il rimborso non si annulla.
+
+Programma PR: i biglietti che passano a `refunded` (o `void` con 7.5) stornano la provvigione del PR. Il rimborso del solo importo (biglietti validi) non la tocca. Vedi [PROGRAMMA_PR.md](PROGRAMMA_PR.md).
 
 ### 7.4 `POST /api/biglietteria/organizer/payments/<payment_id>/refund/`
 Permesso: `tickets.refund`. Rimborsa per intero un pagamento `duplicate` o `late` (vedi `payments` in 7.1). Corpo facoltativo `{"reason": "..."}`. Risposta `200 {"refund": {...}}`. Errori: `400 primary_payment` (per il pagamento principale si usa 7.3), `409 nothing_to_refund`, `502 gateway_error`.
