@@ -11,6 +11,7 @@ import EventEdit from "./pages/EventEdit";
 import Profile from "./pages/Profile";
 import AdminOnboarding from "./pages/AdminOnboarding";
 import Navbar from "./components/Navbar";
+import { ROUTER_BASENAME } from "@shared/env";
 import '@fontsource/roboto/300.css';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
@@ -88,7 +89,7 @@ function AppContent() {
 
 function App() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={ROUTER_BASENAME}>
             <AppContent />
         </BrowserRouter>
     );

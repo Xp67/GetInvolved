@@ -1,9 +1,9 @@
+// Sito pubblico: stessa origine in produzione, localhost:3001 in sviluppo.
+import { CLIENT_BASE_URL } from '@shared/env';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, IconButton, Toolbar } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
-// Get the client URL from env or use a fallback
-const CLIENT_BASE_URL = import.meta.env.VITE_CLIENT_URL || 'http://localhost:3001';
 
 function EventDetail() {
     const { id } = useParams();

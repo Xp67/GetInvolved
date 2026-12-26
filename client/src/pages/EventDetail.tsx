@@ -1,3 +1,4 @@
+import { API_BASE_URL as API_BASE } from '@shared/env';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api';
@@ -35,7 +36,6 @@ const getContrastColor = (hex: string) => {
     return (r * 0.299 + g * 0.587 + b * 0.114) > 186 ? '#000000' : '#FFFFFF';
 };
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 /** Resolve potentially relative image URLs to absolute ones */
 const resolveImg = (url: string | null | undefined): string | null => {

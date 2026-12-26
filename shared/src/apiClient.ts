@@ -1,5 +1,6 @@
 import axios from "axios";
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, clearAuthTokens } from "./authTokens";
+import { API_BASE_URL, APP_BASE_PATH } from "./env";
 
 function getStorage(): Storage | null {
     if (typeof window === "undefined") return null;
@@ -7,7 +8,7 @@ function getStorage(): Storage | null {
 }
 
 const apiClient = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
+    baseURL: API_BASE_URL,
 });
 
 // Attach access token to every request
@@ -71,7 +72,7 @@ apiClient.interceptors.response.use(
             if (!refreshToken) {
                 isRefreshing = false;
                 if (storage) clearAuthTokens(storage);
-                if (typeof window !== "undefined") window.location.href = "/";
+                if (typeof window !== "undefined") window.location.href = APP_BASE_PATH;
                 return Promise.reject(error);
             }
 
@@ -88,7 +89,7 @@ apiClient.interceptors.response.use(
             } catch (refreshError) {
                 processQueue(refreshError, null);
                 if (storage) clearAuthTokens(storage);
-                if (typeof window !== "undefined") window.location.href = "/";
+                if (typeof window !== "undefined") window.location.href = APP_BASE_PATH;
                 return Promise.reject(refreshError);
             } finally {
                 isRefreshing = false;

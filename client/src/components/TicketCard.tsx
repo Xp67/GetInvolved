@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '@shared/env';
 import { useState } from 'react';
 import { Card, CardContent, Typography, Box, Chip, IconButton, Tooltip, Stack, Divider, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
@@ -64,7 +65,7 @@ function TicketCard({ ticket, compact = false }: TicketCardProps) {
 
     // Convert relative logo URL to absolute if necessary
     const rawLogo = ticket.category_logo;
-    const logoUrl = rawLogo ? (rawLogo.startsWith('http') ? rawLogo : `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${rawLogo}`) : null;
+    const logoUrl = rawLogo ? (rawLogo.startsWith('http') ? rawLogo : `${API_BASE_URL}${rawLogo}`) : null;
 
     return (
         <Card variant="outlined" sx={{
