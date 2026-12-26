@@ -13,7 +13,8 @@ import signal
 from apscheduler.schedulers.blocking import BlockingScheduler
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections
+from django.db import DEFAULT_DB_ALIAS, close_old_connections, connections
+from django.db.migrations.executor import MigrationExecutor
 
 from api.scheduler import register_jobs
 
@@ -34,8 +35,13 @@ class Command(BaseCommand):
         scheduler = BlockingScheduler(timezone=settings.TIME_ZONE)
         register_jobs(scheduler)
 
-        for job in scheduler.get_jobs():
-            self._run_now(job)
+        # Al primo avvio di un'istanza ELEFIX applica le migrazioni solo dopo
+        # che il container è healthy: finché mancano, niente giro iniziale.
+        if self._migrations_pending():
+            logger.info("run_scheduler: migrazioni non ancora applicate, salto il giro iniziale")
+        else:
+            for job in scheduler.get_jobs():
+                self._run_now(job)
         if options["once"]:
             return
 
@@ -47,6 +53,17 @@ class Command(BaseCommand):
         signal.signal(signal.SIGINT, _stop)
         logger.info("run_scheduler: avviato con %d job", len(scheduler.get_jobs()))
         scheduler.start()
+
+    @staticmethod
+    def _migrations_pending():
+        try:
+            executor = MigrationExecutor(connections[DEFAULT_DB_ALIAS])
+            return bool(executor.migration_plan(executor.loader.graph.leaf_nodes()))
+        except Exception:  # noqa: BLE001
+            logger.exception("run_scheduler: impossibile leggere lo stato delle migrazioni")
+            return True
+        finally:
+            close_old_connections()
 
     @staticmethod
     def _run_now(job):
