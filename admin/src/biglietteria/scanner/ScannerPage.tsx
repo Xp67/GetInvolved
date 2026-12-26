@@ -307,7 +307,7 @@ function ResultOverlay({ outcome, registratore, fiscalBusy, fiscalMsg, onFiscal,
                     ) : (
                         <Button fullWidth size="large" variant="contained" disabled={fiscalBusy} onClick={onFiscal}
                             startIcon={<ReceiptLongIcon />} data-testid="fiscal-button"
-                            sx={{ bgcolor: '#fff', color: GREEN, fontSize: 22, fontWeight: 800, py: 2, '&:hover': { bgcolor: '#eee' } }}>
+                            sx={{ background: '#fff', backgroundImage: 'none', boxShadow: 3, color: GREEN, fontSize: 22, fontWeight: 800, py: 2, border: 'none', '&:hover': { background: '#eee', backgroundImage: 'none' } }}>
                             Titolo battuto
                         </Button>
                     )}
@@ -315,7 +315,7 @@ function ResultOverlay({ outcome, registratore, fiscalBusy, fiscalMsg, onFiscal,
                 </Box>
             )}
             <Button size="large" variant="outlined" onClick={onDismiss} data-testid="result-next"
-                sx={{ mt: 3, color: '#fff', borderColor: 'rgba(255,255,255,0.7)', fontSize: 20, px: 6, py: 1.5 }}>
+                sx={{ mt: 3, color: '#fff', background: 'transparent', backgroundImage: 'none', borderColor: 'rgba(255,255,255,0.8)', borderWidth: 2, fontSize: 20, px: 6, py: 1.5, '&:hover': { background: 'rgba(255,255,255,0.12)', borderWidth: 2 } }}>
                 Avanti
             </Button>
         </Box>
@@ -353,7 +353,7 @@ function TicketRow({ t, registratore, onCheckIn, onFiscal }: {
 
 function SearchPanel({ scanner, registratore, onCheckIn, onFiscal }: {
     scanner: ReturnType<typeof useScanner>; registratore: boolean;
-    onCheckIn: (code: string) => void; onFiscal: (code: string) => Promise<{ ok: boolean; msg: string } | null>;
+    onCheckIn: (code: string) => Promise<void>; onFiscal: (code: string) => Promise<{ ok: boolean; msg: string } | null>;
 }) {
     const [q, setQ] = useState('');
     const [results, setResults] = useState<ScannerTicket[]>([]);
@@ -392,7 +392,7 @@ function SearchPanel({ scanner, registratore, onCheckIn, onFiscal }: {
             <List sx={{ flex: 1, overflowY: 'auto', py: 0 }}>
                 {results.map(t => (
                     <TicketRow key={t.ticket_code} t={t} registratore={registratore}
-                        onCheckIn={onCheckIn}
+                        onCheckIn={async c => { await onCheckIn(c); run(q); }}
                         onFiscal={async c => { const r = await onFiscal(c); if (r) { setMsg(r.msg); run(q); } }} />
                 ))}
             </List>

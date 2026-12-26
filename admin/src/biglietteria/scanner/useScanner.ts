@@ -99,8 +99,9 @@ export function useScanner(eventId: string | number | undefined) {
             return null;
         } finally {
             await refreshState();
+            loadStats();
         }
-    }, [refreshState]);
+    }, [refreshState, loadStats]);
 
     const refreshNow = useCallback(async (full = false) => {
         const engine = engineRef.current;

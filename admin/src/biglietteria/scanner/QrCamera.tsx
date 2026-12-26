@@ -15,7 +15,8 @@ interface QrCameraProps {
 
 export default function QrCamera({ onDecode, paused = false }: QrCameraProps) {
     const reactId = useId();
-    const elementId = `qr-reader-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const baseId = `qr-reader-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const hostRef = useRef<HTMLDivElement>(null);
     const onDecodeRef = useRef(onDecode);
     const pausedRef = useRef(paused);
     const qrRef = useRef<Html5Qrcode | null>(null);
@@ -37,7 +38,15 @@ export default function QrCamera({ onDecode, paused = false }: QrCameraProps) {
             setError('La fotocamera funziona solo su HTTPS. Usa la ricerca per nome o il codice.');
             return;
         }
-        const qr = new Html5Qrcode(elementId, { verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] });
+        // Un elemento nuovo per ogni avvio: lo stop asincrono di un avvio precedente
+        // (StrictMode, "Riprova") non deve svuotare quello in uso.
+        const host = hostRef.current;
+        if (!host) return;
+        const el = document.createElement('div');
+        el.id = `${baseId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        el.style.width = '100%';
+        host.appendChild(el);
+        const qr = new Html5Qrcode(el.id, { verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] });
         qrRef.current = qr;
         const started = qr.start(
             { facingMode: 'environment' },
@@ -70,10 +79,12 @@ export default function QrCamera({ onDecode, paused = false }: QrCameraProps) {
         return () => {
             disposed = true;
             started.finally(() => {
-                if (qr.isScanning) qr.stop().then(() => qr.clear()).catch(() => {});
+                const remove = () => el.remove();
+                if (qr.isScanning) qr.stop().then(() => qr.clear()).catch(() => {}).finally(remove);
+                else remove();
             });
         };
-    }, [elementId, attempt]);
+    }, [baseId, attempt]);
 
     const toggleTorch = async () => {
         const qr = qrRef.current;
@@ -88,9 +99,10 @@ export default function QrCamera({ onDecode, paused = false }: QrCameraProps) {
 
     return (
         <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: '#000', overflow: 'hidden' }}>
-            <Box id={elementId} sx={{
-                width: '100%', height: '100%',
-                '& video': { width: '100% !important', height: '100% !important', objectFit: 'cover' },
+            {/* Video con le proporzioni native: html5-qrcode calcola il riquadro di lettura
+                sulle misure dell'elemento, un object-fit lo sfaserebbe. */}
+            <Box ref={hostRef} sx={{
+                width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center',
             }} />
             {status === 'starting' && (
                 <Typography sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#bbb' }}>
