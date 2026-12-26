@@ -33,6 +33,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'roles.create',
             'roles.edit',
             'roles.delete'
-        ]
+        ],
+        // --- programma PR ---
+        pr: [
+            'pr.manage'
+        ],
+        // --- fine programma PR ---
     }
 };
