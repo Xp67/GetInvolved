@@ -196,7 +196,7 @@ In `settings.py`, blocco `# --- giochi ---`, il dizionario `GIOCHI` sovrascrive 
 | `FUSO_SETTIMANA` | `Europe/Rome` | Inizio della classifica settimanale |
 | `CLASSIFICA_MAX_N` | 100 | `n` massimo della classifica |
 
-Le partite al minuto e al giorno per utente si impostano per gioco dall'admin. I limiti di richieste (`LIMITI`) usano la cache di Django: con la cache in memoria e più processi gunicorn ognuno conta per sé, mentre i limiti di partite sono sul database e valgono sempre. Su ELEFIX l'IP vero del visitatore lo mette in `REMOTE_ADDR` `backend.middleware.RealClientIpMiddleware` (da `CF-Connecting-IP`, solo se la richiesta arriva dal proxy), con `NUM_PROXIES=0`: vedi `docs/ELEFIX.md`, "IP del visitatore".
+Le partite al minuto e al giorno per utente si impostano per gioco dall'admin. I limiti di richieste (`LIMITI`) usano la cache di Django: in produzione è il Redis dell'istanza (`CACHE_URL`, obbligatoria con `DJANGO_ENV=prod`), condiviso fra i processi gunicorn; in sviluppo, con la cache in memoria, ogni processo conta per sé. I limiti di partite sono sul database e valgono sempre. Su ELEFIX l'IP vero del visitatore lo mette in `REMOTE_ADDR` `backend.middleware.RealClientIpMiddleware` (da `CF-Connecting-IP`, solo se la richiesta arriva dal proxy), con `NUM_PROXIES=0`: vedi `docs/ELEFIX.md`, "IP del visitatore".
 
 ## Client JavaScript: `giochi-sdk.js`
 

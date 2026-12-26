@@ -293,7 +293,14 @@ if DB_NAME:
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
     DATABASES["default"].setdefault("OPTIONS", {})["connect_timeout"] = 5
 
+# Cache condivisa: i limiti di richieste di DRF (giochi, login) contano nella
+# cache di Django. Con la cache in memoria ogni worker gunicorn conterebbe per
+# sé (limiti moltiplicati per WEB_CONCURRENCY e azzerati a ogni riavvio), quindi
+# in produzione Redis è obbligatorio: ELEFIX inietta sempre CACHE_URL
+# (resources.cache in elefix.yaml).
 CACHE_URL = os.getenv("CACHE_URL", "").strip()
+if IS_PRODUCTION and not CACHE_URL:
+    raise ImproperlyConfigured("CACHE_URL (Redis) è obbligatoria in produzione (DJANGO_ENV=prod).")
 if CACHE_URL:
     CACHES = {
         "default": {

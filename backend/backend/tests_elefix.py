@@ -312,3 +312,37 @@ class MetaHelpersTests(TestCase):
         self.assertIn("<title>X</title>", html)
         self.assertIn("/assets/index-AbCdEf12.js", html)
         self.assertIn("<script>w</script>\n</head>", html)
+
+
+class ProductionSettingsTests(TestCase):
+    """settings.py letto da zero con l'env di un'istanza ELEFIX."""
+
+    @staticmethod
+    def _load(extra_env):
+        import os
+        import subprocess
+        import sys
+
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("DJANGO_", "CACHE_", "DB_"))}
+        env.update({"DJANGO_ENV": "prod", "SECRET_KEY": "x" * 50, "DEBUG": "0"}, **extra_env)
+        code = (
+            "import json, django; from django.conf import settings; "
+            "print(json.dumps([settings.CACHES['default']['BACKEND'], "
+            "settings.REST_FRAMEWORK['NUM_PROXIES'], settings.MIDDLEWARE[0]]))"
+        )
+        env["DJANGO_SETTINGS_MODULE"] = "backend.settings"
+        return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True,
+                              cwd=str(Path(__file__).resolve().parent.parent))
+
+    def test_redis_cache_in_production(self):
+        result = self._load({"CACHE_URL": "redis://inst_x_redis:6379/0"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [
+            "django.core.cache.backends.redis.RedisCache", 0, "backend.middleware.RealClientIpMiddleware",
+        ])
+
+    def test_production_without_cache_url_refuses_to_start(self):
+        result = self._load({"CACHE_URL": ""})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CACHE_URL", result.stderr)

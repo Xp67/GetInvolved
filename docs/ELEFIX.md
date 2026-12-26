@@ -122,7 +122,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `SECRET_KEY` | chiave Django |
 | `DEBUG` | `0` in produzione (se manca: spento) |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato (senza `DB_NAME`: SQLite) |
-| `CACHE_URL` | cache Redis di Django |
+| `CACHE_URL` | cache Redis di Django, condivisa dai worker gunicorn: ci contano i limiti di richieste di DRF (giochi). Obbligatoria con `DJANGO_ENV=prod` (senza, il container non parte) |
 | `ALLOWED_HOSTS` | subdominio ELEFIX, dominio personalizzato, `localhost`, `127.0.0.1` |
 | `CORS_ALLOWED_ORIGINS` | URL dell'istanza (stessa origine: CORS resta chiuso) |
 | `SITE_URL`, `SITE_URL_MODE`, `SITE_URL_STATUS` | URL canonica, og:url, origini CSRF; https → `ASSUME_HTTPS` |
