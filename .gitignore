@@ -33,3 +33,7 @@ graphify-out/
 .graphify_python
 .graphify_manifest.json
 .graphifyignore
+
+# Generated files (collectstatic output, e2e test results)
+backend/staticfiles/
+test-results/
