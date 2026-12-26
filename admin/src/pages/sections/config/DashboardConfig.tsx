@@ -1,10 +1,22 @@
 import EventIcon from "@mui/icons-material/Event";
 import PeopleIcon from "@mui/icons-material/People";
 import SecurityIcon from "@mui/icons-material/Security";
+// --- biglietteria ---
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import BarChartIcon from "@mui/icons-material/BarChart";
+import PaymentsIcon from "@mui/icons-material/Payments";
+// --- fine biglietteria ---
 
 import EventsSection from "../Events";
 import UsersSection from "../UsersSection";
 import RolesSection from "../RolesSection";
+// --- biglietteria ---
+import CheckIn from "../CheckIn";
+import OrdersSection from "../../../biglietteria/sections/OrdersSection";
+import SalesSection from "../../../biglietteria/sections/SalesSection";
+import PaymentsSection from "../../../biglietteria/sections/PaymentsSection";
+// --- fine biglietteria ---
 import { canAccessSection } from "../../../utils/permissionUtils";
 
 export const DashboardConfig = (user: any) => [
@@ -28,5 +40,36 @@ export const DashboardConfig = (user: any) => [
         icon: <SecurityIcon />,
         component: RolesSection,
         show: canAccessSection(user, 'ruoli')
-    }
+    },
+    // --- biglietteria ---
+    // Permessi in permissionsConfig.ts (scanner, ordini, vendite, pagamenti).
+    {
+        id: 'scanner',
+        label: 'Scanner ingresso',
+        icon: <QrCodeScannerIcon />,
+        component: CheckIn,
+        show: canAccessSection(user, 'scanner')
+    },
+    {
+        id: 'ordini',
+        label: 'Ordini e rimborsi',
+        icon: <ReceiptLongIcon />,
+        component: OrdersSection,
+        show: canAccessSection(user, 'ordini')
+    },
+    {
+        id: 'vendite',
+        label: 'Vendite',
+        icon: <BarChartIcon />,
+        component: SalesSection,
+        show: canAccessSection(user, 'vendite')
+    },
+    {
+        id: 'pagamenti',
+        label: 'Pagamenti',
+        icon: <PaymentsIcon />,
+        component: PaymentsSection,
+        show: canAccessSection(user, 'pagamenti')
+    },
+    // --- fine biglietteria ---
 ];

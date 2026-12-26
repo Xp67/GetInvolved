@@ -78,6 +78,11 @@ export function createScannerApi(eventId: number | string): ScannerApi {
     };
 }
 
+/** Contatori dello scanner (8.6), per la sezione del pannello. */
+export async function getScannerStats(eventId: number | string): Promise<ScannerStats> {
+    return (await api.get<ScannerStats>(`${BASE}/scanner/events/${eventId}/stats/`)).data;
+}
+
 // --- Ordini e rimborsi (7.1-7.5) --------------------------------------------------
 
 export async function listOrders(eventId: number, params: { q?: string; status?: string; page?: number; page_size?: number }) {

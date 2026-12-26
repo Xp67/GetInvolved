@@ -24,7 +24,7 @@ function EventEdit() {
     const [editingCategory, setEditingCategory] = useState<any>(null);
 
     const editor = useEventEditor(id);
-    const config = EventEditConfig();
+    const config = EventEditConfig(editor.user, editor.event);
     const activeSection = config.find(s => s.id === currentSection);
     const ActiveComponent = activeSection?.component;
 
@@ -115,11 +115,6 @@ function EventEdit() {
                                 categories={editor.categories}
                                 handleEditCategory={handleEditCategory}
                                 handleDeleteCategory={editor.handleDeleteCategory}
-                                attendees={editor.attendees}
-                                scannerOpen={editor.scannerOpen}
-                                startScanner={editor.startScanner}
-                                stopScanner={editor.stopScanner}
-                                validateTicket={editor.validateTicket}
                             />
                         ) : null}
                     </Paper>
