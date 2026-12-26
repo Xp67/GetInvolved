@@ -242,7 +242,7 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider):
     """The gateway confirmed a payment (webhook). Idempotent: safe on every retry.
 
     Returns (order, outcome) with outcome in 'issued', 'already_processed', 'duplicate',
-    'no_capacity'.
+    'no_capacity', 'underpaid'.
     """
     with transaction.atomic():
         order = _lock(order_id)
@@ -251,6 +251,7 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider):
 
         if amount_cents != order.total_cents:
             logger.warning('Order %s: paid %s, expected %s', order.reference, amount_cents, order.total_cents)
+        underpaid = 0 < amount_cents < order.total_cents
 
         if order.status in Order.PAID_STATUSES:
             # Second successful payment for the same order: keep the tickets, flag the money
@@ -261,6 +262,18 @@ def confirm_payment(order_id, payment_intent_id, amount_cents, provider):
 
         if order.status != Order.STATUS_PENDING:
             logger.warning('Order %s paid while %s', order.reference, order.status)
+        if underpaid:
+            # The amount is decided by the server (PaymentIntent created from total_cents): a
+            # smaller confirmed amount means something is wrong. No tickets, money back.
+            PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
+                                         amount_cents=amount_cents, kind=PaymentRecord.KIND_LATE)
+            order.status = Order.STATUS_NEEDS_REFUND
+            order.paid_at = timezone.now()
+            order.last_payment_error = f'Importo pagato {amount_cents} inferiore al totale {order.total_cents}'
+            order.save(update_fields=['status', 'paid_at', 'last_payment_error', 'updated_at'])
+            logger.error('Order %s underpaid (%s < %s): no tickets, to be refunded',
+                         order.reference, amount_cents, order.total_cents)
+            return order, 'underpaid'
         if not _seats_still_free(order):
             # Paid after the reservation lapsed and the seats went to someone else
             PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,

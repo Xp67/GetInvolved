@@ -309,6 +309,20 @@ class WebhookTests(TicketingFixture, TestCase):
         # Legal capacity is never exceeded
         self.assertEqual(Ticket.objects.filter(category=self.early).count(), 2)
 
+    def test_underpaid_confirmation_issues_no_tickets(self):
+        res, _ = self.checkout(self.early, 2)
+        order = self.order_from(res)
+        self.assertEqual(order.total_cents, 3000)
+        self.pay(order, amount=1)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_NEEDS_REFUND)
+        self.assertEqual(order.tickets.count(), 0)
+        payment = order.payments.get()
+        self.assertEqual((payment.kind, payment.amount_cents), (PaymentRecord.KIND_LATE, 1))
+        self.assertTrue(payment.needs_refund)
+        # The seats go back on sale
+        self.assertEqual(availability.category_remaining(self.early), 2)
+
     def test_double_payment_is_flagged_not_issued_twice(self):
         order = self.buy(self.early, 1)
         self.pay(order, intent='pi_secondo')
