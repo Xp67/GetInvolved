@@ -99,6 +99,94 @@ env:
     description: DSN Sentry per gli errori del backend. Vuoto = Sentry spento
     required: false
     default: ""
+  # --- biglietteria --- (backend/biglietteria, docs/API_BIGLIETTERIA.md)
+  # Tutte facoltative: un valore vuoto vale come "non impostata" e si usa il
+  # default del codice (settings.py, _bigl_env). Le GOOGLE_WALLET_* non si
+  # dichiarano: sono nel layer core del contratto runtime e le inietta ELEFIX.
+  # STRIPE_SECRET_KEY e STRIPE_WEBHOOK_SECRET servono solo in locale.
+  # Pagamenti.
+  - name: BIGLIETTERIA_PAYMENT_PROVIDER
+    description: "auto / elefix / stripe. auto = broker Stripe Connect di ELEFIX se ci sono le credenziali dell'istanza e manca STRIPE_SECRET_KEY"
+    required: false
+    default: auto
+  - name: BIGLIETTERIA_CURRENCY
+    description: Valuta dei pagamenti (codice ISO minuscolo)
+    required: false
+    default: eur
+  - name: BIGLIETTERIA_RESERVATION_MINUTES
+    description: Minuti per cui i posti di un ordine non pagato restano riservati
+    required: false
+    default: "30"
+  # Date e link.
+  - name: BIGLIETTERIA_EVENT_TIMEZONE
+    description: Fuso orario in cui si inseriscono date, orari e finestre di vendita degli eventi
+    required: false
+    default: Europe/Rome
+  - name: BIGLIETTERIA_LINK_MAX_AGE_DAYS
+    description: Giorni di validità dei link firmati nelle email (PDF, Wallet)
+    required: false
+    default: "400"
+  - name: BACKEND_PUBLIC_URL
+    description: Base pubblica dei link firmati nelle email. Vuoto = SITE_URL
+    required: false
+    default: ""
+  - name: FRONTEND_URL
+    description: Base pubblica del sito per i link degli ordini nelle email. Vuoto = SITE_URL
+    required: false
+    default: ""
+  # Google Wallet (le GOOGLE_WALLET_* arrivano dal layer core).
+  - name: BIGLIETTERIA_WALLET_ISSUER_NAME
+    description: Nome dell'organizzatore mostrato sul biglietto Wallet. Vuoto = nome dell'istanza ELEFIX
+    required: false
+    default: ""
+  # Titolo fiscale.
+  - name: TITOLO_FISCALE_MODE
+    description: "registratore (piano B: scontrino stampato all'ingresso) / provider (piano A: provider esterno)"
+    required: false
+    default: registratore
+  - name: TITOLO_FISCALE_PROVIDER_URL
+    description: URL del provider del titolo fiscale (solo con TITOLO_FISCALE_MODE=provider)
+    required: false
+    default: ""
+  - name: TITOLO_FISCALE_PROVIDER_API_KEY
+    description: Chiave API del provider del titolo fiscale. Segreta, da mettere in extra_env dell'istanza
+    required: false
+    default: ""
+  # Email dei biglietti (stesso backend email del resto del sito).
+  - name: BIGLIETTERIA_EMAIL_CATEGORY
+    description: "Categoria del broker email ELEFIX per l'email dei biglietti (account = sempre consentita)"
+    required: false
+    default: account
+  - name: BIGLIETTERIA_EMAIL_FROM_NAME
+    description: Nome del mittente delle email dei biglietti. Vuoto = nome dell'istanza ELEFIX
+    required: false
+    default: ""
+  - name: BIGLIETTERIA_EMAIL_REPLY_TO
+    description: Indirizzo reply-to delle email dei biglietti. Vuoto = nessuno
+    required: false
+    default: ""
+  - name: BIGLIETTERIA_EMAIL_MAX_ATTEMPTS
+    description: Tentativi di invio di ogni email della coda prima di arrendersi
+    required: false
+    default: "10"
+  - name: BIGLIETTERIA_EMAIL_PER_MINUTE
+    description: Email al minuto inviate dalla coda (ELEFIX ne consente 30)
+    required: false
+    default: "25"
+  - name: BIGLIETTERIA_EMAIL_PER_DAY
+    description: Email al giorno inviate dalla coda (ELEFIX ne consente 1000)
+    required: false
+    default: "950"
+  - name: STAGING_EMAIL_ALLOWLIST
+    description: "Con ELEFIX_ENVIRONMENT=staging, csv degli unici indirizzi a cui si mandano email"
+    required: false
+    default: ""
+  # Job.
+  - name: BIGLIETTERIA_SCHEDULER_ENABLED
+    description: "0 per non registrare i job della biglietteria (coda email, scadenza ordini, ritentativi Wallet e fiscale) in run_scheduler"
+    required: false
+    default: "1"
+  # --- fine biglietteria ---
 
 capabilities:
   - public_site
