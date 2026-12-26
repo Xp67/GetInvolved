@@ -13,6 +13,8 @@ class TicketCategorySerializer(serializers.ModelSerializer):
             'remaining_quantity', 'sold_count',
             'sale_start_date', 'sale_start_time', 'sale_end_date', 'sale_end_time',
             'logo', 'card_bg_type', 'card_bg_color', 'card_bg_color2',
+            # --- biglietteria ---
+            'tier_group', 'sort_order',
         ]
 
 
@@ -31,6 +33,10 @@ class TicketSerializer(serializers.ModelSerializer):
     event_date = serializers.DateField(source='category.event.date', read_only=True)
     event_start_time = serializers.TimeField(source='category.event.start_time', read_only=True)
     event_location = serializers.CharField(source='category.event.location', read_only=True)
+    # --- biglietteria ---
+    holder_name = serializers.CharField(source='display_holder_name', read_only=True)
+    order_id = serializers.UUIDField(source='order.public_id', read_only=True, default=None)
+    order_reference = serializers.CharField(source='order.reference', read_only=True, default=None)
 
     class Meta:
         model = Ticket
@@ -40,8 +46,11 @@ class TicketSerializer(serializers.ModelSerializer):
             'event_id', 'event_title', 'event_date', 'event_start_time', 'event_location',
             'owner', 'owner_email', 'owner_name', 'ticket_code',
             'is_checked_in', 'checked_in_at', 'purchase_date',
+            # --- biglietteria ---
+            'holder_name', 'status', 'unit_price_cents', 'order_id', 'order_reference',
         ]
-        read_only_fields = ['category', 'owner', 'ticket_code', 'is_checked_in', 'checked_in_at', 'purchase_date']
+        read_only_fields = ['category', 'owner', 'ticket_code', 'is_checked_in', 'checked_in_at', 'purchase_date',
+                            'status', 'unit_price_cents']
 
     def get_owner_name(self, obj):
         return f"{obj.owner.first_name} {obj.owner.last_name}".strip() or obj.owner.username

@@ -65,6 +65,9 @@ INSTALLED_APPS = [
     'corsheaders',
     'whitenoise.runserver_nostatic',
     'django_apscheduler',
+    # --- biglietteria ---
+    'biglietteria',
+    # --- fine biglietteria ---
 ]
 
 MIDDLEWARE = [
@@ -182,3 +185,71 @@ AUTH_USER_MODEL = 'api.User'
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+
+# --- biglietteria ---
+# Ticketing: payments, tickets, outbox email, scanner, refunds. See docs/API_BIGLIETTERIA.md.
+# Names follow the ELEFIX runtime contract (docs RUNTIME_CONTRACT.md) where one exists.
+def _env_bool(name, default=False):
+    return os.getenv(name, '1' if default else '0').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+# Public site, used in email links and in the Stripe return URLs. SITE_URL is injected by ELEFIX.
+SITE_URL = os.getenv('SITE_URL', '').rstrip('/')
+FRONTEND_URL = os.getenv('FRONTEND_URL', SITE_URL or 'http://localhost:5173').rstrip('/')
+# Public base of this backend, used for the signed PDF / Wallet links in the email
+BACKEND_PUBLIC_URL = os.getenv('BACKEND_PUBLIC_URL', SITE_URL or 'http://localhost:8000').rstrip('/')
+
+# ELEFIX contract (core layer): server-to-server calls to the broker and add-ons
+ELEFIX_BASE_URL = os.getenv('ELEFIX_BASE_URL', '').rstrip('/')
+ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv('ELEFIX_INSTANCE_AUTH_TOKEN', '')
+ELEFIX_INSTANCE_SLUG = os.getenv('ELEFIX_INSTANCE_SLUG', '')
+ELEFIX_INSTANCE_DISPLAY_NAME = os.getenv('ELEFIX_INSTANCE_DISPLAY_NAME', '')
+ELEFIX_ENVIRONMENT = os.getenv('ELEFIX_ENVIRONMENT', 'production')
+# Fallback when the injected credentials are not there (Bearer token)
+ELEFIX_API_URL = os.getenv('ELEFIX_API_URL', '').rstrip('/')
+ELEFIX_INSTANCE_TOKEN = os.getenv('ELEFIX_INSTANCE_TOKEN', '')
+
+# Payments: 'elefix' = Stripe Connect through the ELEFIX broker (production),
+# 'stripe' = our own Stripe Checkout keys (local development), 'auto' = elefix when the
+# ELEFIX credentials are injected and no STRIPE_SECRET_KEY is set, otherwise stripe.
+BIGLIETTERIA_PAYMENT_PROVIDER = os.getenv('BIGLIETTERIA_PAYMENT_PROVIDER', 'auto')
+STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY', '')
+STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
+BIGLIETTERIA_CURRENCY = os.getenv('BIGLIETTERIA_CURRENCY', 'eur')
+# Event dates/times and sale windows are entered as local times of this zone
+BIGLIETTERIA_EVENT_TIMEZONE = os.getenv('BIGLIETTERIA_EVENT_TIMEZONE', 'Europe/Rome')
+# Seats stay reserved this long after an order is created. Stripe Checkout sessions
+# last at least 30 minutes, the reservation outlives them by a margin.
+BIGLIETTERIA_CHECKOUT_MINUTES = int(os.getenv('BIGLIETTERIA_CHECKOUT_MINUTES', '30'))
+BIGLIETTERIA_RESERVATION_MINUTES = int(os.getenv('BIGLIETTERIA_RESERVATION_MINUTES', '35'))
+# Signed links in the email (PDF, Wallet) stay valid this many days
+BIGLIETTERIA_LINK_MAX_AGE_DAYS = int(os.getenv('BIGLIETTERIA_LINK_MAX_AGE_DAYS', '400'))
+# Periodic jobs (order expiry, Wallet and fiscal retries) inside the APScheduler
+BIGLIETTERIA_SCHEDULER_ENABLED = _env_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
+
+# Fiscal title: 'registratore' (plan B, receipt printed at the door) or 'provider' (plan A)
+TITOLO_FISCALE_MODE = os.getenv('TITOLO_FISCALE_MODE', 'registratore')
+TITOLO_FISCALE_PROVIDER_URL = os.getenv('TITOLO_FISCALE_PROVIDER_URL', '')
+TITOLO_FISCALE_PROVIDER_API_KEY = os.getenv('TITOLO_FISCALE_PROVIDER_API_KEY', '')
+
+# Email: ELEFIX mailer broker when ELEFIX_EMAIL_ENABLED=1, otherwise Django's backend
+# (SMTP when EMAIL_HOST is set, console otherwise).
+ELEFIX_EMAIL_ENABLED = os.getenv('ELEFIX_EMAIL_ENABLED', '0') == '1'
+BIGLIETTERIA_EMAIL_CATEGORY = os.getenv('BIGLIETTERIA_EMAIL_CATEGORY', 'account')
+BIGLIETTERIA_EMAIL_FROM_NAME = os.getenv('BIGLIETTERIA_EMAIL_FROM_NAME', ELEFIX_INSTANCE_DISPLAY_NAME)
+BIGLIETTERIA_EMAIL_REPLY_TO = os.getenv('BIGLIETTERIA_EMAIL_REPLY_TO', '')
+BIGLIETTERIA_EMAIL_MAX_ATTEMPTS = int(os.getenv('BIGLIETTERIA_EMAIL_MAX_ATTEMPTS', '8'))
+STAGING_EMAIL_ALLOWLIST = [a.strip().lower() for a in os.getenv('STAGING_EMAIL_ALLOWLIST', '').split(',') if a.strip()]
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'biglietti@busthorror.com')
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+if EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+    EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# --- fine biglietteria ---

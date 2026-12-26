@@ -30,6 +30,11 @@ class Perms:
 
     # --- Biglietti ---
     TICKETS_MANAGE = 'tickets.manage'
+    # --- biglietteria ---
+    TICKETS_SCAN = 'tickets.scan'
+    TICKETS_REFUND = 'tickets.refund'
+    TICKETS_SALES_VIEW = 'tickets.sales_view'
+    # --- fine biglietteria ---
 
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
@@ -60,6 +65,11 @@ PERMISSION_SEED = [
     ]),
     ('Biglietti', [
         ('Gestione Biglietti', Perms.TICKETS_MANAGE),
+        # --- biglietteria ---
+        ('Scanner ingresso', Perms.TICKETS_SCAN),
+        ('Rimborsi', Perms.TICKETS_REFUND),
+        ('Statistiche vendite', Perms.TICKETS_SALES_VIEW),
+        # --- fine biglietteria ---
     ]),
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),

@@ -22,5 +22,17 @@ def start():
         max_instances=1,
         replace_existing=True,
     )
+    # --- biglietteria ---
+    import sys
+    if getattr(settings, 'BIGLIETTERIA_SCHEDULER_ENABLED', False) and 'test' not in sys.argv:
+        from biglietteria.jobs import run_maintenance
+        scheduler.add_job(
+            run_maintenance,
+            trigger=IntervalTrigger(minutes=1),
+            id="biglietteria_maintenance",
+            max_instances=1,
+            replace_existing=True,
+        )
+    # --- fine biglietteria ---
     scheduler.start()
     logger.info("APScheduler started – conclude_past_events runs every 30 min.")
