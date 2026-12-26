@@ -200,21 +200,21 @@ Come funziona:
 
 ### Node nell'immagine di produzione
 
-Il `Dockerfile` alla radice (rami `feat/elefix-prodotto` e `integrazione/busthorror`) ha Node solo nella fase `web-build`, che è `node:22-alpine`: il suo binario è compilato per musl e non parte nella fase `runtime`, che è `python:3.12-slim` (Debian, glibc). Va preso da un'immagine Node Debian. Nella fase `runtime`, subito dopo il blocco `apt-get` (prima dei sorgenti, così resta in cache):
+**Fatto su `integrazione/busthorror`.** La fase `web-build` del `Dockerfile` è `node:22-alpine`: il suo binario è compilato per musl e non parte nella fase `runtime`, che è `python:3.12-slim` (Debian, glibc). Per questo la fase `runtime`, subito dopo il blocco `apt-get` (che installa anche `libstdc++6` in modo esplicito), copia il binario da un'immagine Node Debian con tag fisso (`node:22.23.2-bookworm-slim`; il digest è da fissare al primo build):
 
 ```dockerfile
 # Node per rigiocare le partite di Zucco (backend/giochi/verificatori/zucco/).
 # Solo il binario, senza npm: rigioca.mjs non ha dipendenze. Da un'immagine Debian
 # (glibc) come python:3.12-slim: quello della fase web-build è Alpine (musl).
-COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22.23.2-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 RUN node --version
 ```
 
 - **Dimensione:** il solo binario `node` 22 per Linux x64 pesa circa 115-120 MB non compressi (circa 40 MB compressi nel registry). Niente npm, npx, corepack né `node_modules` (che porterebbero altri 15-20 MB).
 - **Dipendenze:** `node` vuole `libstdc++6` e `libgcc-s1`, già presenti in `python:3.12-slim` (servono ad `apt`). Il `RUN node --version` ferma il build se mancassero; in quel caso aggiungere `libstdc++6` all'`apt-get install`.
-- **Versione:** conviene fissare il tag, es. `node:22.12-bookworm-slim`, o meglio il digest, come per le altre immagini.
+- **Versione:** tag fisso `22.23.2-bookworm-slim` (la versione dei test in locale); TODO: fissare anche il digest al primo build.
 - In alternativa si può passare `web-build` a `node:22-bookworm-slim` e fare `COPY --from=web-build /usr/local/bin/node /usr/local/bin/node`: un'immagine in meno da scaricare, ma cambia la base del build dei frontend.
-- Senza questa modifica tutto funziona come prima: le partite restano valide e `verificata: false`, con un WARNING «Node non trovato» nel log a ogni partita.
+- Se `node` mancasse (immagine vecchia) tutto funziona come prima: le partite restano valide e `verificata: false`, con un WARNING «Node non trovato» nel log a ogni partita.
 - `RIGIOCO_NODE` resta `None`: il verificatore trova `node` nel `PATH` (`/usr/local/bin`).
 
 ## Limiti e configurazione

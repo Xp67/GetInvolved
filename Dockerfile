@@ -34,9 +34,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# libstdc++6 serve a node (sotto); in python:3.12-slim c'è già perché ne dipende
+# apt, qui è esplicito così non sparisce se cambia l'immagine di base.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl dos2unix \
+ && apt-get install -y --no-install-recommends curl dos2unix libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
+
+# Node per rigiocare le partite di Zucco (backend/giochi/verificatori/zucco/).
+# Solo il binario, senza npm, da un'immagine Debian (glibc) come python:3.12-slim:
+# quello della fase web-build è Alpine (musl) e qui non partirebbe.
+# Tag fisso: 22.23.2 è la versione con cui girano i test in locale. TODO: al primo
+# build confermare che il tag esiste e fissare anche il digest (@sha256:...).
+COPY --from=node:22.23.2-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 
 # Utente e cartelle prima dei sorgenti. /app/backend/media è il punto di mount
 # del volume persistente (elefix.yaml: services.app.media_path).

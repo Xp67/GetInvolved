@@ -41,6 +41,11 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
   argomenti fa solo `exec "$@"`, così il migrate one-shot degli aggiornamenti
   esce. Le migrazioni **non** partono dall'entrypoint (guida §3.1).
 - L'entrypoint passa da `dos2unix` nel build: si può modificare da Windows.
+- Node nel runtime: solo il binario `node` (da `node:22.23.2-bookworm-slim`,
+  senza npm) per rigiocare le partite di Zucco sul server
+  (`backend/giochi/verificatori/zucco/`, vedi `API_GIOCHI.md`). L'immagine
+  cresce di circa 40 MB compressi (115-120 MB su disco). Se `node` mancasse le
+  partite restano valide ma non verificate, con un WARNING nel log.
 - Volume media: ELEFIX monta `inst_<slug>_media` su `/app/backend/media`
   (`services.app.media_path`) = `MEDIA_ROOT`. `.dockerignore` esclude
   `backend/media/`, così il volume nuovo nasce vuoto.
