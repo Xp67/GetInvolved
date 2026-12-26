@@ -1,6 +1,14 @@
 """
 APScheduler configuration for GetInvolved backend.
-Starts automatically when Django is ready.
+
+I job si registrano in `register_jobs`. In produzione li esegue un solo
+processo dedicato, `python manage.py run_scheduler` (BlockingScheduler),
+avviato da docker-entrypoint.sh accanto a gunicorn: così ogni job gira una
+volta sola, qualunque sia il numero di worker web. `start()` resta per lo
+sviluppo con SCHEDULER_IN_PROCESS=1.
+
+Ogni job deve essere idempotente e tollerare il ritardo: con lo standby di
+ELEFIX il container può essere fermo e il job recupera al risveglio.
 """
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -12,15 +20,20 @@ logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler(timezone=settings.TIME_ZONE)
 
 
-def start():
+def register_jobs(target):
     from api.jobs import conclude_past_events
 
-    scheduler.add_job(
+    target.add_job(
         conclude_past_events,
         trigger=IntervalTrigger(minutes=30),
         id="conclude_past_events",
         max_instances=1,
+        coalesce=True,
         replace_existing=True,
     )
+
+
+def start():
+    register_jobs(scheduler)
     scheduler.start()
-    logger.info("APScheduler started – conclude_past_events runs every 30 min.")
+    logger.info("APScheduler started in process – conclude_past_events runs every 30 min.")
