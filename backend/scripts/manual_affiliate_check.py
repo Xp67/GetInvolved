@@ -1,3 +1,6 @@
+# Script manuale (non e un test automatico): registra un utente di prova con il
+# codice affiliato di un utente esistente. Uso: cd backend && python scripts/manual_affiliate_check.py
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import os
 import django
 import uuid
