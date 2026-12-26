@@ -14,6 +14,30 @@ test.describe('link dei PR', () => {
         // il campo del checkout è precompilato
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
     });
+
+    test('?pr= conta un arrivo: un POST a /api/pr/clicks/, non ripetuto al reload', async ({ page }) => {
+        await mockBaseApi(page);
+        const bodies: string[] = [];
+        await page.route('**/api/pr/clicks/', (r) => {
+            bodies.push(r.request().postData() ?? '');
+            return r.fulfill({ status: 204 });
+        });
+        await page.goto(`/event/${EVENT_ID}?pr=mario10`);
+        await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
+        await expect.poll(() => bodies.length).toBe(1);
+        expect(JSON.parse(bodies[0])).toEqual({ code: 'MARIO10' });
+        await page.reload();
+        await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
+        await page.waitForTimeout(300);
+        expect(bodies.length).toBe(1);
+    });
+
+    test('?pr= con il server dei click giù: la pagina funziona lo stesso', async ({ page }) => {
+        await mockBaseApi(page);
+        await page.route('**/api/pr/clicks/', (r) => r.abort('failed'));
+        await page.goto(`/event/${EVENT_ID}?pr=mario10`);
+        await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
+    });
 });
 
 test.describe('pagina evento', () => {

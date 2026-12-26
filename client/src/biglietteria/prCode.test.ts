@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-    PR_MAX_AGE_MS, PR_STORAGE_KEY, capturePrFromLocation, extractPrFromUrl, readPrCode, savePrCode,
+    PR_MAX_AGE_MS, PR_STORAGE_KEY, capturePrFromLocation, extractPrFromUrl, readPrCode, reportPrClick, savePrCode,
 } from './prCode';
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -83,5 +83,26 @@ describe('salvataggio del codice PR', () => {
         expect(capturePrFromLocation(w, s, 0)).toBe('');
         expect(w.calls).toEqual([]);
         expect(s.data.size).toBe(0);
+    });
+});
+
+describe('reportPrClick', () => {
+    it('manda il codice normalizzato a /api/pr/clicks/', () => {
+        const sent: Array<[string, string]> = [];
+        const ok = reportPrClick(' mario10 ', 'http://api', (url, body) => { sent.push([url, body]); return Promise.resolve(); });
+        expect(ok).toBe(true);
+        expect(sent).toEqual([['http://api/api/pr/clicks/', '{"code":"MARIO10"}']]);
+    });
+    it('non manda codici malformati o vuoti', () => {
+        const send = vi.fn(() => Promise.resolve());
+        expect(reportPrClick('', '', send)).toBe(false);
+        expect(reportPrClick('ab cd', '', send)).toBe(false);
+        expect(reportPrClick('<script>', '', send)).toBe(false);
+        expect(send).not.toHaveBeenCalled();
+    });
+    it('un errore di rete non esce mai', async () => {
+        expect(reportPrClick('MARIO10', '', () => Promise.reject(new Error('offline')))).toBe(true);
+        expect(reportPrClick('MARIO10', '', () => { throw new Error('sync'); })).toBe(false);
+        await Promise.resolve();
     });
 });

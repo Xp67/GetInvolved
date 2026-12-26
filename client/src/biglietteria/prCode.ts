@@ -91,3 +91,39 @@ export function capturePrFromLocation(
     }
     return found.code;
 }
+
+/** Stessa forma dei codici del programma PR (backend/pr/codes.py): lettere e numeri. */
+export const PR_CODE_RE = /^[A-Z0-9]{1,40}$/;
+
+export function isWellFormedPrCode(code: string): boolean {
+    return PR_CODE_RE.test(code);
+}
+
+type ClickSender = (url: string, body: string) => Promise<unknown>;
+
+const defaultSender: ClickSender = (url, body) =>
+    fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        // l'invio continua anche se l'utente cambia pagina; nessun cookie
+        keepalive: true,
+        credentials: 'omit',
+    });
+
+/**
+ * Segnala al programma PR l'arrivo da un link `?pr=` (POST /api/pr/clicks/,
+ * risponde sempre 204). Una volta per arrivo: la chiama main.tsx subito dopo
+ * capturePrFromLocation, che toglie il parametro dall'URL, quindi un reload
+ * non conta di nuovo. Non blocca niente e ignora ogni errore.
+ */
+export function reportPrClick(code: string, apiBase = '', send: ClickSender = defaultSender): boolean {
+    const normalized = normalizePrCode(code);
+    if (!isWellFormedPrCode(normalized)) return false;
+    try {
+        Promise.resolve(send(`${apiBase}/api/pr/clicks/`, JSON.stringify({ code: normalized }))).catch(() => undefined);
+    } catch {
+        return false;
+    }
+    return true;
+}
