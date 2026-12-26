@@ -227,6 +227,38 @@ class SchedulerTests(SpaTestBase):
         self.assertEqual(past.status, "CONCLUDED")
         self.assertEqual(future.status, "PUBLISHED")
 
+    @staticmethod
+    def _job_ids():
+        from apscheduler.schedulers.blocking import BlockingScheduler
+        from api.scheduler import register_jobs
+
+        target = BlockingScheduler()
+        register_jobs(target)
+        return sorted(job.id for job in target.get_jobs())
+
+    def test_register_jobs_includes_ticketing(self):
+        self.assertEqual(
+            self._job_ids(),
+            ["biglietteria_maintenance", "biglietteria_send_outbox", "conclude_past_events"],
+        )
+
+    @override_settings(BIGLIETTERIA_SCHEDULER_ENABLED=False)
+    def test_ticketing_jobs_can_be_turned_off(self):
+        self.assertEqual(self._job_ids(), ["conclude_past_events"])
+
+    def test_run_scheduler_once_runs_ticketing_jobs(self):
+        with mock.patch("biglietteria.jobs.outbox.process_outbox", return_value=0) as outbox, \
+                mock.patch("biglietteria.jobs.services.expire_stale_orders", return_value=0) as expire:
+            call_command("run_scheduler", "--once")
+        outbox.assert_called_once()
+        expire.assert_called_once()
+
+    def test_no_scheduler_started_by_app_ready(self):
+        # SCHEDULER_IN_PROCESS è spento: nessun processo web avvia i job.
+        from api import scheduler
+
+        self.assertFalse(scheduler.scheduler.running)
+
 
 class MetaHelpersTests(TestCase):
     def test_inject_head_keeps_scripts(self):

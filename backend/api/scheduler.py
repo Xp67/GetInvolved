@@ -45,4 +45,4 @@ def start():
         return
     register_jobs(scheduler)
     scheduler.start()
-    logger.info("APScheduler started in process – conclude_past_events runs every 30 min.")
+    logger.info("APScheduler started in process with %d jobs.", len(scheduler.get_jobs()))
