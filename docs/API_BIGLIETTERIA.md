@@ -236,6 +236,7 @@ Errori:
 | 409 | `not_on_sale` | categoria fuori finestra di vendita | `category`, `sale_state` |
 | 409 | `not_enough_left` | ne restano meno di quanti chiesti | `category`, `available` |
 | 409 | `capacity_reached` | capienza legale dell'evento raggiunta | `available` |
+| 409 | `too_many_pending` | l'account ha già `BIGLIETTERIA_MAX_PENDING_ORDERS` (default 2) ordini non pagati e non scaduti per l'evento: completarli o annullarli | `pending_orders` (id degli ordini) |
 | 502 | `payment_unavailable` | gateway di pagamento non raggiungibile (l'ordine passa a `failed`, posti liberati): riprovare con una **nuova** `idempotency_key` | |
 
 Con `tier_changed` il frontend propone la nuova fascia col nuovo prezzo e, se il cliente accetta, rimanda il checkout con `category = current_category.id` e una nuova `idempotency_key`.

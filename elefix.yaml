@@ -117,6 +117,10 @@ env:
     description: Minuti per cui i posti di un ordine non pagato restano riservati
     required: false
     default: "30"
+  - name: BIGLIETTERIA_MAX_PENDING_ORDERS
+    description: Ordini non pagati che uno stesso account può tenere aperti per un evento (0 = nessun limite)
+    required: false
+    default: "2"
   # Date e link.
   - name: BIGLIETTERIA_EVENT_TIMEZONE
     description: Fuso orario in cui si inseriscono date, orari e finestre di vendita degli eventi

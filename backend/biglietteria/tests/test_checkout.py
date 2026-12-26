@@ -309,6 +309,27 @@ class WebhookTests(TicketingFixture, TestCase):
         # Legal capacity is never exceeded
         self.assertEqual(Ticket.objects.filter(category=self.early).count(), 2)
 
+    def test_one_account_cannot_hoard_seats_with_unpaid_orders(self):
+        self.assertEqual(self.checkout(self.vip, 1)[0].status_code, 201)
+        self.assertEqual(self.checkout(self.vip, 1)[0].status_code, 201)
+        res, create = self.checkout(self.vip, 1)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.data['code'], 'too_many_pending')
+        self.assertEqual(len(res.data['pending_orders']), 2)
+        create.assert_not_called()
+        # Another buyer is not affected; an expired reservation no longer counts
+        self.assertEqual(self.checkout(self.vip, 1, user=make_user('altro'))[0].status_code, 201)
+        for order in Order.objects.filter(buyer=self.buyer):
+            expire(order)
+        self.assertEqual(self.checkout(self.vip, 1, key='stessa')[0].status_code, 201)
+        # At the limit, retrying with the key of an open order still gives that order back
+        with self.settings(BIGLIETTERIA_MAX_PENDING_ORDERS=1), \
+                mock.patch('stripe.PaymentIntent.retrieve', return_value=SimpleNamespace(
+                    id=Order.objects.get(idempotency_key='stessa').stripe_payment_intent_id,
+                    client_secret='x_secret', amount=5000)):
+            self.assertEqual(self.checkout(self.vip, 1, key='stessa')[0].status_code, 200)
+            self.assertEqual(self.checkout(self.vip, 1, key='nuova')[0].status_code, 409)
+
     def test_underpaid_confirmation_issues_no_tickets(self):
         res, _ = self.checkout(self.early, 2)
         order = self.order_from(res)

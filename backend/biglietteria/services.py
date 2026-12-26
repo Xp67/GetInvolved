@@ -149,6 +149,20 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
             if event.status != 'PUBLISHED':
                 raise CheckoutError('sales_closed', 'Le vendite per questo evento non sono aperte.', status=409)
 
+            # One account must not hold the seats of a whole price band with many unpaid
+            # orders (each one reserves for BIGLIETTERIA_RESERVATION_MINUTES). Under the event
+            # lock, so two checkouts at once count each other.
+            limit = settings.BIGLIETTERIA_MAX_PENDING_ORDERS
+            if limit:
+                pending = Order.objects.filter(buyer=buyer, event=event, status=Order.STATUS_PENDING,
+                                               expires_at__gt=timezone.now())
+                if pending.count() >= limit:
+                    raise CheckoutError(
+                        'too_many_pending',
+                        'Hai già un ordine in attesa di pagamento per questo evento: completalo o annullalo.',
+                        status=409, pending_orders=[str(o.public_id) for o in pending.order_by('-created_at')[:5]],
+                    )
+
             categories = _check_items(event, items)
             lines = []
             for item in items:

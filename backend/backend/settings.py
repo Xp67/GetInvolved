@@ -474,6 +474,8 @@ BIGLIETTERIA_CURRENCY = _bigl_env('BIGLIETTERIA_CURRENCY', 'eur')
 BIGLIETTERIA_EVENT_TIMEZONE = _bigl_env('BIGLIETTERIA_EVENT_TIMEZONE', 'Europe/Rome')
 # Seats stay reserved this long after an order is created
 BIGLIETTERIA_RESERVATION_MINUTES = int(_bigl_env('BIGLIETTERIA_RESERVATION_MINUTES', '30'))
+# Unpaid orders one account can hold at once for the same event (0 = no limit)
+BIGLIETTERIA_MAX_PENDING_ORDERS = int(_bigl_env('BIGLIETTERIA_MAX_PENDING_ORDERS', '2'))
 # Signed links in the email (PDF, Wallet) stay valid this many days
 BIGLIETTERIA_LINK_MAX_AGE_DAYS = int(_bigl_env('BIGLIETTERIA_LINK_MAX_AGE_DAYS', '400'))
 
