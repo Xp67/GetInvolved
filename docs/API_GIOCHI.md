@@ -1,0 +1,274 @@
+# API dei giochi: classifiche e obiettivo di comunità
+
+App Django `backend/giochi/`. Serve i giochi da browser di busthorror.com (La fuga di Zucco, l'escape room e quelli che verranno) con:
+
+- partite aperte dal server, con un **token firmato, a scadenza e valido una volta sola**;
+- **controlli lato server** sul risultato: durata minima, punteggio e caramelle dentro i limiti del gioco, limiti di richieste e di partite per utente e per IP, controllo specifico del gioco;
+- **classifica per gioco** (di sempre e settimanale), con solo il **nickname** scelto dall'utente;
+- **obiettivi di comunità** (il cesto delle caramelle, le partite giocate…) con traguardi intermedi.
+
+Specifiche: `14_Giochi_e_Community/README.md` del progetto Halloween 2027.
+
+## Avvio
+
+```sh
+cd backend
+python manage.py migrate
+python manage.py crea_giochi      # crea "zucco" e "escape-room" (spento) se mancano
+python manage.py test giochi
+node giochi/tests/js/sdk.test.mjs # prova del client JavaScript
+```
+
+Giochi, partite, punteggi, profili, obiettivi e versamenti si gestiscono dall'admin Django (`/admin/`, sezione «Giochi e community»).
+
+## Chi può fare cosa
+
+| Endpoint | Accesso |
+|---|---|
+| Elenco giochi, classifiche, obiettivi | **Pubblici.** Un JWT valido aggiunge la propria posizione; un JWT scaduto o sbagliato non dà errore, la richiesta vale come anonima |
+| Profilo (nickname), avvio partita, invio risultato | **Utente registrato** (JWT di `/api/token/`) |
+
+Per giocare in classifica serve un **nickname**: è l'unico dato dell'utente che le API pubbliche mostrano. Email, nome, username, telefono e IP non escono mai.
+
+## Endpoint
+
+Prefisso: `/api/giochi/`. Tutte le risposte sono JSON. Gli errori hanno la forma `{"codice": "...", "errore": "messaggio in italiano"}` (quelli di validazione di DRF la forma `{"campo": ["messaggio"]}`).
+
+### `GET /api/giochi/`
+
+I giochi attivi.
+
+```json
+[{"slug": "zucco", "nome": "La fuga di Zucco", "attivo": true, "modalita_classifica": "migliore",
+  "punteggio_min": 0, "punteggio_max": 400000, "durata_min_s": 3, "durata_max_s": 1800}]
+```
+
+### `GET /api/giochi/profilo/` · `PUT /api/giochi/profilo/`
+
+Legge o sceglie il nickname. Corpo del `PUT`: `{"nickname": "Lanterna Viola"}`.
+
+- da 3 a 16 caratteri (come i nomi di Zucco), lettere, numeri, spazi e `_ . -`;
+- unico, senza distinguere maiuscole e accenti;
+- rifiutati: parole offensive (filtro semplice, `giochi/nickname.py`), nomi riservati (admin, staff, busthorror…), la parte locale dell'email, nome e cognome dell'utente.
+
+Risposta: `{"nickname": "Lanterna Viola"}` (o `null` se non c'è). Errore: `400` con il motivo.
+
+### `POST /api/giochi/<slug>/partite/` — avvio partita
+
+Corpo vuoto. Risposta `201`:
+
+```json
+{"partita": 812, "token": "eyJwIjo4MTIs…", "seme": 2875402211, "scade_il": "2027-10-12T18:31:00Z"}
+```
+
+- `token`: firmato con `SECRET_KEY` (`django.core.signing`), legato alla partita, valido per `durata_max_s` del gioco più 60 secondi;
+- `seme`: seed a 32 bit scelto dal server; il gioco lo usa per la sua partita (Zucco: opzione `seme` di `avviaGioco`).
+
+| Errore | Quando |
+|---|---|
+| `401` | Senza accesso |
+| `404` | Gioco inesistente o spento |
+| `409 nickname_mancante` | L'utente non ha ancora un nickname |
+| `429 troppe_partite` | Oltre `partite_max_minuto` o `partite_max_giorno` del gioco (contati sul database), o oltre `PARTITE_MAX_IP_GIORNO` dallo stesso IP |
+| `429` | Oltre i limiti di richieste `avvio_utente` / `avvio_ip` |
+
+### `POST /api/giochi/partite/risultato/` — invio del risultato
+
+```json
+{"token": "eyJwIjo4MTIs…", "punteggio": 15230, "durata": 96.4, "caramelle": 41,
+ "dati": {"versione": 6, "seed": 2875402211, "tick": 5784, "input": [[40, "salto"]], "punteggio": 15230, "caramelle": 41}}
+```
+
+| Campo | |
+|---|---|
+| `token` | Quello dell'avvio |
+| `punteggio` | Intero |
+| `durata` | Facoltativo: secondi di gioco secondo il gioco |
+| `caramelle` | Facoltativo (0): caramelle che la partita versa nel cesto |
+| `dati` | Facoltativo: i dati della partita (al massimo 256 KB), letti dal controllo specifico del gioco e conservati per gli organizzatori |
+
+Controlli, in ordine:
+
+1. firma del token; la partita deve essere dell'utente che invia;
+2. **uso singolo**: la partita deve essere ancora aperta. Il token si consuma anche quando il risultato viene rifiutato;
+3. **scadenza**, sia nel database sia nella firma;
+4. **durata**: il tempo misurato dal server fra avvio e invio, e la `durata` dichiarata, devono essere almeno `durata_min_s`; la `durata` dichiarata non può superare il tempo misurato di oltre 5 secondi;
+5. **punteggio** fra `punteggio_min` e `punteggio_max`, **caramelle** al massimo `caramelle_max_partita`;
+6. **controllo specifico** del gioco (`Gioco.verificatore`, vedi sotto).
+
+Risposta `200`:
+
+```json
+{"partita": 812, "stato": "valida", "punteggio": 15230, "caramelle_nel_cesto": 41,
+ "punteggio_classifica": 18900, "record_personale": false, "verificata": false}
+```
+
+`punteggio_classifica` è il punteggio dell'utente in classifica (il migliore o la somma, secondo il gioco). `verificata` è vero solo se il server ha ricalcolato il punteggio da sé.
+
+| Errore | Codice |
+|---|---|
+| `400 token_non_valido` | Token inventato, alterato o di un altro utente |
+| `409 token_usato` | Partita già inviata (o già rifiutata, scaduta, annullata) |
+| `410 token_scaduto` | Oltre la scadenza |
+| `422 durata_breve`, `durata_incoerente` | Durata |
+| `422 punteggio_fuori_limiti`, `caramelle_fuori_limiti` | Limiti del gioco |
+| `422 versione`, `seme`, `prova`, `incoerente`, `forma`, `durata` | Controllo di Zucco |
+| `429` | Oltre i limiti `risultato_utente` / `risultato_ip` |
+
+### `GET /api/giochi/<slug>/classifica/?n=10&periodo=sempre`
+
+- `n`: posizioni da 1 a 100 (predefinito 10);
+- `periodo`: `sempre` (predefinito) o `settimana` (da lunedì alle 00:00, ora italiana).
+
+```json
+{"gioco": "zucco", "periodo": "sempre", "partecipanti": 314,
+ "voci": [{"posizione": 1, "nickname": "Lanterna Viola", "punteggio": 201330}],
+ "tua": {"posizione": 57, "nickname": "Zucchino", "punteggio": 40210}}
+```
+
+- Ogni utente compare una volta: con il suo **miglior** punteggio, o con la **somma** se il gioco ha `modalita_classifica = somma`.
+- A pari punti è davanti chi ci è arrivato prima.
+- `tua` c'è solo con l'accesso e se l'utente è in classifica, anche fuori dalle prime `n`.
+- Le partite annullate e gli utenti con `escluso_classifiche` non compaiono.
+
+### `GET /api/giochi/obiettivi/?gioco=zucco`
+
+Gli obiettivi attivi; con `gioco`, quelli del gioco più quelli globali.
+
+```json
+[{"id": 1, "titolo": "Il cesto della comunità", "descrizione": "", "gioco": null, "metrica": "caramelle",
+  "valore": 412345, "soglia": 1000000, "percentuale": 41.23, "raggiunto": false, "premio": null,
+  "traguardi": [{"soglia": 250000, "raggiunto": true, "premio": "Gadget all'ingresso"},
+                {"soglia": 500000, "raggiunto": false, "premio": null}],
+  "inizio": "2027-09-01T00:00:00Z", "fine": "2027-10-31T22:00:00Z", "fase": "in_corso"}]
+```
+
+Metriche, contate sulle partite **valide** finite nel periodo dell'obiettivo (e del suo gioco, se ne ha uno):
+
+| `metrica` | Valore |
+|---|---|
+| `caramelle` | Somma di `caramelle × peso_caramella` del gioco, più i **versamenti** nel cesto del periodo |
+| `partite` | Numero di partite |
+| `punti` | Somma dei punteggi |
+| `giocatori` | Utenti diversi |
+
+Il premio (dell'obiettivo o di un traguardo) è `null` finché è nascosto e non raggiunto.
+
+## Modelli
+
+| Modello | Cosa contiene |
+|---|---|
+| `Gioco` | slug, nome, attivo, modalità della classifica, limiti di punteggio, durata (min e max), caramelle per partita e loro peso nel cesto, partite al minuto e al giorno, versione delle regole, verificatore |
+| `ProfiloGiocatore` | nickname pubblico (unico), esclusione dalle classifiche |
+| `Partita` | gioco, utente, token (id), seme, stato (`aperta`, `valida`, `rifiutata`, `scaduta`, `annullata`), inizio, scadenza, fine, punteggio, caramelle, durate dichiarata e misurata, dati, verificata, motivo, IP |
+| `PunteggioMigliore` | il punteggio di classifica di ogni utente per gioco (migliore o somma); si ricalcola dalle partite valide |
+| `ObiettivoComunita` | titolo, gioco (vuoto = globale), metrica, soglia, inizio e fine, premio a testo, premio nascosto |
+| `Traguardo` | traguardo intermedio di un obiettivo, con il suo premio |
+| `Versamento` | caramelle nel cesto da fonti diverse dalle partite: rompicapi dell'escape room, biglietti, premi manuali |
+
+### Admin
+
+- **Partite:** filtri per gioco, stato e verificata; azioni «Annulla i punteggi selezionati (sospetti)» e «Ripristina»; si può anche cambiare lo stato a mano. In tutti i casi la classifica dell'utente si ricalcola. Le partite non si creano dall'admin.
+- **Punteggi migliori:** in sola lettura, con l'azione «Ricalcola dalle partite valide».
+- **Profili giocatore:** per cambiare un nickname o escludere un utente dalle classifiche.
+- **Obiettivi** con i traguardi in linea e il valore attuale nell'elenco; **versamenti** per aggiungere caramelle al cesto a mano.
+
+## Controlli specifici dei giochi
+
+`giochi/verificatori.py`: una funzione per gioco, scelta in `Gioco.verificatore`.
+
+**`zucco`** controlla che `dati` sia il `risultato(s)` di `sim.js` e che torni con la partita: `versione` uguale a `Gioco.versione_regole`, `seed` uguale al seme dato dal server, `prova` falso, `punteggio` e `caramelle` uguali a quelli inviati, `tick / 60` non oltre il tempo passato, `input` ben formato e in ordine.
+
+**TODO, importante prima dei premi:** il README di Zucco chiede che il server **rigiochi** la partita (`rigioca(seed, input)` di `sim.js`) e ricalcoli punteggio e caramelle. Il backend è in Python: serve un piccolo processo Node con `sim.js` (come fa oggi `server/classifica.mjs` di Zucco) oppure una riscrittura in Python. Finché manca, le partite restano `verificata: false` e i primi in classifica vanno controllati a mano.
+
+## Limiti e configurazione
+
+In `settings.py`, blocco `# --- giochi ---`, il dizionario `GIOCHI` sovrascrive i valori di `giochi/conf.py`:
+
+| Chiave | Predefinito | |
+|---|---|---|
+| `LIMITI.avvio_utente` / `avvio_ip` | `20/min` / `60/min` | Richieste di avvio, per utente e per IP |
+| `LIMITI.risultato_utente` / `risultato_ip` | `20/min` / `60/min` | Invii di risultati |
+| `PARTITE_MAX_IP_GIORNO` | 600 | Partite in 24 ore dallo stesso IP, tutti gli utenti insieme |
+| `MARGINE_TOKEN_S` | 60 | Secondi oltre `durata_max_s` prima che il token scada |
+| `TOLLERANZA_DURATA_S` | 5 | Quanto la durata dichiarata può superare quella misurata |
+| `DATI_MAX_BYTE` | 262144 | Dimensione massima di `dati` |
+| `FUSO_SETTIMANA` | `Europe/Rome` | Inizio della classifica settimanale |
+| `CLASSIFICA_MAX_N` | 100 | `n` massimo della classifica |
+
+Le partite al minuto e al giorno per utente si impostano per gioco dall'admin. I limiti di richieste (`LIMITI`) usano la cache di Django: con la cache in memoria e più processi gunicorn ognuno conta per sé, mentre i limiti di partite sono sul database e valgono sempre. Dietro un proxy l'IP vero arriva solo se `REST_FRAMEWORK["NUM_PROXIES"]` è impostato.
+
+## Client JavaScript: `giochi-sdk.js`
+
+File: `backend/giochi/static/giochi/giochi-sdk.js`, servito da Django come statico (`/static/giochi/giochi-sdk.js`, con whitenoise dopo `collectstatic`). Nessuna dipendenza, script classico: si include con `<script src>` e funziona anche nelle pagine a moduli ES. Definisce `window.GiochiSDK`.
+
+Usa il JWT del sito, nelle stesse chiavi di `localStorage` del frontend (`access`, `refresh`), e lo rinnova da solo con `/api/token/refresh/` quando è scaduto. Gli errori sono `GiochiSDK.Errore` con `stato` (HTTP), `codice` e `message` in italiano.
+
+| Funzione | |
+|---|---|
+| `avviaPartita(slug)` | → `{ partita, token, seme, scade_il }` |
+| `inviaRisultato(partita, { punteggio, durata, caramelle, dati })` | `partita` è l'oggetto di `avviaPartita` o il suo token |
+| `classifica(slug, { n, periodo })` | Pubblica |
+| `obiettivi({ gioco })` | Pubblica |
+| `profilo()`, `impostaNickname(nickname)` | Nickname |
+| `haAccesso()` | C'è un accesso salvato nel browser |
+| `crea({ base, accesso, rinnova, fetch })` | Un client con un altro indirizzo delle API o un altro modo di leggere il JWT |
+
+### Esempio
+
+```html
+<script src="/static/giochi/giochi-sdk.js"></script>
+<script type="module">
+  const sdk = GiochiSDK;
+
+  async function giocaInClassifica() {
+    if (!sdk.haAccesso()) return mostra("Accedi per entrare in classifica.");
+    const { nickname } = await sdk.profilo();
+    if (!nickname) await sdk.impostaNickname(prompt("Il tuo nickname"));
+
+    const partita = await sdk.avviaPartita("zucco");
+    const risultato = await giocaUnaPartita(partita.seme); // il gioco usa il seed del server
+
+    try {
+      const esito = await sdk.inviaRisultato(partita, {
+        punteggio: risultato.punteggio,
+        durata: risultato.tick / 60,
+        caramelle: risultato.caramelle,
+        dati: risultato,
+      });
+      if (esito.record_personale) mostra("Nuovo record!");
+    } catch (e) {
+      if (e instanceof GiochiSDK.Errore) mostra(e.message); // es. «Partita troppo breve.»
+    }
+
+    const { voci, tua } = await sdk.classifica("zucco", { n: 10 });
+    const cesto = await sdk.obiettivi({ gioco: "zucco" });
+  }
+</script>
+```
+
+### Agganciare i due giochi (da fare, i giochi non sono stati toccati)
+
+**La fuga di Zucco.** `avviaGioco(elemento, { seme, alTermine, classifica })` chiama `seme()` in modo sincrono all'inizio di ogni partita, Rigioca compreso. Quindi:
+
+1. prima di ogni partita aprire la sessione con `await GiochiSDK.avviaPartita("zucco")` e tenerla da parte; `seme: () => sessione.seme`;
+2. in `alTermine(risultato)` chiamare `inviaRisultato(sessione, { punteggio: risultato.punteggio, durata: risultato.tick / 60, caramelle: risultato.caramelle, dati: risultato })` e aprire subito la sessione successiva per Rigioca. Le partite `prova` (`?boss=1`, codice PADRONE) non vanno inviate;
+3. passare una `classifica` con `leggi()` → `GiochiSDK.classifica("zucco")` trasformata in `{ voci: [{ posizione, nome: nickname, punti: punteggio }], tua }`, e `salva(nome, risultato)` che non chiede più il nome (viene dal profilo) e ritorna lo stesso elenco;
+4. togliere il servizio `classifica` e la cartella `server/` di Zucco, come dice il suo README.
+
+**Escape room.** Il README 14 vuole che il server controlli **ogni risposta** dei rompicapi, conti gli errori e salvi l'avanzamento sul profilo: è un'API diversa (stato del rompicapo, mosse, dorate, indizi), da scrivere quando il gioco esisterà. Con questa app si può già:
+
+- versare nel cesto 100 caramelle per ogni dorata guadagnata, con un `Versamento(fonte="escape-room", gioco=…, utente=…, caramelle=100)` creato dal codice che controllerà le risposte;
+- tenere la classifica delle dorate con il gioco `escape-room` in modalità `somma` (creato spento da `crea_giochi`), aprendo una partita per rompicapo. Non va acceso finché le dorate le manda il browser.
+
+## Cosa manca
+
+- Rigioco di Zucco sul server (vedi sopra).
+- API dell'escape room per risposte, errori, indizi e avanzamento.
+- **Classifica generale** fra tutti i giochi (somma dei piazzamenti o dei punti): il README 14 la vuole, ma il criterio è da decidere.
+- **Premi** legati all'account e al QR del biglietto, ritiro alla festa: dipende dalla biglietteria.
+- I **biglietti venduti** che contano per l'obiettivo: si può fare con un `Versamento(fonte="biglietto")` dalla biglietteria, quanto vale un biglietto è da decidere.
+- Email verificata come condizione per giocare ("un account per persona"): oggi basta l'account.
+- Annuncio sui social a ogni traguardo.
+- Conservazione degli IP delle partite: decidere per quanto tempo (privacy) e cancellarli dopo la festa.
+- **Verifica legale sui concorsi a premio** (DPR 430/2001) prima di annunciare i premi.

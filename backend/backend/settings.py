@@ -68,6 +68,9 @@ INSTALLED_APPS = [
     # --- biglietteria ---
     'biglietteria',
     # --- fine biglietteria ---
+    # --- giochi ---
+    'giochi',
+    # --- fine giochi ---
 ]
 
 MIDDLEWARE = [
@@ -472,3 +475,17 @@ if os.getenv('BIGLIETTERIA_CONCURRENCY_TESTS') == '1' and DATABASES['default']['
     DATABASES['default'].setdefault('TEST', {})['NAME'] = str(BASE_DIR / 'test_concurrency.sqlite3')
     DATABASES['default'].setdefault('OPTIONS', {}).update({'transaction_mode': 'IMMEDIATE', 'timeout': 30})
 # --- fine biglietteria ---
+
+# --- giochi ---
+# Classifiche e obiettivo di comunità dei giochi (app giochi). Valori predefiniti e
+# spiegazioni in giochi/conf.py; qui solo quello che si vuole cambiare.
+GIOCHI = {
+    "LIMITI": {
+        "avvio_utente": "20/min",
+        "avvio_ip": "60/min",
+        "risultato_utente": "20/min",
+        "risultato_ip": "60/min",
+    },
+    "FUSO_SETTIMANA": "Europe/Rome",
+}
+# --- fine giochi ---

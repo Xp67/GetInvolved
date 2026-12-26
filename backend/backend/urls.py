@@ -42,6 +42,9 @@ urlpatterns = [
     # Fixed path of the ELEFIX contract (payment confirmations from the Stripe Connect broker)
     path('api/v1/payments/internal/payment-update/', elefix_payment_update, name='elefix-payment-update'),
     # --- fine biglietteria ---
+    # --- giochi ---
+    path('api/giochi/', include('giochi.urls')),
+    # --- fine giochi ---
     path('api/', include('api.urls')),
 ]
 
