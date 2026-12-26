@@ -469,3 +469,17 @@ class NicknameTest(Base):
         self.assertIsNotNone(errore_nickname("CAZZZZO", u))
         self.assertIsNone(errore_nickname("Negroni Rosso", u))
         self.assertIsNone(errore_nickname("Zucca_42", u))
+
+
+class CreaGiochiTest(APITestCase):
+    def test_crea_i_due_giochi_senza_sovrascrivere(self):
+        from django.core.management import call_command
+        from io import StringIO
+
+        call_command("crea_giochi", stdout=StringIO())
+        Gioco.objects.filter(slug="zucco").update(punteggio_max=5)
+        call_command("crea_giochi", stdout=StringIO())
+        self.assertEqual(Gioco.objects.get(slug="zucco").punteggio_max, 5)
+        self.assertFalse(Gioco.objects.get(slug="escape-room").attivo)
+        for g in Gioco.objects.all():
+            g.full_clean()
