@@ -12,7 +12,7 @@
 // descrizione e il programma. Sul telefono una colonna e la barra d'acquisto fissa
 // in basso (prezzo + "Compra il biglietto").
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProgramItem, ShowcaseEvent, ShowcaseResponse } from './api';
 import { Apertura, SiteMenu } from '../components/SiteMenu';
@@ -55,11 +55,18 @@ const STATUS_LABEL: Record<string, string> = {
     ARCHIVED: 'archiviato',
 };
 
+// Riapre il banner dei cookie di ELEFIX (window.ElefixConsent, guida §38).
+function apriPreferenzeCookie(e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    (window as unknown as { ElefixConsent?: { open: () => void } }).ElefixConsent?.open();
+}
+
 export function SiteFooter({ adminUrl, siteName }: { adminUrl?: string; siteName?: string }) {
     return (
         <footer className="vetrina-footer">
             <span>© {new Date().getFullYear()} {siteName}</span>
             {adminUrl && <a href={adminUrl}>Area organizzatori</a>}
+            <a href="#" data-elefix-consent-open onClick={apriPreferenzeCookie}>Preferenze cookie</a>
         </footer>
     );
 }

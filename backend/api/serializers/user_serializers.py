@@ -110,6 +110,40 @@ class UserSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+class ProfiloSerializer(UserSerializer):
+    """Il proprio profilo (``/api/user/profile/``).
+
+    Chi modifica sé stesso non tocca ruoli, email né password: i ruoli li
+    assegna chi ha ``users.assign_roles`` da ``/api/users/<id>/``, la password
+    si cambia col link di reimpostazione. Prima ``role_ids`` era scrivibile e
+    un cliente poteva darsi un ruolo dello staff.
+    """
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for nome in ('role_ids', 'password'):
+            fields.pop(nome, None)
+        fields['email'].read_only = True
+        return fields
+
+
+class RuoliUtenteSerializer(UserSerializer):
+    """Gestione utenti (``/api/users/<id>/``): si cambiano solo i ruoli.
+
+    Prima lo stesso endpoint accettava email e password di qualunque utente,
+    Super Admin compreso, da chi aveva solo il permesso di assegnare ruoli.
+    """
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for nome, campo in fields.items():
+            if nome != 'role_ids':
+                campo.read_only = True
+        fields.pop('password', None)
+        fields.pop('affiliated_to_code', None)
+        return fields
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     affiliated_to_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
 

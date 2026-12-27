@@ -3,9 +3,16 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
-## [Non rilasciato]
+## [v0.3.2] - 2026-12-27
 
 ### Riepilogo
+- **Sicurezza**: dal proprio profilo non ci si può più dare ruoli dello staff,
+  né cambiare email o password; dalla gestione utenti si cambiano solo i ruoli
+  (prima chi poteva assegnare ruoli poteva cambiare anche email e password di
+  chiunque, Super Admin compreso).
+- Sul sito compare il **banner dei cookie** di ELEFIX, coi colori e il font
+  dell'evento: Google Analytics parte solo se il visitatore accetta. Nel piè di
+  pagina il link «Preferenze cookie» per cambiare idea.
 - Nell'allestimento della vetrina si carica il **logo dell'evento**: compare
   in cima alla home, sopra la riga con la data. Il logo dell'organizzatore
   resta sui biglietti e non va più sulla home.
@@ -15,7 +22,19 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
   lo dice e non chiede più di collegare un account.
 
+### Security
+- `/api/user/profile/` usa `ProfiloSerializer`: `role_ids` e `password` non
+  esistono, `email` è in sola lettura. Prima un utente qualsiasi poteva
+  assegnarsi ogni ruolo tranne Super Admin.
+- `/api/users/<id>/` (permesso `users.assign_roles`) usa `RuoliUtenteSerializer`:
+  scrive solo `role_ids`. Prima accettava anche email e password di qualunque
+  utente.
+
 ### Added
+- Banner dei cookie ELEFIX (guida ELEFIX §38) sul sito pubblico:
+  `CONSENT_SRC` in settings, `consent_tag()` in `backend/spa.py` (script e
+  variabili `--elefix-consent-*` legate al tema `--v-*`), link «Preferenze
+  cookie» in `SiteFooter`. Il pannello non lo monta. Nessun `gtag` diretto.
 - `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
   scrivibile da `PATCH /api/vetrina/eventi/<id>/tema/` con `remove_logo`.
 - Campo "Logo dell'evento" in `admin/src/vetrina/ThemeEditor.tsx`.

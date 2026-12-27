@@ -162,6 +162,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `ELEFIX_INSTANCE_DISPLAY_NAME` | fallback di `SITE_NAME` |
 | `ELEFIX_ENVIRONMENT` | `production` / `staging` (ambiente Sentry) |
 | `WIDGET_SRC`, `WIDGET_ENDPOINT`, `WIDGET_TOKEN`, `WIDGET_PROJECT` | widget feedback nel pannello |
+| `CONSENT_SRC` | banner dei cookie di ELEFIX sul sito pubblico (guida §38): GA4 parte solo col consenso, link «Preferenze cookie» nel piè di pagina |
 | `ELEFIX_EMAIL_ENABLED`, `ELEFIX_EMAIL_FROM_DEFAULT`, `EMAIL_NOTIFICATIONS_*` | broker email |
 | `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
 | `APP_VERSION` | versione installata (health, Sentry) |

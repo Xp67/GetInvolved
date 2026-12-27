@@ -5,6 +5,8 @@ from .permission_serializers import (
 )
 from .user_serializers import (
     UserSerializer,
+    ProfiloSerializer,
+    RuoliUtenteSerializer,
     RegisterSerializer,
     OnboardingSerializer,
     AffiliateSerializer,
@@ -21,6 +23,8 @@ __all__ = [
     'PermissionCategorySerializer',
     'RoleSerializer',
     'UserSerializer',
+    'ProfiloSerializer',
+    'RuoliUtenteSerializer',
     'RegisterSerializer',
     'OnboardingSerializer',
     'AffiliateSerializer',

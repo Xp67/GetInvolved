@@ -96,3 +96,41 @@ class VecchioGetInvolvedToltoTests(TestCase):
             ('patch', '/api/user/admin-onboarding/'),
         ):
             self.assertEqual(getattr(client, metodo)(percorso).status_code, 404, percorso)
+
+
+class ProfiloERuoliSicuriTests(TestCase):
+    """Nessuno si dà ruoli dal proprio profilo; la gestione utenti cambia solo i ruoli."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from .models import Role, User
+        self.client = APIClient()
+        self.staff_role = Role.objects.create(name='Addetto prova')
+        self.super_admin, _ = Role.objects.get_or_create(name='Super Admin')
+        self.cliente = User.objects.create_user(username='cli', email='cli@example.com', password='Vecchia-pass-123')
+        self.admin = User.objects.create_user(username='adm', email='adm@example.com', password='Admin-pass-123')
+        self.admin.roles.add(self.super_admin)
+
+    def test_cliente_non_si_assegna_ruoli(self):
+        self.client.force_authenticate(self.cliente)
+        r = self.client.patch('/api/user/profile/', {'role_ids': [self.staff_role.id, self.super_admin.id]}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(self.cliente.roles.filter(id__in=[self.staff_role.id, self.super_admin.id]).exists())
+
+    def test_profilo_non_cambia_email_ne_password(self):
+        self.client.force_authenticate(self.cliente)
+        r = self.client.patch('/api/user/profile/', {'email': 'altro@example.com', 'password': 'Nuova-pass-456', 'first_name': 'Ada'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.cliente.refresh_from_db()
+        self.assertEqual(self.cliente.email, 'cli@example.com')
+        self.assertTrue(self.cliente.check_password('Vecchia-pass-123'))
+        self.assertEqual(self.cliente.first_name, 'Ada')
+
+    def test_gestione_utenti_cambia_solo_i_ruoli(self):
+        self.client.force_authenticate(self.admin)
+        r = self.client.patch(f'/api/users/{self.cliente.id}/', {'role_ids': [self.staff_role.id], 'email': 'x@example.com', 'password': 'Presa-123456'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.cliente.refresh_from_db()
+        self.assertTrue(self.cliente.roles.filter(id=self.staff_role.id).exists())
+        self.assertEqual(self.cliente.email, 'cli@example.com')
+        self.assertTrue(self.cliente.check_password('Vecchia-pass-123'))
