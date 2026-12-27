@@ -75,7 +75,21 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
         // --- statistiche (visite del sito via ELEFIX) ---
         statistiche: [
             'site.stats_view'
-        ]
+        ],
         // --- fine statistiche ---
+        // --- add-on documenti ---
+        bonifici: [
+            'payments.bank_transfers'
+        ],
+        fatture: [
+            'invoices.manage'
+        ],
+        liberatorie: [
+            'releases.manage'
+        ],
+        spese: [
+            'expenses.manage'
+        ]
+        // --- fine add-on documenti ---
     }
 };

@@ -34,6 +34,16 @@ import ChiSiamoSection from "../../../chisiamo/ChiSiamoSection";
 import InsightsIcon from "@mui/icons-material/Insights";
 import StatisticheSection from "../../../statistiche/StatisticheSection";
 // --- fine statistiche ---
+// --- add-on documenti ---
+import RequestQuoteIcon from "@mui/icons-material/RequestQuote";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import DrawIcon from "@mui/icons-material/Draw";
+import ReceiptIcon from "@mui/icons-material/Receipt";
+import FattureSection from "../../../documenti/FattureSection";
+import BonificiSection from "../../../documenti/BonificiSection";
+import LiberatorieSection from "../../../documenti/LiberatorieSection";
+import SpeseSection from "../../../documenti/SpeseSection";
+// --- fine add-on documenti ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -136,4 +146,38 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'statistiche')
     },
     // --- fine statistiche ---
+    // --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+    {
+        id: 'bonifici',
+        shortLabel: 'Bonifici',
+        label: 'Bonifici',
+        icon: <AccountBalanceIcon />,
+        component: BonificiSection,
+        show: canAccessSection(user, 'bonifici')
+    },
+    {
+        id: 'fatture',
+        shortLabel: 'Fatture',
+        label: 'Fatture',
+        icon: <RequestQuoteIcon />,
+        component: FattureSection,
+        show: canAccessSection(user, 'fatture')
+    },
+    {
+        id: 'liberatorie',
+        shortLabel: 'Liberatorie',
+        label: 'Liberatorie',
+        icon: <DrawIcon />,
+        component: LiberatorieSection,
+        show: canAccessSection(user, 'liberatorie')
+    },
+    {
+        id: 'spese',
+        shortLabel: 'Spese',
+        label: "Spese dell'evento",
+        icon: <ReceiptIcon />,
+        component: SpeseSection,
+        show: canAccessSection(user, 'spese')
+    },
+    // --- fine add-on documenti ---
 ];
