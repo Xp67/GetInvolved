@@ -202,6 +202,24 @@ env:
     required: false
     default: "1"
   # --- fine biglietteria ---
+  # --- servizi ELEFIX ---
+  # Add-on Google Business Profile (guida §21.2, docs/ELEFIX.md "Google Business
+  # Profile"): ELEFIX le valorizza solo per le istanze con l'add-on. Le altre
+  # variabili degli add-on (BOOKING_SUBSCRIPTION_*, GOOGLE_MAPS_*, ...) sono nel
+  # layer core del contratto runtime e non si dichiarano.
+  - name: GOOGLE_BUSINESS_ENABLED
+    description: "1 se l'add-on Google Business Profile è attivo o in grace"
+    required: false
+  - name: GOOGLE_BUSINESS_STATUS
+    description: active / grace / locked dell'add-on Google Business Profile
+    required: false
+  - name: GOOGLE_BUSINESS_OAUTH_CLIENT_ID
+    description: Client ID OAuth del progetto Google di ELEFIX (pubblico), per rinnovare l'accesso a Google
+    required: false
+  - name: GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET
+    description: Client secret OAuth di ELEFIX, iniettato solo con l'add-on attivo. Segreto
+    required: false
+  # --- fine servizi ELEFIX ---
 
 capabilities:
   - public_site
