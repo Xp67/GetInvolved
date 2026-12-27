@@ -161,6 +161,8 @@ Richiesta:
   - Codice non valido: `400 codice_pr_invalid` con `reason`: `not_found` (non esiste), `inactive` (PR sospeso o codice vecchio, sostituito dal PR), `not_applicable` (programma PR chiuso per l'evento), `own_code` (il PR usa il proprio codice: niente sconto né provvigione su sé stessi). Il sito può togliere il codice e riprovare senza.
   - La provvigione del PR matura **solo a pagamento confermato** (quando si emettono i biglietti) e si storna se il biglietto viene rimborsato o annullato.
 - Più `items` nello stesso ordine sono ammessi (es. 2 Early bird + 1 Privé), entro `max_tickets_per_order` in totale.
+- `metodo`: facoltativo, `"carta"` (default) o `"bonifico"` (app bonifici, docs/ELEFIX.md "Add-on documenti"). Col bonifico l'ordine tiene i posti per i giorni impostati nel pannello, `payment_provider: "bonifico"`, e `payment` ha `flow: "bonifico"` con `intestatario`, `iban`, `banca`, `causale` (`BIGLIETTI <reference>`), `amount_cents`, `expires_at`. Bonifico non attivo: `409 bonifico_non_disponibile`. `config/` dice `bonifico_available` e `bonifico_days`.
+- `fattura`: facoltativo, i dati per la fattura (app fatture: `tipo` `azienda`/`privato`, `denominazione`, `partita_iva`, `codice_fiscale`, `codice_destinatario`, `pec`, `indirizzo`, `cap`, `comune`, `provincia`, `nazione`). Controllati prima di riservare i posti: `400 fattura_non_valida` con gli errori per campo in `fattura`.
 
 Risposta `201` (ordine nuovo) o `200` (stessa `idempotency_key`):
 
@@ -232,6 +234,8 @@ Errori:
 | 400 | `max_per_order` | troppi biglietti nell'ordine | `max_per_order` |
 | 400 | `codice_pr_invalid` | codice PR non valido | `reason`: `not_found` / `inactive` / `not_applicable` / `own_code` |
 | 400 | `idempotency_key_required` | chiave vuota | |
+| 400 | `fattura_non_valida` | dati della fattura sbagliati | `fattura: {campo: [messaggio]}` |
+| 409 | `bonifico_non_disponibile` | `metodo: "bonifico"` con il bonifico spento | |
 | 404 | `event_not_found` / `category_not_found` | | |
 | 409 | `sales_closed` | evento non pubblicato | |
 | 409 | `tier_changed` | la fascia scelta non è più quella in vendita (finita mentre il cliente sceglieva) | `category`, `current_category: {id, name, price_cents}` |

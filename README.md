@@ -57,6 +57,7 @@ programma PR, pagine e grafica dell'evento.
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
 | `backend/vetrina/` | vetrina: evento mostrato in home e allestimento di ogni evento. API: [`docs/VETRINA.md`](docs/VETRINA.md) | `/api/vetrina/` |
+| `backend/fatture/`, `bonifici/`, `liberatorie/`, `spese/` | add-on ELEFIX "documenti": fatture SDI, pagamento con bonifico (Open Banking), liberatorie firmate (Firma SES), spese dell'evento con lo scontrino letto dall'AI; ognuno funziona anche senza l'add-on. Vedi [`docs/ELEFIX.md`](docs/ELEFIX.md), "Add-on documenti" | `/api/fatture/`, `/api/bonifici/`, `/api/liberatorie/`, `/api/spese/` |
 | `client/` | sito pubblico, React + Vite + TS; la home è l'evento in vetrina | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |

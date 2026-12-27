@@ -48,6 +48,9 @@ def provider_name():
 
 def get_gateway(name=None):
     name = name or provider_name()
+    if name == Order.PROVIDER_BONIFICO:
+        from bonifici.gateway import BonificoGateway
+        return BonificoGateway()
     if name == Order.PROVIDER_ELEFIX:
         return ElefixGateway()
     return StripeDirectGateway()

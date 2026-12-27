@@ -24,6 +24,9 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/api/auth/account-link/`, `/api/auth/setup-account/`, `/api/auth/password-reset/`, `/api/auth/password-reset/confirm/` | link monouso: primo accesso del proprietario e password dimenticata (`api/account_views.py`) | Django |
 | `/api/v1/users/onboarding/status/` | riconciliazione dell'onboarding per ELEFIX (guida §10.4, header `X-Elefix-Auth-Token`) | Django |
 | `/api/vetrina/` | evento in vetrina e tema per la home ([`VETRINA.md`](VETRINA.md)) | Django |
+| `/api/fatture/`, `/api/bonifici/`, `/api/liberatorie/`, `/api/spese/` | add-on documenti: fatture SDI, bonifici, liberatorie, spese (vedi "Add-on documenti") | Django |
+| `/api/v1/invoicing/event/`, `/api/v1/banking/internal/transactions/`, `/api/v1/core/signature/callback/` | percorsi fissi del contratto: notifiche SDI, accrediti Open Banking, firma completata (token + HMAC) | Django |
+| `/impostazioni/banca` | ritorno dalla banca dopo il consenso Open Banking → `/gestione/?section=bonifici` | Django |
 | `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
 | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` | programma PR ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
 | `/admin-panel/impostazioni/pagamenti` | link fisso delle email Stripe di ELEFIX → `/gestione/dashboard?section=pagamenti` | Django (redirect) |
@@ -133,6 +136,10 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | PageSpeed Insights | scheda nella pagina Servizi ELEFIX, `GET /api/elefix/pagespeed/` (guida §23) | segnaposto "punteggi non disponibili" |
 | Abbonamento Booking | fasce "prenota ora, paga all'ingresso" (`biglietteria/booking.py`, env `BOOKING_SUBSCRIPTION_*` del layer core, guida §17) | solo pagamento online; al lock le fasce tornano online da sole |
 | Google Business Profile | add-on `google_business`: scheda pubblica e recensioni dal pannello (`backend/piattaforma/google_business.py`, env `GOOGLE_BUSINESS_*` dichiarate in `elefix.yaml`, guida §21) | scheda nascosta, recensioni gestite su Google |
+| Fatturazione elettronica SDI | add-on ELEFIX `invoicing_sdi` (`backend/fatture/`, env `INVOICING_*`), vedi "Add-on documenti" | documento di cortesia non fiscale; lo staff emette col suo gestionale e segna "emessa" |
+| Open Banking | add-on ELEFIX `open_banking`, grant manuale del team (`backend/bonifici/`, env `OPEN_BANKING_*`) | il bonifico resta al checkout; lo staff "segna come pagato" |
+| Firma elettronica (SES) | add-on ELEFIX `signature` (`backend/liberatorie/`, env `SIGNATURE_*`) | PDF da firmare a mano, copia caricata, verifica dello staff |
+| AI (analisi documenti) | add-on ELEFIX `ai` (`backend/spese/`, env `ELEFIX_AI_*`) | importo della spesa scritto a mano |
 
 Audit completo funzione per funzione, con ciò che resta da decidere (login
 Google, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
@@ -142,7 +149,8 @@ add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
 GetInvolved: email di cortesia (`notification`) solo con l'add-on "Servizio
 email", altrimenti niente email ma tutto visibile nell'area utente; il
 biglietto con QR univoco vale sempre da solo; SIAE è un passaggio in più che
-non blocca la vendita.
+non blocca la vendita. Fatture SDI, bonifici, liberatorie e spese: vedi "Add-on
+documenti".
 
 **Errori dell'applicazione**: ELEFIX raccoglie log ed eventi del ciclo di vita
 dell'istanza, non le eccezioni. Per questo c'è Sentry facoltativo
@@ -301,6 +309,10 @@ andamento delle prestazioni da telefono. Cache 10 minuti; sempre 200, con
 | `GOOGLE_MAPS_ENABLED`, `GOOGLE_MAPS_STATUS`, `GOOGLE_MAPS_AUTOCOMPLETE_URL`, `GOOGLE_MAPS_PLACE_URL` | add-on Google Maps: suggerimenti degli indirizzi (`GOOGLE_MAPS_TILES_URL` e `GOOGLE_MAPS_SUBSCRIBE_URL` non servono ancora) |
 | `BOOKING_SUBSCRIPTION_ACTIVE`, `BOOKING_SUBSCRIPTION_STATUS`, `BOOKING_SUBSCRIPTION_GRACE_UNTIL`, `BOOKING_SUBSCRIPTION_SUBSCRIBE_URL` | Abbonamento Booking: fasce "paga all'ingresso", banner grace/locked con il link al portale |
 | `INVOICING_ENABLED`, `WHATSAPP_*`, `ELEFIX_PUSH_*`, `SIGNATURE_*`, `OPEN_BANKING_ENABLED`, `ELEFIX_AI_*`, `GOOGLE_WALLET_STATUS`, `*_SUBSCRIBE_URL` | lette da `piattaforma/addons.py` per lo stato degli add-on nella pagina Servizi ELEFIX (le funzioni vere sono dei branch che le integrano) |
+| `INVOICING_ENABLED`, `INVOICING_BASE_URL` | add-on Fatturazione elettronica SDI (§16) |
+| `OPEN_BANKING_ENABLED`, `OPEN_BANKING_ENVIRONMENT` | add-on Open Banking (§28) |
+| `SIGNATURE_ENABLED`, `SIGNATURE_STATUS`, `SIGNATURE_ENVIRONMENT`, `SIGNATURE_CREATE_URL`, `SIGNATURE_SUBSCRIBE_URL` | add-on Firma (§27) |
+| `ELEFIX_AI_ENABLED`, `ELEFIX_AI_STATUS`, `ELEFIX_AI_SCONTRINO_URL`, `ELEFIX_AI_SUBSCRIBE_URL` | add-on AI (§30) |
 | `GA4_*` | non lette: la dashboard passa da ELEFIX col token dell'istanza; gtag sul sito è da decidere ([`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md)) |
 
 ### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
@@ -316,6 +328,8 @@ andamento delle prestazioni da telefono. Cache 10 minuti; sempre 200, con
 | `SENTRY_DSN` | vuota (spento) | facoltativo |
 | `GOOGLE_BUSINESS_ENABLED`, `GOOGLE_BUSINESS_STATUS`, `GOOGLE_BUSINESS_OAUTH_CLIENT_ID`, `GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET` | vuote (add-on spento) | le valorizza ELEFIX solo con l'add-on Google Business Profile (guida §21.2): **non** metterle in `extra_env` |
 | `BIGLIETTERIA_*`, `TITOLO_FISCALE_*`, `STAGING_EMAIL_ALLOWLIST`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | vedi `elefix.yaml` e [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md) §12 | `TITOLO_FISCALE_PROVIDER_API_KEY` solo in `extra_env` |
+| `FATTURE_ALIQUOTA_IVA` | `22` | da confermare col commercialista (intrattenimenti) |
+| `FATTURE_CEDENTE` | vuota (= `SITE_NAME`) | ragione sociale, P.IVA e sede dell'organizzazione, `\n` per andare a capo |
 
 Un valore vuoto vale come "non impostata": ELEFIX inietta ogni variabile
 dichiarata, anche senza valore, e il codice usa il suo default.
@@ -565,6 +579,124 @@ fa da tramite il backend (`backend/luoghi/`, contratto in `luoghi/elefix.py`):
 3. Facoltativo: tetti giornaliero/mensile in **Gestione Add-On → Google Maps**.
 
 Le env arrivano dal layer core: non vanno dichiarate in `elefix.yaml`.
+
+## Add-on documenti: fatture, bonifici, liberatorie, spese
+
+Quattro add-on a pagamento di ELEFIX (guida "Servizi e Add-on"), ognuno con il suo
+percorso manuale quando non è attivo, come chiede la regola del fallback: la pagina
+non sparisce, fa le stesse cose con più passi a mano. Le chiavi dei provider
+(openapi.com, Enable Banking, Anthropic) restano su ELEFIX: il container ha solo flag e
+URL dei broker (layer core, non vanno in `elefix.yaml`) e parla con
+`X-Elefix-Auth-Token`. Le chiamate di ELEFIX all'istanza arrivano su percorsi fissi e si
+verificano con token + `X-Elefix-Signature` (HMAC del corpo, `backend/addon_comuni.py`).
+Documenti firmati e foto degli scontrini stanno nel **database** (`BinaryField`): mai
+in `/media/`, che è pubblica, e così sono nel backup notturno di ELEFIX. Un add-on che
+passa a `locked` blocca solo la creazione: fatture, PDF firmati e foto restano
+leggibili. Permessi del pannello: solo Super Admin in partenza.
+
+| Add-on (guida) | App, API | Con l'add-on | Senza (fallback) | Permesso |
+|---|---|---|---|---|
+| Fatturazione elettronica SDI `invoicing_sdi` (§16) | `backend/fatture/`, `/api/fatture/` | lo staff emette la fattura allo SDI dal pannello; esiti SDI su `/api/v1/invoicing/event/`; nota di credito TD04 dopo un rimborso | il cliente scarica il **documento di cortesia non fiscale** (PDF); lo staff emette col gestionale e "segna come emessa" (con il numero), idem per la nota di credito | `invoices.manage` |
+| Open Banking `open_banking` (§28) | `backend/bonifici/`, `/api/bonifici/` | ELEFIX legge gli accrediti del conto collegato (8, 13, 18) e li manda a `/api/v1/banking/internal/transactions/`: causale e importo giusti = biglietti emessi | lo staff vede il bonifico in banca e "segna come pagato" | `payments.bank_transfers` |
+| Firma elettronica SES `signature` (§27) | `backend/liberatorie/`, `/api/liberatorie/` | il titolare firma online con un codice OTP via email; PDF firmato su `/api/v1/core/signature/callback/` (o rilettura con "Ho firmato: aggiorna") | scarica il PDF, lo firma a mano, carica foto o scansione; lo staff approva o rifiuta | `releases.manage` |
+| AI analisi documenti `ai` (§30) | `backend/spese/`, `/api/spese/` | dalla foto dello scontrino l'AI propone importo, esercente e data (modalità assistiva: il campo resta modificabile, la proposta resta accanto) | importo scritto a mano, stessa pagina | `expenses.manage` |
+
+### Fatture
+
+- **Richiesta**: al checkout ("Mi serve la fattura", campo `fattura` di
+  `POST /api/biglietteria/checkout/`, controllato prima di riservare i posti) o dopo,
+  dalla pagina d'ordine (`PUT /api/fatture/ordini/<id>/`). Azienda: ragione sociale,
+  P.IVA (11 cifre), codice destinatario (7) o PEC; privato: nome e cognome, codice
+  fiscale; indirizzo, CAP, comune, provincia. Si corregge finché non è emessa (o dopo
+  uno scarto SDI).
+- **Righe**: una per fascia e prezzo pagato (sconti PR già ripartiti), prezzi IVA
+  inclusa con `FATTURE_ALIQUOTA_IVA` (default 22): l'imponibile si ricava. Solo i
+  biglietti validi; i rimborsi dopo la fattura vanno in nota di credito (filtro "da
+  stornare" nel pannello).
+- **Broker** (`fatture/elefix.py`): `POST invoices/` (bozza, idempotente sull'ordine) →
+  `invoices/<id>/submit/`; `invoices/<id>/pdf/` dà un URL di 5 minuti che il pannello e
+  il sito aprono (`GET .../pdf/` risponde `{"url"}`); `invoices/<id>/credit-note/`. La
+  guida dà questi endpoint come contratto target (fase 1B): se cambiano, cambia solo
+  questo file.
+- **Non è il titolo fiscale**: SIAE / registratore restano un'altra cosa
+  (`biglietteria/fiscale.py`).
+
+### Bonifici
+
+- **Impostazioni** (pannello, sezione Bonifici): "Offri il bonifico al checkout",
+  intestatario, IBAN, banca, giorni per pagare (1-14, default 3). Senza IBAN il
+  bonifico non compare.
+- **Ordine**: `metodo: "bonifico"` al checkout. L'ordine tiene i posti per i giorni
+  scelti (stessa capienza e stesso limite di ordini aperti per account degli ordini
+  con carta), `payment_provider = "bonifico"`, e la risposta ha IBAN, importo e
+  causale `BIGLIETTI <codice ordine>`; la pagina d'ordine li mostra con "Copia". Alla
+  scadenza i posti si liberano come per la carta.
+- **Abbinamento**: si cerca il codice dell'ordine (8 caratteri) nella causale. Importo
+  e valuta uguali al totale → `confirm_payment` della biglietteria, come la carta (lock
+  sull'evento, idempotenza su `bonifico:<external_id>`). Importo diverso, più ordini,
+  ordine già pagato: "da verificare" nel pannello, che lo abbina a mano o lo ignora.
+  Arrivato dopo la scadenza: biglietti se ci sono ancora posti, altrimenti l'ordine va
+  "da rimborsare".
+- **Conto**: "Collega il conto" (banca → consenso in banca → ritorno su
+  `/impostazioni/banca`, che porta alla sezione), "Leggi i movimenti ora", "Scollega";
+  avviso 14 giorni prima che scada il consenso (90-180 giorni).
+- **Rimborsi** di un ordine pagato con bonifico: la biglietteria registra il rimborso,
+  il bonifico di ritorno lo fa l'organizzazione dalla sua banca.
+- Arrivano tutti gli accrediti del conto, anche quelli che non c'entrano: si tengono
+  importo, data, causale e ordinante (per l'idempotenza e il controllo), non il
+  movimento grezzo.
+
+### Liberatorie
+
+- Per evento (pannello, sezione Liberatorie): liberatoria **foto e video** (anche per
+  le foto del contest dei travestimenti) e **consenso del genitore** se l'evento ammette
+  minorenni. I testi di partenza (`liberatorie/testi.py`) sono **segnaposto da far
+  rivedere a un legale**, con i dati dell'organizzazione tra [quadre]; ogni firma
+  conserva il testo esatto firmato.
+- Sulla pagina d'ordine, per ogni biglietto: "Compila e firma" (nome, cognome, email;
+  cellulare e codice fiscale facoltativi; per il minore nome e data di nascita).
+- Con l'add-on: PDF con il riquadro "Firma" e la sua posizione mandata al provider
+  (`signatures`, da verificare sul sandbox: la guida dice di calibrarla), OTP via email;
+  il cellulare va solo in E.164 di un cellulare (`cellulare_e164`).
+- Senza add-on, o se la firma online non parte: stesso PDF da scaricare, firmare e
+  ricaricare (PDF, JPG o PNG, 10 MB), "in verifica" finché lo staff non approva.
+
+### Spese dell'evento
+
+- Pannello, sezione Spese: incassi netti della biglietteria (pagamenti meno rimborsi),
+  totale spese, margine; spese per categoria; ogni spesa con la foto dello scontrino.
+- Con l'add-on la foto si legge appena scelta (`POST /api/spese/analizza/`), il
+  risultato precompila i campi con "controlla l'importo"; salvando si registra anche
+  la proposta, legata con una firma alla stessa foto (`proposta`). Limite per utente
+  `SPESE_AI_RATE_MINUTO` (3/min) e `SPESE_AI_RATE_GIORNO` (30/giorno), oltre ai tetti di
+  ELEFIX. Ogni errore (422 illeggibile, 429, 502, 403) torna all'inserimento a mano.
+
+### Da attivare su ELEFIX
+
+1. **Fatture**: il proprietario attiva l'add-on e registra il cedente (P.IVA,
+   regime) dal portale ELEFIX, `/client/invoicing/setup/<slug>`; poi
+   `INVOICING_ENABLED=1`. Prima di emettere: aliquota e regime IVA degli ingressi
+   (`FATTURE_ALIQUOTA_IVA`) col commercialista, `FATTURE_CEDENTE` per il documento di
+   cortesia.
+2. **Open Banking**: grant manuale del team (card «Assegnazione Add-on» → Open Banking),
+   ambiente sandbox o live nella card «Open Banking» (ricrea il container), poi dal
+   pannello "Collega il conto". Il redirect di Enable Banking è di ELEFIX.
+3. **Firma**: add-on `signature` con le credenziali OpenAPI dell'ambiente su ELEFIX;
+   provare una firma sul sandbox per controllare dove cade il segno.
+4. **AI**: chiave Anthropic su ELEFIX (`PUT /api/v1/ai/admin/config/`) prima di attivare
+   l'add-on `ai` (senza chiave `ELEFIX_AI_ENABLED` resta 0).
+
+Dopo ogni attivazione ELEFIX ricrea il container con le env nuove: niente da fare nel
+prodotto.
+
+### Nexi XPay (guida §8.7)
+
+Non è un add-on del listino ma un **fornitore di pagamento alternativo a Stripe**:
+serve solo a chi ha già un terminale Nexi XPay (il team inserisce la chiave API del
+cliente nella pagina istanza e accende «Usa Nexi»). Per usarlo servirebbero un
+gateway `nexi` nella biglietteria (`GET .../nexi/`, sessione `payments/`, `finalize/`,
+esito via lo stesso `payment-update` di Stripe con `provider: "nexi"`) e la pagina di
+pagamento con gli iframe XPay Build. Non integrato: Stripe copre gli incassi con carta.
 
 ## Pubblicare una nuova versione a catalogo
 

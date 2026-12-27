@@ -220,11 +220,25 @@ env:
     description: Client secret OAuth di ELEFIX, iniettato solo con l'add-on attivo. Segreto
     required: false
   # --- fine servizi ELEFIX ---
+  # --- add-on documenti --- (docs/ELEFIX.md, "Add-on documenti")
+  # Le env degli add-on (INVOICING_*, OPEN_BANKING_*, SIGNATURE_*, ELEFIX_AI_*) sono
+  # del layer core e le inietta ELEFIX: qui solo le scelte del prodotto.
+  - name: FATTURE_ALIQUOTA_IVA
+    description: "Aliquota IVA delle righe delle fatture dei biglietti (prezzi IVA inclusa). Da confermare col commercialista"
+    required: false
+    default: "22"
+  - name: FATTURE_CEDENTE
+    description: "Chi emette, sul documento di cortesia: ragione sociale, P.IVA, sede (\\n per andare a capo). Vuoto = SITE_NAME"
+    required: false
+    default: ""
+  # --- fine add-on documenti ---
 
 capabilities:
   - public_site
   - admin_console
   - payments
+  # Fatturazione elettronica SDI (guida §16.3, informativo per il catalogo)
+  - invoicing
 
 elefix_widget:
   enabled: true

@@ -16,10 +16,15 @@ import { useBiglietteriaConfig } from '../biglietteria/hooks';
 import { reservationOpen } from '../biglietteria/clock';
 import { ORDER_STATUS } from '../biglietteria/labels';
 import { pollOrderUntilFinal } from '../biglietteria/polling';
-import type { CheckoutResponse, Order } from '../biglietteria/types';
+import type { BonificoInfo, CheckoutResponse, Order, PaymentInfo } from '../biglietteria/types';
 import PaymentPanel from '../components/biglietteria/PaymentPanel';
 import ReservationCountdown from '../components/biglietteria/ReservationCountdown';
 import OrderTicketCard from '../components/biglietteria/OrderTicketCard';
+// --- add-on documenti ---
+import BonificoPanel, { scadenzaBonifico } from '../documenti/BonificoPanel';
+import FatturaSection from '../documenti/FatturaSection';
+import LiberatorieSection from '../documenti/LiberatorieSection';
+// --- fine add-on documenti ---
 
 type Phase = 'idle' | 'verifying' | 'verify_timeout';
 
@@ -189,6 +194,8 @@ export default function OrderPage() {
     // Abbonamento Booking ELEFIX: prenotazione da pagare all'ingresso
     const booked = order.status === 'booked';
     const reservationOver = pending && !reservationOpen(order);
+    const bonifico = order.payment_provider === 'bonifico';
+    const initialPayment = initialFromState?.payment;
 
     return (
         <div className="gi-ordine">
@@ -233,21 +240,33 @@ export default function OrderPage() {
             {pending && phase !== 'verifying' && !reservationOver && (
                 <section className="gi-stub" aria-labelledby="pagamento-titolo">
                     <div className="gi-stub__main">
-                        <h2 id="pagamento-titolo" className="gi-ordine__sezione-titolo">Pagamento</h2>
-                        <ReservationCountdown
-                            expiresAt={order.local_expires_ms ?? order.expires_at}
-                            totalMinutes={config?.reservation_minutes ?? 30}
-                            onExpire={() => { setTimeout(reload, 3000); }}
-                        />
+                        <h2 id="pagamento-titolo" className="gi-ordine__sezione-titolo">{bonifico ? 'Pagamento con bonifico' : 'Pagamento'}</h2>
+                        {bonifico ? (
+                            order.expires_at && <p className="gi-ordine__meta">Posti tenuti fino a {scadenzaBonifico(order.expires_at)}</p>
+                        ) : (
+                            <ReservationCountdown
+                                expiresAt={order.local_expires_ms ?? order.expires_at}
+                                totalMinutes={config?.reservation_minutes ?? 30}
+                                onExpire={() => { setTimeout(reload, 3000); }}
+                            />
+                        )}
                     </div>
                     <div className="gi-stub__tear" aria-hidden="true"></div>
                     <Stack spacing={2} className="gi-stub__foot">
-                        <PaymentPanel
-                            order={order}
-                            initialPayment={initialFromState?.payment}
-                            onSubmitted={startVerification}
-                            onNotPending={reload}
-                        />
+                        {bonifico ? (
+                            <BonificoPanel
+                                order={order}
+                                initial={initialPayment?.flow === 'bonifico' ? initialPayment as BonificoInfo : null}
+                                onNotPending={reload}
+                            />
+                        ) : (
+                            <PaymentPanel
+                                order={order}
+                                initialPayment={initialPayment?.flow === 'bonifico' ? null : initialPayment as PaymentInfo | null | undefined}
+                                onSubmitted={startVerification}
+                                onNotPending={reload}
+                            />
+                        )}
                         <Button color="inherit" onClick={() => setCancelOpen(true)} sx={{ minHeight: 44, alignSelf: 'center' }}>
                             Annulla l’ordine e libera i posti
                         </Button>
@@ -290,6 +309,11 @@ export default function OrderPage() {
                     </Stack>
                 </section>
             )}
+
+            {/* --- add-on documenti --- */}
+            <LiberatorieSection order={order} />
+            <FatturaSection order={order} />
+            {/* --- fine add-on documenti --- */}
 
             {order.tickets.length > 0 && (
                 <Stack spacing={2.5} component="section" aria-label="Elenco biglietti">
@@ -401,6 +425,15 @@ function StatusMessage({ order, phase, returnFailed, reservationOver, onRefresh 
                 </Alert>
             );
         case 'expired':
+            if (order.payment_provider === 'bonifico') {
+                return (
+                    <Alert severity="warning" action={eventLink}>
+                        <AlertTitle>Prenotazione scaduta</AlertTitle>
+                        Il bonifico non è arrivato in tempo e i posti sono stati liberati. Se l’hai già fatto non preoccuparti:
+                        quando arriva emettiamo i biglietti se ci sono ancora posti, altrimenti te lo restituiamo.
+                    </Alert>
+                );
+            }
             return (
                 <Alert severity="warning" action={eventLink}>
                     <AlertTitle>Prenotazione scaduta</AlertTitle>

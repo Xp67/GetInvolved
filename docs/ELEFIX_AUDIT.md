@@ -30,6 +30,11 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Indirizzi | Add-on Google Maps §25 | integrato | `backend/luoghi/`. Mappa interattiva (tile) non usata |
 | PDF del biglietto, QR | — | in casa | ELEFIX non genera PDF (la Firma §27 è un'altra cosa) |
 | Titolo fiscale (SIAE / registratore) | Fatturazione SDI §16 | in casa | lo SDI emette fatture, non titoli d'accesso: non è un equivalente |
+| Fattura per l'ordine (aziende, P.IVA) | Fatturazione SDI §16 (add-on `invoicing_sdi`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/fatture/`: richiesta al checkout o dalla pagina d'ordine, emissione e nota di credito dal pannello, esiti su `/api/v1/invoicing/event/`. Fallback: documento di cortesia non fiscale + "segna come emessa". Contratto ELEFIX ancora "target" (fase 1B): tutto in `fatture/elefix.py` |
+| Pagamento con bonifico (PR, gruppi) | Open Banking §28 (add-on `open_banking`, grant manuale) | **integrato ora** (branch `v3/addon-documenti`) | `backend/bonifici/`: metodo `bonifico` al checkout con causale e scadenza in giorni, accrediti su `/api/v1/banking/internal/transactions/` (token + HMAC, idempotenti) abbinati per causale e importo, conto collegato dal pannello. Fallback: "segna come pagato" |
+| Liberatorie (foto/video, minori) | Firma elettronica SES §27 (add-on `signature`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/liberatorie/`: per biglietto, firma OTP con callback `/api/v1/core/signature/callback/` e pull. Fallback: PDF → firma a mano → copia caricata e verificata dallo staff. Testi segnaposto per il legale |
+| Spese dell'evento | AI analisi documenti §30 (add-on `ai`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/spese/`: la foto dello scontrino precompila l'importo (modalità assistiva), lo staff conferma; spese accanto agli incassi. Fallback: importo a mano |
+| Pagamenti con Nexi XPay | §8.7 | non usato | alternativa a Stripe per chi ha un terminale Nexi, non un add-on del listino: servirebbero un gateway e la pagina XPay Build (docs/ELEFIX.md, "Nexi XPay") |
 | Job pianificati | — (Standby §35 avverte solo che non girano a istanza ferma) | in casa | `run_scheduler`, job tolleranti al ritardo |
 | Anteprime social, SEO, robots | — | in casa | `backend/spa.py`. Lo staging ha già `noindex` da Caddy (§36.4) |
 | IP del visitatore | Pattern §24.9 | integrato | `RealClientIpMiddleware` con `CF-Connecting-IP` |
@@ -278,9 +283,11 @@ questo giro) · **piattaforma** (va fatto in ELEFIX, non nel prodotto).
   Servizi ELEFIX e l'helper condiviso (branch `v3/addon-piattaforma`).
 - [x] **fatto ora** Abbonamento Booking (§17) e Google Business Profile
   (§21), con fallback (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** (branch `v3/addon-documenti`) SDI (§16), Open Banking (§28),
+  Firma (§27), AI (§30), ognuno col fallback senza add-on e la capability
+  `invoicing` nel manifest: docs/ELEFIX.md, "Add-on documenti".
 - [ ] **in corso su altri branch** App Android (§26), App desktop (§31),
-  WhatsApp (§18), login Google (§29): `v3/addon-comunicazione`; SDI (§16),
-  Open Banking (§28), Firma (§27), AI (§30): `v3/addon-documenti`.
+  WhatsApp (§18), login Google (§29): `v3/addon-comunicazione`.
 
 ### Servizi gratuiti: copertura (branch `v3/addon-piattaforma`)
 

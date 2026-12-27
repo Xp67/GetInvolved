@@ -81,7 +81,21 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
         servizi: [
             'services.view',
             'services.google_business'
-        ]
+        ],
         // --- fine servizi ELEFIX ---
+        // --- add-on documenti ---
+        bonifici: [
+            'payments.bank_transfers'
+        ],
+        fatture: [
+            'invoices.manage'
+        ],
+        liberatorie: [
+            'releases.manage'
+        ],
+        spese: [
+            'expenses.manage'
+        ]
+        // --- fine add-on documenti ---
     }
 };

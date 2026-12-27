@@ -149,10 +149,12 @@ def _same_request_or_error(order, event_id, items, codice_pr):
     return order
 
 
-def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
+def create_order(buyer, event_id, items, idempotency_key, codice_pr='', metodo='carta'):
     """Create a pending order holding the seats, or return the one already made with this key.
 
     Returns (order, created). Free orders (total 0) are issued at once.
+    `metodo='bonifico'`: the seats are held for the days set in the bonifici app and the
+    order is paid by bank transfer (app bonifici).
     """
     idempotency_key = (idempotency_key or '').strip()[:80]
     if not idempotency_key:
@@ -203,11 +205,21 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 discount, pr_reference = result.discount_cents, result.reference
 
             now = timezone.now()
+            hold = timedelta(minutes=settings.BIGLIETTERIA_RESERVATION_MINUTES)
+            provider = Order.PROVIDER_STRIPE
+            # --- add-on documenti: bonifico (non per le fasce "paga all'ingresso") ---
+            if metodo == 'bonifico' and not door and subtotal - discount > 0:
+                from bonifici.services import durata_prenotazione
+                hold = durata_prenotazione()
+                if hold is None:
+                    raise CheckoutError('bonifico_non_disponibile', 'Il pagamento con bonifico non è attivo.', status=409)
+                provider = Order.PROVIDER_BONIFICO
+            # --- fine add-on documenti ---
             order = Order.objects.create(
                 buyer=buyer, buyer_email=buyer.email, event=event, idempotency_key=idempotency_key,
                 currency=settings.BIGLIETTERIA_CURRENCY, subtotal_cents=subtotal, discount_cents=discount,
                 total_cents=subtotal - discount, codice_pr=codice_pr, pr_reference=pr_reference,
-                expires_at=now + timedelta(minutes=settings.BIGLIETTERIA_RESERVATION_MINUTES),
+                expires_at=now + hold, payment_provider=provider,
             )
             for category, qty, names in lines:
                 OrderLine.objects.create(order=order, category=category, quantity=qty,
@@ -413,6 +425,8 @@ def start_payment(order):
     from .payments import PaymentError, get_gateway
     if order.payment_provider == Order.PROVIDER_FREE or order.status != Order.STATUS_PENDING:
         return None
+    if order.payment_provider == Order.PROVIDER_BONIFICO:
+        return get_gateway(Order.PROVIDER_BONIFICO).start_payment(order)
     gateway = get_gateway()
     if order.payment_provider != gateway.name:
         order.payment_provider = gateway.name
@@ -430,6 +444,8 @@ def resume_payment(order):
     from .payments import get_gateway
     if order.status != Order.STATUS_PENDING or not order.is_reserving:
         return None
+    if order.payment_provider == Order.PROVIDER_BONIFICO:
+        return get_gateway(Order.PROVIDER_BONIFICO).resume_payment(order)
     if not order.stripe_payment_intent_id:
         return start_payment(order)
     return get_gateway(order.payment_provider).resume_payment(order)

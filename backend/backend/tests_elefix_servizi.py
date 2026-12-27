@@ -115,14 +115,19 @@ class AnonymizeTests(TestCase):
         """Un campo personale nuovo va anonimizzato (COVERED) o messo fra le eccezioni."""
         personal_names = re.compile(
             r"(^|_)(email|phone|first_name|last_name|full_name|holder_names?|address|fiscal_code|"
-            r"vat_number|iban|location|bio|nickname|avatar)(_|$)"
+            r"vat_number|iban|location|bio|nickname|avatar|"
+            # campi in italiano degli add-on documenti
+            r"telefono|codice_fiscale|partita_iva|pec|indirizzo|denominazione|firmatario|minore|controparte)(_|$)"
         )
         # Campi personali che restano: motivo accanto.
         exempt = {
             ("giochi.ProfiloGiocatore", "nickname_normalizzato"),  # riscritto insieme a nickname
             ("api.Event", "location"),  # luogo pubblico dell'evento, non un dato personale
+            # IBAN e intestatario dell'organizzazione, mostrati a chi paga: non sono di un cliente
+            ("bonifici.ImpostazioniBonifico", "iban"),
         }
-        project_apps = {"api", "biglietteria", "pr", "giochi", "vetrina", "luoghi", "events", "chisiamo"}
+        project_apps = {"api", "biglietteria", "pr", "giochi", "vetrina", "luoghi", "events", "chisiamo",
+                        "fatture", "bonifici", "liberatorie", "spese"}
         missing = []
         for model in apps.get_models():
             label = f"{model._meta.app_label}.{model.__name__}"

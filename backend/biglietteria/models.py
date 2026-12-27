@@ -47,11 +47,14 @@ class Order(models.Model):
     PROVIDER_ELEFIX = 'elefix'
     PROVIDER_FREE = 'free'
     PROVIDER_DOOR = 'door'
+    # Bonifico bancario (app bonifici): rilevato dall'add-on Open Banking o segnato a mano
+    PROVIDER_BONIFICO = 'bonifico'
     PROVIDER_CHOICES = [
         (PROVIDER_STRIPE, 'Stripe con chiavi proprie (sviluppo)'),
         (PROVIDER_ELEFIX, 'Stripe Connect via ELEFIX'),
         (PROVIDER_FREE, 'Gratuito'),
         (PROVIDER_DOOR, 'Pagamento all\'ingresso (Abbonamento Booking)'),
+        (PROVIDER_BONIFICO, 'Bonifico bancario'),
     ]
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
