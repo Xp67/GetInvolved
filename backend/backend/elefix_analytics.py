@@ -7,7 +7,8 @@ ELEFIX provisiona una property GA4 per ogni istanza e ne espone i numeri
     X-Elefix-Auth-Token: <ELEFIX_INSTANCE_AUTH_TOKEN>
 
 Il browser non può avere il token dell'istanza: il pannello chiama
-``GET /api/elefix/analytics/`` (solo staff) e qui facciamo da tramite. Nessuna
+``GET /api/elefix/analytics/`` (staff col permesso ``site.stats_view``, il
+Super Admin di base) e qui facciamo da tramite. Nessuna
 credenziale GA4 nel container, nessuna chiamata a Google.
 
 Risposta sempre ``200`` con un dict: ``{"available": false, "reason": ...}``
@@ -28,6 +29,8 @@ from django.core.cache import cache
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.permission_registry import Perms
+from api.permissions import HasAppPermission
 from luoghi.views import IsStaffMember
 
 log = logging.getLogger(__name__)
@@ -68,7 +71,9 @@ def fetch_dashboard() -> dict:
 
 
 class AnalyticsDashboardView(APIView):
-    permission_classes = [IsStaffMember]
+    # Sezione "Statistiche" del pannello: staff con site.stats_view.
+    permission_classes = [IsStaffMember, HasAppPermission]
+    required_permission = Perms.SITE_STATS_VIEW
 
     def get(self, request):
         return Response(fetch_dashboard())
