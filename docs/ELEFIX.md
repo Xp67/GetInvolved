@@ -99,6 +99,8 @@ Job attuali, tutti tolleranti al ritardo (guida §35.2, standby):
 | `conclude_past_events` | 30 min | eventi `PUBLISHED` con data passata (ora italiana) → `CONCLUDED` |
 | `biglietteria_send_outbox` | 30 s | coda email dei biglietti (`OutboxEmail`), entro i limiti del broker |
 | `biglietteria_maintenance` | 1 min | scadenza degli ordini non pagati, sincronizzazione Wallet, ritentativi del titolo fiscale |
+| `comunicazione_invia` | 30 s | coda delle notifiche: push, WhatsApp, email di cortesia ("Comunicazione e app") |
+| `comunicazione_promemoria` | 15 min | promemoria del giorno prima a chi ha il biglietto |
 
 I job della biglietteria si spengono con `BIGLIETTERIA_SCHEDULER_ENABLED=0`.
 Fuso orario: `TIME_ZONE = 'Europe/Rome'` con `USE_TZ` acceso. Nel database le
@@ -126,6 +128,10 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | Onboarding magic-link | hook `issue_magic_link` = `python manage.py issue_magic_link`, pagina `/setup-account`, callback e riconciliazione (guida §10), vedi "La prima volta" | `createsuperuser` a mano |
 | Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
 | Google Maps | add-on ELEFIX `google_maps`, autocomplete degli indirizzi nel pannello (`backend/luoghi/`, env `GOOGLE_MAPS_*` del layer core), vedi sotto | campo indirizzo di testo semplice, senza suggerimenti né coordinate |
+| WhatsApp Business | add-on `whatsapp`: conferma, promemoria e avvisi a chi dà il consenso (`backend/comunicazione/`), vedi "Comunicazione e app" | email dei biglietti e avvisi sul sito; il consenso non compare |
+| App Android | add-on `android_app`: guscio `mobile/`, push via `/api/push/devices/`, gate `app-active` | il sito dal telefono; notifiche = email e avvisi sul sito |
+| App per Windows | add-on `desktop_app`: guscio `desktop/` sul pannello, per cassa e scanner | il pannello dal browser |
+| Login Google | servizio gratuito, broker SSO (`backend/accesso_social/`) | email e password, come sempre |
 
 Audit completo funzione per funzione, con ciò che resta da decidere (login
 Google, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
@@ -166,6 +172,10 @@ errori 500 finiscono comunque nei log con traceback.
 | `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
 | `APP_VERSION` | versione installata (health, Sentry) |
 | `GOOGLE_MAPS_ENABLED`, `GOOGLE_MAPS_STATUS`, `GOOGLE_MAPS_AUTOCOMPLETE_URL`, `GOOGLE_MAPS_PLACE_URL` | add-on Google Maps: suggerimenti degli indirizzi (`GOOGLE_MAPS_TILES_URL` e `GOOGLE_MAPS_SUBSCRIBE_URL` non servono ancora) |
+| `WHATSAPP_ENABLED`, `WHATSAPP_STATUS`, `WHATSAPP_FROM_NUMBER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_SIGNUP_URL`, `WHATSAPP_SUBSCRIBE_URL` | add-on WhatsApp ("Comunicazione e app") |
+| `ELEFIX_PUSH_ENABLED`, `ELEFIX_PUSH_STATUS`, `ELEFIX_PUSH_REGISTER_URL`, `ELEFIX_PUSH_SEND_URL`, `ELEFIX_PUSH_SUBSCRIBE_URL`, `ANDROID_APP_ID`, `ANDROID_APP_APK_VERSION`, `ANDROID_APP_APK_URL` | add-on App Android; `ANDROID_APP_ID` è anche lo schema del rientro del login Google |
+| `ELEFIX_DESKTOP_ENABLED`, `ELEFIX_DESKTOP_STATUS`, `ELEFIX_DESKTOP_SUBSCRIBE_URL`, `DESKTOP_APP_ID`, `DESKTOP_APP_VERSION`, `DESKTOP_APP_INSTALLER_URL` | add-on App per Windows |
+| `SOCIAL_LOGIN_ENABLED`, `SOCIAL_LOGIN_PROVIDERS`, `SOCIAL_LOGIN_BASE_URL`, `SOCIAL_LOGIN_ACCOUNT_POLICY`, `SOCIAL_LOGIN_ALLOWED_DOMAINS`, `SOCIAL_LOGIN_DEFAULT_ROLE` | Accedi con Google |
 | `GA4_*` | non lette: la dashboard passa da ELEFIX col token dell'istanza; gtag sul sito è da decidere ([`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md)) |
 
 ### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
@@ -179,6 +189,8 @@ errori 500 finiscono comunque nei log con traceback.
 | `SCHEDULER_ENABLED` | `1` | |
 | `LOG_LEVEL` | `INFO` | |
 | `SENTRY_DSN` | vuota (spento) | facoltativo |
+| `WHATSAPP_TEMPLATE_ORDINE`, `WHATSAPP_TEMPLATE_PROMEMORIA`, `WHATSAPP_TEMPLATE_AVVISO`, `WHATSAPP_TEMPLATE_LINGUA` | `biglietti_confermati`, `promemoria_festa`, `avviso_evento`, `it` | i nomi approvati su Meta ("Modelli WhatsApp") |
+| `COMUNICAZIONE_PROMEMORIA_ORA`, `COMUNICAZIONE_SCHEDULER_ENABLED` | `18:00`, `1` | |
 | `BIGLIETTERIA_*`, `TITOLO_FISCALE_*`, `STAGING_EMAIL_ALLOWLIST`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | vedi `elefix.yaml` e [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md) §12 | `TITOLO_FISCALE_PROVIDER_API_KEY` solo in `extra_env` |
 
 Un valore vuoto vale come "non impostata": ELEFIX inietta ogni variabile
@@ -429,6 +441,152 @@ fa da tramite il backend (`backend/luoghi/`, contratto in `luoghi/elefix.py`):
 3. Facoltativo: tetti giornaliero/mensile in **Gestione Add-On → Google Maps**.
 
 Le env arrivano dal layer core: non vanno dichiarate in `elefix.yaml`.
+
+## Comunicazione e app: WhatsApp, App Android, App per Windows, Accedi con Google
+
+Quattro servizi ELEFIX, ognuno col suo fallback (guida, "Regola di design: fallback
+obbligatorio senza add-on"). Codice: `backend/comunicazione/` (WhatsApp, push, avvisi,
+coda delle notifiche), `backend/accesso_social/` (login Google), `shared/src/elefixApp/`
+(gusci nel web), `mobile/` e `desktop/` (gusci), `.github/workflows/mobile-android.yml`
+e `desktop-windows.yml` (build lanciate da ELEFIX, mai a mano). Nel pannello: sezione
+**Avvisi e app** (permesso `comms.manage`, solo Super Admin in partenza) con un riquadro
+per add-on, stato letto dalle env dell'istanza.
+
+### Cosa arriva a chi ha il biglietto
+
+| Momento | Sul sito (sempre) | App Android (`android_app`) | WhatsApp (`whatsapp`) | Email |
+|---|---|---|---|---|
+| Ordine pagato | pagina dell'ordine, profilo | push "Biglietti confermati" → `/ordini/<id>` | modello `WHATSAPP_TEMPLATE_ORDINE` | email dei biglietti (`account`, sempre, come prima) |
+| Giorno prima, dalle `COMUNICAZIONE_PROMEMORIA_ORA` (18:00) | conto alla rovescia | push "Domani: …" | modello `WHATSAPP_TEMPLATE_PROMEMORIA` | di cortesia (`notification`) solo se push e WhatsApp non sono arrivati e c'è il Servizio email |
+| Avviso dello staff (cambio d'orario, d'ingresso, altro) | in cima alla pagina dell'evento e dell'ordine | push col titolo | modello `WHATSAPP_TEMPLATE_AVVISO` | come sopra |
+| "Il cancello è aperto" | in cima alla pagina dell'evento, solo il giorno della festa | push a chi deve ancora entrare | — | — |
+
+La coda è `comunicazione.Notifica` (una riga per persona e momento, chiave unica:
+segnali e job possono ripetersi senza doppioni), processata dal job
+`comunicazione_invia` ogni 30 s (`manage.py invia_notifiche` a mano). Ogni canale scrive
+il suo esito (`inviata`, `non_attivo`, `nessun_consenso`, `nessun_dispositivo`,
+`staging`, `modello_non_approvato`, …): un nuovo tentativo (1, 4, 16, 64, 256 minuti,
+massimo 6) non rimanda ciò che è partito. Se ELEFIX non risponde ci si ferma per quel
+giro (§26.4). Le email di cortesia stanno nel budget del broker insieme alla coda dei
+biglietti (`BIGLIETTERIA_EMAIL_PER_MINUTE`/`_PER_DAY`). Sullo staging
+(`ELEFIX_ENVIRONMENT=staging`) push e WhatsApp partono solo verso `@example.test` e
+`STAGING_EMAIL_ALLOWLIST`. Il promemoria (job `comunicazione_promemoria`, ogni 15
+minuti) parte appena si entra nella finestra "giorno prima all'ora scelta → inizio
+della festa": con l'istanza addormentata recupera al risveglio (§35.2). I due job si
+spengono con `COMUNICAZIONE_SCHEDULER_ENABLED=0`.
+
+### WhatsApp Business (guida §18, add-on `whatsapp`)
+
+- **Consenso**: sulla pagina dell'ordine e in Profilo → "Notifiche e app", numero
+  (normalizzato in E.164, i cellulari italiani anche senza +39) e casella **vuota di
+  default** col testo del consenso (versione in `ContattoWhatsApp.consenso_versione`).
+  Si revoca dal profilo o rispondendo STOP. API: `GET/PUT/DELETE /api/comunicazione/whatsapp/`.
+- **Invio**: relay `POST {ELEFIX_BASE_URL}/api/v1/billing/instances/<slug>/whatsapp/send/`,
+  solo modelli approvati (messaggi proattivi), timeout 10 s, client in
+  `comunicazione/whatsapp.py`. `403 no_addon / addon_locked / signup_pending` = stato di
+  business: per 5 minuti non si richiama ELEFIX.
+- **Collegare il numero** (`WHATSAPP_STATUS=pending_signup`): nel pannello "Connetti il tuo
+  numero WhatsApp" chiama `signup-init` al clic (lo state vale 15 minuti) e manda il
+  browser all'Embedded Signup di ELEFIX, che torna su
+  `/gestione/dashboard?section=comunicazione&whatsapp_signup=ok`. Modalità `migration`
+  (default): il numero lascia l'app WhatsApp Business del telefono.
+- **In arrivo**: `POST /api/v1/chat/whatsapp/inbound/` (percorso fisso), token e firma
+  HMAC come i pagamenti, prima il budget per IP sui fallimenti e il tetto di 64 KB (§24.9);
+  dedup per `message.id`, STOP/BASTA/ANNULLA revocano il consenso. Echo e storico
+  (solo modalità coesistenza) non servono e non ci sono.
+- **Senza add-on**: il sito non mostra il consenso; conferme ed eventuali avvisi
+  restano email e sito.
+
+#### Modelli WhatsApp
+
+Da registrare e far approvare su WhatsApp Manager di Meta (categoria "utilità", lingua
+`it`), coi nomi delle env:
+
+| Env (default) | Variabili, nell'ordine | Esempio di testo |
+|---|---|---|
+| `WHATSAPP_TEMPLATE_ORDINE` (`biglietti_confermati`) | evento, quanti biglietti, link dell'ordine | "{{1}}: {{2}} confermati. Li trovi qui: {{3}}" |
+| `WHATSAPP_TEMPLATE_PROMEMORIA` (`promemoria_festa`) | evento, data, ora, luogo, link | "Domani è {{1}}: {{2}} alle {{3}}, {{4}}. I tuoi QR: {{5}}" |
+| `WHATSAPP_TEMPLATE_AVVISO` (`avviso_evento`) | evento, titolo, testo, link | "{{1}} — {{2}}. {{3}} Dettagli: {{4}}" |
+
+`WHATSAPP_TEMPLATE_LINGUA` (`it`) deve combaciare con la lingua registrata. Un modello non
+approvato dà l'esito `modello_non_approvato` e non si ritenta.
+
+### App Android (guida §26, add-on `android_app`, capability `push`)
+
+- **Guscio** `mobile/` (Capacitor generico, copia di quello dei prodotti a catalogo):
+  carica `SITE_URL`, User-Agent `ElefixApp/<versionCode>`, splash scuro nascosto dal
+  sito, plugin locali (aggiornamento in-app, download, screenshot per il widget,
+  fotocamera), `@capacitor/app` + intent-filter sullo schema `${applicationId}` per il
+  rientro del login Google. Build: pulsante "Build APK" della pagina istanza di ELEFIX,
+  che lancia `mobile-android.yml` e ricarica l'APK firmato; mai a mano.
+- **Push**: il sito, dentro l'app, chiede il permesso dopo il login e manda il token
+  FCM a `POST /api/push/devices/` (al logout `/api/push/devices/unregister/` prima di
+  togliere i token); il backend lo inoltra a ELEFIX con l'indirizzo interno e ne tiene
+  solo l'impronta (`DispositivoPush`). Tocco sulla notifica → `data.url`.
+- **Gate** (`shared/src/elefixApp/GuscioGate.tsx`): dentro l'app chiede a
+  `{ELEFIX_PUBLIC_BASE_URL}/api/v1/push/instances/<slug>/app-active/` (indirizzo
+  pubblico, regola zero §26.0) all'avvio e ogni 30 minuti; cache di 30 minuti, blocca
+  se l'add-on è revocato, al primo avvio senza rete dice quale indirizzo non risponde;
+  il gate della versione propone l'APK nuovo solo con dati validi (fail-open sempre).
+  Nel browser non fa niente. Lo scanner del pannello non si blocca per la rete.
+- **PDF**: nell'app i PDF dei biglietti escono da un link firmato di 5 minuti
+  (`POST /api/comunicazione/app/link-pdf/` → `GET /api/comunicazione/app/pdf/<token>/`,
+  `attachment`), perché il sito usa i JWT e una navigazione non può mandarli (§26.14-bis).
+- **Installazione**: Profilo → "Notifiche e app" e il riquadro del pannello incorporano
+  l'embed di ELEFIX `/api/v1/push/embed/install-app/<slug>/`.
+- **Senza add-on**: il sito dal telefono fa tutto; notifiche = email e avvisi sul sito.
+
+### App per Windows (guida §31, add-on `desktop_app`, capability `desktop`)
+
+- **Guscio** `desktop/` (Tauri generico), pensato per **cassa e scanner**: si apre su
+  `/gestione/` (`START_PATH` dello script di prepare), User-Agent
+  `ElefixDesktop/<versione>`, aggiornamento automatico all'avvio e ogni ora (solo con la
+  chiave dell'updater), log su file se l'avvio fallisce, icona di default nel repo.
+  Build: "Build installer" della pagina istanza di ELEFIX (`desktop-windows.yml`).
+- Nel web: stesso gate (`/api/v1/desktop/instances/<slug>/app-active/`), salvataggio dei
+  PDF e del CSV dei PR col ponte (`saveFile`), interruttore "Apri l'app all'accensione di
+  questo PC" nel Profilo del pannello (stato riletto da Windows).
+- **Senza add-on**: il pannello dal browser. Il login Google funziona anche qui (WebView2
+  naviga Google e torna nella stessa finestra).
+
+### Accedi con Google (guida §29, servizio gratuito, capability `social_login`)
+
+- Pulsante in `/login` e `/register` del sito solo se `GET /api/v1/auth/social/config/`
+  dice `enabled` (ELEFIX inietta `SOCIAL_LOGIN_ENABLED=1` solo se la versione in uso
+  dichiara la capability e il team ha configurato il client Google). La password resta.
+- Giro: link a `${SOCIAL_LOGIN_BASE_URL}google/init/?audience=instance&slug=…&next=…` →
+  Google → `GET /api/v1/auth/social/complete/?a=<asserzione>` (HMAC con
+  `ELEFIX_INSTANCE_AUTH_TOKEN`, 5 minuti, slug ed `email_verified` controllati) →
+  `/accesso-google#codice=<monouso, 120 s>` → `POST /api/v1/auth/social/exchange/` →
+  JWT. Il codice sta nel fragment: non arriva ai server né ai log.
+- **Policy** `jit` (manifest `social_login_policy: jit`, registrazione aperta): chi non ha
+  un account lo riceve col ruolo Base; `SOCIAL_LOGIN_ALLOWED_DOMAINS` filtra i domini;
+  `SOCIAL_LOGIN_DEFAULT_ROLE` vale solo se è un ruolo da cliente (mai il pannello per
+  errore). Un override `match` dal pannello ELEFIX accetta solo account esistenti.
+- **Account esistenti** (stessa email, verificata da Google): si entra e si collega
+  l'identità Google (`IdentitaSocial`, dal secondo accesso conta il `sub`). Se nessuno
+  aveva mai dimostrato di leggere quella casella (nessun link monouso usato), la
+  password dell'account viene annullata (e con lei i token emessi), il consenso WhatsApp
+  revocato e i telefoni scollegati: chi l'aveva registrato con l'email di un altro non
+  entra più (§24.9). La pagina lo dice; la password si rifà con "Password dimenticata?".
+- **Dentro l'app Android** (§29.12): il giro passa da Chrome; il sito mette
+  `elefix_app=<S256(verifier)>` nel `next`, il completamento rimanda a
+  `<ANDROID_APP_ID>://auth/social?code=…` e l'app apre
+  `GET /api/v1/auth/social/app/?code=&v=<verifier>`, che verifica e riparte dal codice
+  del browser nella WebView. Senza `ANDROID_APP_ID`: `app_handoff_unavailable`.
+- Staff compreso: il login è uno solo e dopo l'accesso lo staff va al pannello.
+
+### Da attivare su ELEFIX
+
+1. **Google**: Integrazioni → Login Google (client OAuth del team), poi aggiornare
+   l'istanza alla versione con `social_login` (un recreate non basta, §29.11).
+2. **WhatsApp**: add-on `whatsapp` dal portale cliente; poi "Connetti il tuo numero" nel
+   pannello; far approvare i tre modelli su Meta.
+3. **App Android**: grant manuale `android_app` (fase 1), poi "Build APK"; esportare
+   subito il `.jks` di backup.
+4. **App per Windows**: grant manuale `desktop_app`, fissare `DESKTOP_APP_ID` prima della
+   prima build, poi "Build installer"; certificato e chiave updater sono del team.
+5. **Servizio email** (facoltativo): serve solo per le email di cortesia di fallback.
 
 ## Pubblicare una nuova versione a catalogo
 
