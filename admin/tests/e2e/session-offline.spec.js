@@ -50,5 +50,6 @@ test('refresh rifiutato dal server (401): si esce davvero', async ({ page, conte
     await page.route('**/api/**', (route) =>
         route.fulfill({ status: 401, contentType: 'application/json', body: '{"code":"token_not_valid"}' }));
     await page.goto(`/gestione/scanner/${EVENT_ID}`);
-    await expect(page).toHaveURL(/\/gestione\/login/);
+    // /gestione/login rimanda subito al login del sito: vale l'una o l'altra
+    await expect(page).toHaveURL(/\/(gestione\/)?login/);
 });

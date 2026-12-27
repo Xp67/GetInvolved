@@ -37,7 +37,8 @@ test('offline: ricarico dello scanner servito dal service worker, API mai in cac
     });
 
     // Una cache di una versione vecchia: la versione nuova la cancella all'attivazione.
-    await page.goto('/gestione/login');
+    // un file statico della stessa origine: /gestione/login rimanda al sito e la pagina sparisce sotto evaluate
+    await page.goto('/gestione/vite.svg');
     await page.evaluate(async () => { await (await caches.open('gi-scanner-vecchia')).put('/x', new Response('vecchio')); });
 
     await page.goto(`/gestione/scanner/${EVENT_ID}`);

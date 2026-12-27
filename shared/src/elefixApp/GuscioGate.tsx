@@ -104,15 +104,14 @@ interface PropsGate {
 }
 
 export default function GuscioGate({ children, consentiSenzaRete = false }: PropsGate) {
-    const [esito, setEsito] = useState<EsitoGate | 'attesa'>('attesa');
+    // SPA senza render lato server: la User-Agent si può leggere subito, così nel browser i
+    // figli escono al primo render (nessun passaggio in più prima di redirect e pagine).
+    const [esito, setEsito] = useState<EsitoGate | 'attesa'>(() => (guscioCorrente() ? 'attesa' : { kind: 'ok' }));
 
     useEffect(() => {
         const g = guscioCorrente();
         nascondiSplash();
-        if (!g) {
-            setEsito({ kind: 'ok' });
-            return;
-        }
+        if (!g) return;
         let annullato = false;
         let timer: number | undefined;
         const installata = versioneAndroid();
