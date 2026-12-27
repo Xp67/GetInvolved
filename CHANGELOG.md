@@ -9,6 +9,11 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - La home si apre molto più in fretta col telefono: i colori dell'evento ci
   sono da subito, titolo, data e conto alla rovescia compaiono senza
   "Caricamento…" e il font dell'evento arriva insieme alla pagina.
+- Nell'allestimento dell'evento il font dei titoli e quello del testo si
+  possono scegliere anche da **Google Fonts** (ricerca per nome, categorie,
+  anteprima col titolo dell'evento) o **da un indirizzo** (un CSS o un file di
+  font). Il sito li scarica una volta e li serve da sé: chi visita la pagina non
+  contatta Google.
 
 ### Changed
 - `client_spa` (`backend/spa.py`) mette in `<head>` di ogni pagina del sito,
@@ -31,6 +36,33 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   `ProtectedRoute` (Material UI, Stripe, QR) si caricano con `React.lazy`.
 - `backend/wsgi.py` importa le URL all'avvio del worker di gunicorn, non alla
   prima richiesta di un visitatore.
+- Font della vetrina da Google Fonts o da un indirizzo: modello
+  `vetrina.FontCaricato` (migrazione `vetrina` 0003) e campi
+  `heading_font_custom` / `body_font_custom` di `EventTheme`, che vincono sulle
+  chiavi in bundle. Il server scarica i file in `media/vetrina/font/<hash>/`
+  (Google: latin e latin-ext; titoli un peso, testo 400 e 700 o l'intervallo
+  variabile) e il tema pubblico porta `theme.fonts.heading` / `body` con i
+  descrittori sui media, usati da `head.py` (preload e `@font-face`) e dal sito
+  (`shared/src/vetrina/fontDescriptor.ts`). Con un font scaricato per il testo
+  `--v-body-numeric` è `normal`. Chiave della cache pubblica `vetrina:pubblica:v3`.
+- Nuove API (`site.showcase_manage`): `GET/POST /api/vetrina/font/google/`
+  (catalogo in cache 24 ore dalla Developer API con `GOOGLE_FONTS_API_KEY`,
+  facoltativa, o dai metadati pubblici di fonts.google.com; scaricamento di una
+  famiglia) e `POST /api/vetrina/font/indirizzo/`. Limiti per utente
+  `VETRINA_FONT_CATALOG_RATE` (120/min) e `VETRINA_FONT_DOWNLOAD_RATE` (20/ora).
+- Download sicuri (`vetrina/rete.py`): solo https sulla 443, IP pubblici dopo il
+  DNS e a ogni redirect (al massimo 3) con connessione all'IP controllato,
+  timeout, 2 MB per file e 6 MB per font, primi byte di woff2/woff/ttf/otf; del
+  CSS solo `@font-face` campo per campo, mai salvato né servito così com'è.
+- Pannello: selettore del font con le schede "Consigliati", "Google Fonts" e "Da
+  indirizzo" (`admin/src/vetrina/FontSourcePicker.tsx`, logica in
+  `fontPicker.ts`); anteprime del catalogo da fonts.googleapis.com solo nel
+  pannello. Tipi MIME dei font registrati per i media.
+- Test: `vetrina/tests_font.py` (catalogo con rete finta, CSS di Google, download,
+  blocchi SSRF, limiti, byte sbagliati, permessi, limite di richieste, `<head>`
+  coi file nei media), fixture `shared/fixtures/vetrina-tema-font.json` controllata
+  da backend e Vitest, unit `vetrinaFontPicker.test.ts`, e2e del pannello
+  (`vetrina-font-google.spec.js`) e del sito (`font.spec.ts`).
 - Test: `vetrina/tests_head.py` (escape, nessun evento, bozza, invalidazione
   della cache, anteprima, mappa dei font assente o rotta), Vitest
   `vetrina/iniziale.test.ts` (dati della pagina, variabili uguali al server su
