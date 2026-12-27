@@ -3,6 +3,139 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [v0.4.0] - 2026-12-27
+
+### Riepilogo
+Tutti gli add-on qui sotto restano **spenti finché non li attivi sul portale
+ELEFIX**: senza, sito e pannello funzionano come nella v0.3.2.
+- **Servizi ELEFIX** nel pannello (solo Super Admin in partenza): ogni add-on
+  con lo stato (attivo, non attivo, non disponibile), cosa sblocca, cosa
+  succede senza e il link per attivarlo; i servizi gratuiti; i punteggi
+  PageSpeed della home da telefono e da computer.
+- **Abbonamento Booking** (add-on): una fascia di biglietti si può "prenotare
+  ora e pagare all'ingresso"; allo scanner compare l'importo da incassare. Se
+  l'abbonamento scade le fasce tornano a pagamento online da sole.
+- **Google Business Profile** (add-on): scheda Google dell'organizzatore e
+  risposte alle recensioni dal pannello. Dal portale ELEFIX si può anche
+  nascondere il pulsante "Aggiungi a Google Wallet".
+- **Fatture** (add-on Fatturazione elettronica): chi compra chiede la fattura
+  al checkout o dalla pagina dell'ordine; lo staff la emette allo SDI dalla
+  sezione Fatture. Senza add-on: documento di cortesia in PDF e fattura dal
+  proprio gestionale.
+- **Bonifico** al checkout, se acceso dalla sezione Bonifici: i posti restano
+  tenuti qualche giorno e la pagina dell'ordine mostra IBAN e causale. Con
+  l'add-on Open Banking il bonifico si riconosce da solo; senza, lo staff lo
+  segna come pagato.
+- **Liberatorie** foto/video e consenso dei genitori per evento (testi da far
+  rivedere a un legale): firma online con l'add-on Firma, altrimenti PDF da
+  firmare e ricaricare.
+- **Spese dell'evento** con la foto dello scontrino, totale e margine: con
+  l'add-on AI l'importo si legge dalla foto, senza si scrive a mano.
+- **Accedi con Google** in accesso e registrazione (servizio gratuito di
+  ELEFIX, va acceso sul portale): la password resta. Se un account con quella
+  email non era mai stato verificato, la sua vecchia password smette di valere.
+- **WhatsApp** (add-on): conferma dei biglietti, promemoria del giorno prima e
+  avvisi a chi dà il consenso. **Avvisi** nel pannello (sezione "Avvisi e
+  app"): cambio d'orario, d'ingresso, «il cancello è aperto», sempre visibili
+  in cima al sito.
+- **App Android** (notifiche) e **app per Windows** (cassa e scanner) pronte
+  come add-on: per accenderle serve ancora un ultimo passo nel repo
+  (workflow e capability, vedi docs/ELEFIX.md).
+- Il **database si aggiorna** da solo all'avvio: nuove tabelle per gli add-on,
+  nessun dato esistente cambia.
+
+### Added
+- App `piattaforma` (servizi ELEFIX): `piattaforma/addons.py` con
+  `addon_attivo`, `sezione_visibile`, `mostra_sezione`, `stato`, `panoramica`
+  (listing §19, ui-flags §20, cache 60 s, fail-open); API
+  `GET /api/elefix/servizi/` e `GET /api/elefix/pagespeed/` (permesso
+  `services.view`), `GET /api/elefix/addons/` (pubblica, solo attivo/visibile).
+- Google Business Profile (§21): `POST /api/v1/integrations/google-business/`
+  `oauth/complete/`, `pull/`, `disconnect-notify/` (`X-Elefix-Auth-Token`);
+  API del pannello `/api/elefix/google-business/…` (permesso
+  `services.google_business`); modelli `GoogleBusinessConnection` (refresh
+  token cifrato con Fernet), `SchedaGoogle`, `RecensioneGoogle` (migrazione
+  `piattaforma/0001_google_business`); dipendenza `cryptography`.
+- Abbonamento Booking (§17): `TicketCategory.payment_mode` (`online`/`door`,
+  migrazione `api/0024_ticketcategory_payment_mode`), ordini `booked` con
+  provider `door` (migrazione `biglietteria/0003_prenotazione_paga_ingresso`),
+  `pagamento_ingresso` e `da_pagare_cents` nello scanner, `door` nelle
+  statistiche, `POST /api/v1/payments/internal/booking-lock-enforce/` (token e
+  HMAC), `GET /api/biglietteria/organizer/booking/`.
+- Helper condiviso `shared/src/elefixAddons.ts` + `useAddonFlags.ts`, con
+  `useAddons()` in `admin/src/elefix/addons.ts` e `client/src/elefix/addons.ts`.
+- Pannello: `admin/src/elefix/` (ServiziSection, PageSpeedCard,
+  GoogleBusinessCard, BookingModeCard); `elefix.yaml` dichiara le
+  `GOOGLE_BUSINESS_*` (guida §21.2).
+- App `fatture`, `bonifici`, `liberatorie`, `spese` (migrazioni `0001_initial`),
+  API `/api/fatture/`, `/api/bonifici/`, `/api/liberatorie/`, `/api/spese/` e i
+  percorsi fissi del contratto ELEFIX `/api/v1/invoicing/event/`,
+  `/api/v1/banking/internal/transactions/`, `/api/v1/core/signature/callback/`
+  (token + HMAC), ritorno dalla banca su `/impostazioni/banca` (guida §16, §27,
+  §28, §30).
+- Checkout: `metodo: "bonifico"` e `fattura` (`docs/API_BIGLIETTERIA.md` §4);
+  `Order.PROVIDER_BONIFICO` (migrazione `biglietteria/0004_pagamento_con_bonifico`,
+  dopo la 0003 del Booking: le scelte di `payment_provider` comprendono `door` e
+  `bonifico`), `payment_provider` nell'ordine del cliente,
+  `bonifico_available`/`bonifico_days` in `config/`.
+- Permessi `invoices.manage`, `payments.bank_transfers`, `releases.manage`,
+  `expenses.manage` (solo Super Admin); sezioni del pannello in `admin/src/documenti/`.
+- `elefix.yaml`: capability `invoicing`, env `FATTURE_ALIQUOTA_IVA`,
+  `FATTURE_CEDENTE`; lette le env del layer core `INVOICING_*`, `OPEN_BANKING_*`,
+  `SIGNATURE_*`, `ELEFIX_AI_*`.
+- `elefix_anonymize` tratta dati di fatturazione, bonifici ricevuti, liberatorie e
+  foto degli scontrini.
+- App `comunicazione`: consenso WhatsApp (`/api/comunicazione/whatsapp/`),
+  avvisi (`/api/comunicazione/avvisi/`, gestione in `/api/comunicazione/gestione/`),
+  coda `Notifica` push → WhatsApp → email di cortesia con esito per canale, job
+  `comunicazione_invia` (30 s) e `comunicazione_promemoria` (15 min),
+  `manage.py invia_notifiche`, proxy `POST /api/push/devices/` e `unregister/`,
+  webhook firmato `POST /api/v1/chat/whatsapp/inbound/`, config dei gusci
+  `GET /api/comunicazione/app/`, PDF nelle app da link firmato di 5 minuti.
+  Permesso `comms.manage`. Migrazione `comunicazione/0001_initial`.
+- App `accesso_social`: `GET /api/v1/auth/social/config/`, `complete/`, `app/`
+  (rientro nell'app Android, §29.12) e `POST exchange/` (codice monouso → JWT),
+  modello `IdentitaSocial`. Migrazione `accesso_social/0001_initial`.
+- Gusci `mobile/` e `desktop/` con i workflow `mobile-android.yml` e
+  `desktop-windows.yml` (in `ci/github-workflows/` finché non si dichiarano
+  `push`/`desktop`, vedi `ci/github-workflows/README.md`); `shared/src/elefixApp/`
+  (gate `app-active`, push, splash, ponti, avvio automatico); pagina
+  `/accesso-google`; sezione del pannello `admin/src/comunicazione/`.
+- `elefix.yaml`: capability `social_login`, `social_login_policy: jit`, env
+  `WHATSAPP_TEMPLATE_*` e `COMUNICAZIONE_*`. `push` e `desktop` si aggiungono
+  quando i workflow entrano in `.github/workflows/`.
+- `desktop_app` (App per Windows, §31) nel `CATALOGO` di `piattaforma/addons.py`
+  e in `ADDON_SLUGS`.
+
+### Changed
+- `WalletButton` del sito rispetta le ui-flags di ELEFIX (`google_wallet`); la
+  sezione Servizi ELEFIX è nella barra del pannello (`servizi`, permessi
+  `services.view` e `services.google_business`).
+- Fatture, bonifici, liberatorie, spese, WhatsApp, push, app per Windows e
+  Servizio email leggono l'entitlement con `piattaforma.addons.addon_attivo()`
+  invece delle env a mano: `*_ENABLED=1` con `*_STATUS=locked` vale "spento".
+  Il consenso WhatsApp del sito rispetta anche le ui-flags (`useAddons()`). Testi
+  `sblocca`/`fallback`/`dove` degli add-on documenti e comunicazione nel `CATALOGO`.
+- `backend/backend/tests_elefix.py`: i test dello scheduler controllano i job
+  della biglietteria senza escludere quelli delle altre app.
+- `tests_elefix_requisiti.py`: una capability `push`/`desktop`/`social_login`
+  senza il suo guscio o codice fa fallire i test (prima erano vietate).
+
+### Fixed
+- Checkout: un ordine di sole fasce "paga all'ingresso" non diventa un ordine
+  con bonifico anche se il bonifico è acceso; il sito non lo propone per quelle
+  fasce.
+
+### Security
+- Accedi con Google: un account esistente con la stessa email ma mai verificata
+  perde la password (`set_unusable_password`, i JWT già emessi decadono), il
+  consenso WhatsApp e i telefoni collegati, così chi l'aveva creato con l'email
+  di un altro non ci entra.
+  Il ruolo dei nuovi account (`SOCIAL_LOGIN_DEFAULT_ROLE`) si applica solo se è
+  un ruolo da cliente, mai Super Admin o ruoli con permessi dello staff.
+- Restano invariate le regole della v0.3.2: `/api/user/profile/` non accetta
+  `role_ids`, `password`, `email`; `/api/users/<id>/` scrive solo `role_ids`.
+
 ## [v0.3.2] - 2026-12-27
 
 ### Riepilogo
