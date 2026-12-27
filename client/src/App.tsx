@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import Navbar from './components/Navbar';
+import { PAGINE_CON_APERTURA, SiteMenu } from './components/SiteMenu';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -38,8 +39,10 @@ function AppContent() {
     }, [location.search]);
 
     return (
-        <div className={`gi-shell${hideNavbar ? '' : ' gi-shell--menu'}`}>
+        <div className="gi-shell">
             {!hideNavbar && <Navbar />}
+            {/* Evento, Biglietti, Giochi e Chi siamo mettono il menu sotto la loro apertura */}
+            {!hideNavbar && !PAGINE_CON_APERTURA.has(location.pathname) && <SiteMenu />}
             <main>
                 <Routes>
                     <Route path="/" element={<Home />} />

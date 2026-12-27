@@ -21,7 +21,7 @@ test.describe('Evento: evento in vetrina', () => {
         await mockShowcase(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
         await page.goto('/');
         await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
-        await expect(page.getByText('sabato 30 ottobre 2027', { exact: true })).toBeVisible();
+        await expect(page.locator('.gi-apertura__contesto')).toContainText('Sabato 30 ottobre 2027');
         const vetrina = page.getByTestId('vetrina');
         await expect(vetrina).toHaveCSS('background-color', 'rgb(11, 11, 11)');
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Creepster/);

@@ -7,6 +7,7 @@ urlpatterns = [
     path("event/<int:pk>/", views.EventDetail.as_view(), name="event-detail"),
     path("event/delete/<int:pk>/", views.EventDelete.as_view(), name="event-delete"),
     path("event/update/<int:pk>/", views.EventUpdate.as_view(), name="event-update"),
+    path("event/<int:pk>/program/", views.EventProgramView.as_view(), name="event-program"),
     path("event/<int:pk>/force-status/", views.EventForceStatusView.as_view(), name="event-force-status"),
     path("user/profile/", views.UserProfileView.as_view(), name="user-profile"),
     path("user/onboarding/", views.OnboardingView.as_view(), name="user-onboarding"),

@@ -1,11 +1,14 @@
 from rest_framework import serializers
 from ..models import Event
+from .program_serializers import EventProgramItemSerializer
 from .ticket_serializers import TicketCategorySerializer
 
 
 class EventSerializer(serializers.ModelSerializer):
     organizer_name = serializers.SerializerMethodField()
     ticket_categories = TicketCategorySerializer(many=True, read_only=True)
+    # programma della serata: si scrive con PUT /api/event/<id>/program/
+    program = EventProgramItemSerializer(source='program_items', many=True, read_only=True)
 
     class Meta:
         model = Event
@@ -18,6 +21,7 @@ class EventSerializer(serializers.ModelSerializer):
             'status', 'organizer', 'organizer_name', 'created_at', 'ticket_categories',
             # --- biglietteria ---
             'legal_capacity', 'max_tickets_per_order',
+            'program',
         ]
         read_only_fields = ['organizer', 'created_at', 'google_wallet_class_id']
 

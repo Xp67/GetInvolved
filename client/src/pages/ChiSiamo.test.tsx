@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup as rawRender } from 'react-dom/server';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { ChiSiamoView } from './ChiSiamo';
+
+const renderToStaticMarkup = (el: ReactElement) => rawRender(<MemoryRouter initialEntries={['/chi-siamo']}>{el}</MemoryRouter>);
 
 const tappe = [
     { id: 1, anno: 2022, data: null, titolo: 'Nasce Bus Thorror', testo: 'Il primo nome.', immagine: null, tipo: 'brand' as const, luogo: '' },
@@ -10,7 +14,9 @@ const tappe = [
 describe('Chi siamo: linea del tempo', () => {
     it('anni, tappe e i due tipi distinti', () => {
         const html = renderToStaticMarkup(<ChiSiamoView state={{ kind: 'ready', data: { intro: { titolo: 'La nostra banda', testo: 'Uno.\n\nDue.', immagine: null }, tappe } }} />);
-        expect(html).toContain('<h1 class="vetrina-titolo chisiamo-titolo">La nostra banda</h1>');
+        expect(html).toContain('<h1 class="vetrina-titolo gi-apertura__titolo">Chi siamo</h1>');
+        expect(html).toMatch(/aria-current="page"[^>]*>Chi siamo</);
+        expect(html).toContain('<h2 id="chisiamo-intro-titolo" class="vetrina-sottotitolo chisiamo-intro-titolo">La nostra banda</h2>');
         expect(html).toContain('<p>Uno.</p><p>Due.</p>');
         expect(html).toContain('<h3 class="storia-anno-num">2022</h3>');
         expect(html).toContain('storia-tappa--brand');

@@ -221,6 +221,28 @@ class TicketCategory(models.Model):
         from biglietteria.availability import reserved_for_category
         return max(0, self.total_quantity - self.sold_count - reserved_for_category(self))
 
+class EventProgramItem(models.Model):
+    """Una riga del programma della serata (docs/VETRINA.md, "Programma").
+
+    Modello collegato all'evento invece di un JSONField: righe con id stabili,
+    ordinamento e validazione dei campi fatti da Django (TimeField, max_length),
+    cancellazione a cascata con l'evento e niente schema JSON da validare a mano.
+    Il pannello riscrive l'intera lista con PUT /api/event/<id>/program/.
+    """
+    TEXT_MAX = 500
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='program_items')
+    time = models.TimeField()
+    title = models.CharField(max_length=120)
+    text = models.TextField(blank=True, default='', max_length=TEXT_MAX)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f"{self.time:%H:%M} {self.title} - {self.event.title}"
+
 class Ticket(models.Model):
     # --- biglietteria ---
     STATUS_VALID = 'valid'

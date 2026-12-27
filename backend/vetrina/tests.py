@@ -375,3 +375,109 @@ class MetaHomeTests(SpaTestBase):
     def test_vetrina_non_ingoiata_dal_catch_all(self):
         response = self.client.get('/api/vetrina/')
         self.assertEqual(response['Content-Type'], 'application/json')
+
+
+class ProgrammaSerataTests(VetrinaTestBase):
+    """Programma della serata: righe dell'evento nella vetrina, scritte dal pannello."""
+
+    URL = '/api/event/{}/program/'
+
+    def put_program(self, user, rows, event=None):
+        event = event or self.festa
+        return self.as_user(user).put(self.URL.format(event.pk), {'program': rows}, format='json')
+
+    def showcase_event_json(self):
+        SiteSettings.objects.update_or_create(pk=1, defaults={'showcase_event': self.festa})
+        cache.clear()
+        return self.api.get('/api/vetrina/').json()['event']
+
+    def test_programma_vuoto_di_default(self):
+        self.assertEqual(self.showcase_event_json()['program'], [])
+
+    def test_scrittura_e_lettura_ordinata_in_vetrina(self):
+        rows = [
+            {'time': '22:00', 'title': 'Si aprono i cancelli', 'text': 'Ingresso con il QR.'},
+            {'time': '01:00', 'title': 'Concorso dei costumi'},
+            {'time': '23:00:00', 'title': 'Primo set', 'text': ''},
+        ]
+        res = self.put_program(self.admin, rows)
+        self.assertEqual(res.status_code, 200, res.content)
+        saved = res.json()['program']
+        self.assertEqual([r['title'] for r in saved], ['Si aprono i cancelli', 'Concorso dei costumi', 'Primo set'])
+        self.assertEqual([r['order'] for r in saved], [0, 1, 2])
+
+        program = self.showcase_event_json()['program']
+        self.assertEqual(program, saved)
+        self.assertEqual([r['time'] for r in program], ['22:00', '01:00', '23:00'])
+        self.assertEqual(set(program[0]), {'id', 'time', 'title', 'text', 'order'})
+        self.assertEqual(program[1]['text'], '')
+
+    def test_la_scrittura_sostituisce_la_lista_e_svuota_la_cache(self):
+        self.put_program(self.admin, [{'time': '22:00', 'title': 'A'}, {'time': '23:00', 'title': 'B'}])
+        self.assertEqual(len(self.showcase_event_json()['program']), 2)
+        # la risposta pubblica è in cache: dopo la modifica deve vedersi subito
+        self.put_program(self.admin, [{'time': '05:00', 'title': 'Chiusura'}])
+        program = self.api.get('/api/vetrina/').json()['event']['program']
+        self.assertEqual([r['title'] for r in program], ['Chiusura'])
+        self.assertEqual(self.festa.program_items.count(), 1)
+        self.put_program(self.admin, [])
+        self.assertEqual(self.api.get('/api/vetrina/').json()['event']['program'], [])
+
+    def test_anteprima_mostra_il_programma(self):
+        bozza = make_event(self.admin, status='DRAFT', title='Bozza')
+        self.put_program(self.admin, [{'time': '21:30', 'title': 'Aperitivo'}], event=bozza)
+        res = self.as_user(self.admin).get(f'/api/vetrina/?anteprima={bozza.pk}')
+        self.assertEqual([r['time'] for r in res.json()['event']['program']], ['21:30'])
+
+    def test_validazione(self):
+        casi = [
+            [{'time': '25:00', 'title': 'Ora sbagliata'}],
+            [{'time': '22:00', 'title': ''}],
+            [{'time': '22:00', 'title': '   '}],
+            [{'title': 'Senza ora'}],
+            [{'time': '22:00', 'title': 'x' * 121}],
+            [{'time': '22:00', 'title': 'Testo lungo', 'text': 'x' * 501}],
+            [{'time': '22:00', 'title': f'Riga {n}'} for n in range(31)],
+        ]
+        for rows in casi:
+            with self.subTest(rows=rows[:1]):
+                res = self.put_program(self.admin, rows)
+                self.assertEqual(res.status_code, 400, res.content)
+        self.assertEqual(self.festa.program_items.count(), 0)
+        res = self.as_user(self.admin).put(self.URL.format(self.festa.pk), {}, format='json')
+        self.assertEqual(res.status_code, 400)
+        res = self.put_program(self.admin, [{'time': '22:00', 'title': f'Riga {n}'} for n in range(30)])
+        self.assertEqual(res.status_code, 200)
+
+    def test_permessi_come_la_modifica_dell_evento(self):
+        rows = [{'time': '22:00', 'title': 'A'}]
+        self.assertIn(APIClient().put(self.URL.format(self.festa.pk), {'program': rows}, format='json').status_code, (401, 403))
+        self.assertIn(self.put_program(self.cliente, rows).status_code, (403, 404))
+
+        ruolo = Role.objects.create(name='Organizzatore proprio')
+        ruolo.permissions.add(AppPermission.objects.get(codename=Perms.EVENTS_EDIT_OWN))
+        org = make_user('org')
+        org.roles.add(ruolo)
+        # l'evento di un altro: niente
+        self.assertIn(self.put_program(org, rows).status_code, (403, 404))
+        # il proprio: sì
+        mio = make_event(org, status='DRAFT', title='Mio')
+        self.assertEqual(self.put_program(org, rows, event=mio).status_code, 200)
+        self.assertEqual(self.festa.program_items.count(), 0)
+
+    def test_evento_concluso_non_si_modifica(self):
+        self.festa.status = 'CONCLUDED'
+        self.festa.save()
+        res = self.put_program(self.admin, [{'time': '22:00', 'title': 'A'}])
+        self.assertEqual(res.status_code, 400)
+
+    def test_solo_put(self):
+        res = self.as_user(self.admin).get(self.URL.format(self.festa.pk))
+        self.assertEqual(res.status_code, 405)
+
+    def test_cancellato_con_l_evento(self):
+        from api.models import EventProgramItem
+        bozza = make_event(self.admin, status='DRAFT', title='Bozza')
+        self.put_program(self.admin, [{'time': '22:00', 'title': 'A'}], event=bozza)
+        bozza.delete()
+        self.assertFalse(EventProgramItem.objects.filter(event_id=bozza.pk).exists())

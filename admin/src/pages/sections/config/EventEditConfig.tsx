@@ -1,6 +1,7 @@
 import InfoIcon from '@mui/icons-material/Info';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 // --- biglietteria ---
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import BarChartIcon from '@mui/icons-material/BarChart';
@@ -9,6 +10,7 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import GeneralInfo from "../GeneralInfo";
 import Ticketing from "../Ticketing";
 import CheckIn from "../CheckIn";
+import ProgramSection from "../ProgramSection";
 // --- biglietteria ---
 import OrdersSection from "../../../biglietteria/sections/OrdersSection";
 import SalesSection from "../../../biglietteria/sections/SalesSection";
@@ -26,6 +28,13 @@ export const EventEditConfig = (user?: any, event?: any) => [
         label: 'Info Generali',
         icon: <InfoIcon />,
         component: GeneralInfo,
+        show: true
+    },
+    {
+        id: 'program',
+        label: 'Programma della serata',
+        icon: <ScheduleIcon />,
+        component: ProgramSection,
         show: true
     },
     {

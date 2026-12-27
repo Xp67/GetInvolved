@@ -54,10 +54,46 @@ pulsanti.
 Breakpoint: **telefono** < 768px, **tablet** 768–1199px, **desktop** ≥ 1200px.
 Si scrive mobile-first.
 
-- **Sito, pagina dell'evento:** telefono = colonna unica, copertina a tutta pagina con
-  il titolo enorme, barra d'acquisto fissa in basso (prezzo + "Compra il biglietto").
-  Tablet = copertina, poi due colonne (info | biglietto). Desktop = colonna dei
-  contenuti (max 68ch) a sinistra, pannello biglietto **sticky** di 380px a destra.
+Le quattro pagine del sito (Evento, Biglietti, Giochi, Chi siamo) seguono
+l'impaginazione approvata nelle tavole di [`docs/tavole/`](tavole/README.md); colori e
+font sono quelli dell'evento (`--v-*`, `--v-heading-font`, `--v-body-font`). In più
+c'è un passo intermedio a **1024px**, dove si aprono le due colonne.
+
+- **Sito, struttura comune** (`client/src/components/SiteMenu.tsx`, `Navbar.tsx`):
+  1. in alto **solo l'accesso, a destra**: "Accedi"; da loggato "Il mio profilo",
+     "Pannello staff" (solo con `is_staff_member`) ed "Esci", sotto i 1200px in un
+     menu compatto. **Niente nome del sito in alto a sinistra**;
+  2. l'**apertura centrata**: una riga di contesto (data e luogo, a cosa serve la
+     pagina) e il titolo grande col font dei titoli; sulla pagina Evento il nome è
+     enorme e sotto c'è il conto alla rovescia;
+  3. il **menu delle sezioni centrato sotto l'apertura**, che **resta fermo in cima**
+     quando si scorre (`position: sticky; top: 0`). Voce attiva sottolineata nel
+     colore d'accento, con `aria-current="page"`. Vale anche sul telefono: **niente
+     più barra del menu in basso**; le voci vanno a capo se serve, bersagli di
+     almeno 44px. Le altre pagine (profilo, accesso, ordine, gioco, classifica
+     completa) hanno solo l'accesso e il menu fermo in cima.
+- **Barre fisse in basso:** solo sul telefono e solo quelle d'acquisto: Evento
+  (prezzo + "Compra il biglietto") e Biglietti (totale + "Vai al pagamento"). La
+  barra "la mia posizione" della classifica completa sta in fondo allo schermo
+  senza scarti, perché in basso non c'è più il menu.
+- **Evento:** apertura con data e luogo, nome enorme, conto alla rovescia (giorni,
+  ore, minuti, aggiornato ogni minuto, senza animazioni; poi "La festa è iniziata" /
+  "è finita"); menu; foto dell'evento (immagine di copertina del tema) in una fascia
+  orizzontale; poi da 1024px due colonne: a sinistra il riquadro d'acquisto
+  **sticky** (fascia, prezzo, "Compra il biglietto", biglietti rimasti) e il luogo con
+  la mappa, a destra "La notte, ora per ora" con descrizione e programma
+  (docs/VETRINA.md). Sul telefono il riquadro lascia il posto alla barra in basso.
+- **Biglietti:** a sinistra le fasce (esaurite sbiadite e barrate, quella in vendita
+  col bordo spesso e le quantità, le prossime tenui), i nomi sui biglietti, il codice
+  PR; a destra il riepilogo dell'ordine come biglietto con la linea perforata,
+  **sticky**, con totale e "Vai al pagamento"; in fondo "Come funziona" e condizioni in
+  due colonne. Telefono e tablet: una colonna.
+- **Giochi:** il cesto della comunità a tutta larghezza, poi da 1024px due colonne: i
+  giochi (giocabile pieno, in arrivo tratteggiato) | classifica con le schede
+  Generale/Amici e premi.
+- **Chi siamo:** testo e foto in due colonne (sul telefono la foto prima), poi "La
+  nostra storia" con la legenda e una riga per anno (anno grande, pallino o rombo,
+  testo, foto a destra) da 1200px; sul telefono e sul tablet linea del tempo verticale.
 - **Pannello:** desktop = barra laterale di 240px; tablet = rail di 72px con icone e
   tooltip; telefono = barra in basso con 4 voci + "Altro". Le tabelle sul telefono
   diventano liste di schede (una riga = una scheda), mai scroll orizzontale per i dati

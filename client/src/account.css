@@ -162,8 +162,9 @@ textarea.acc-field__input { min-height: 96px; resize: vertical; }
 @media (min-width: 768px) {
   .acc-profile { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
   .acc-nav {
-    position: sticky; top: 0; align-self: start;
-    min-height: calc(100vh - 64px);
+    /* sotto il menu delle sezioni, che resta fermo in cima (--menu-h, sito.css) */
+    position: sticky; top: var(--menu-h, 0px); align-self: start;
+    min-height: calc(100vh - var(--menu-h, 0px));
     border-bottom: 0; border-right: 1px solid var(--a-line);
     padding: var(--s-7) var(--s-3);
   }

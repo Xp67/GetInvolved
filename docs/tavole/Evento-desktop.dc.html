@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Evento, desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f3e6d6}a:hover{color:#f07a2a}
+</style>
+</helmet>
+<div style="width: 1440px; min-height: 1500px; background: #0d0607; color: #f3e6d6; font-family: Archivo, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; justify-content: flex-end; padding: 24px 56px 0">
+    <a href="#" style="font-size: 16px; font-weight: 600">Accedi</a>
+  </header>
+  <section style="padding: 32px 56px 48px; text-align: center">
+    <div style="font-size: 18px; color: #c9b3a6">Domenica 31 ottobre 2027, Ex Mattatoio, Torino</div>
+    <h1 style="margin: 16px 0 0; font: 400 180px/0.85 Creepster, cursive">Halloween 2027</h1>
+    <div style="display: flex; justify-content: center; gap: 40px; margin-top: 32px" aria-label="Mancano">
+      <div><div style="font: 800 72px/1 Archivo, sans-serif; font-stretch: 62%">308</div><div style="font-size: 14px; color: #c9b3a6">giorni</div></div>
+      <div><div style="font: 800 72px/1 Archivo, sans-serif; font-stretch: 62%">14</div><div style="font-size: 14px; color: #c9b3a6">ore</div></div>
+      <div><div style="font: 800 72px/1 Archivo, sans-serif; font-stretch: 62%">22</div><div style="font-size: 14px; color: #c9b3a6">minuti</div></div>
+    </div>
+  </section>
+  <nav aria-label="Sezioni" style="display: flex; justify-content: center; gap: 40px; padding-top: 24px; border-top: 1px solid #3a1d22; position: sticky; top: 0; z-index: 5; background: #0d0607; padding-bottom: 24px; border-bottom: 1px solid #3a1d22">
+    <a href="#" aria-current="page" style="font-weight: 800; font-size: 17px; text-decoration: underline; text-decoration-color: #f07a2a; text-decoration-thickness: 3px; text-underline-offset: 8px">Evento</a>
+    <a href="#" style="font-weight: 600; font-size: 17px; text-decoration: none; color: #c9b3a6">Biglietti</a>
+    <a href="#" style="font-weight: 600; font-size: 17px; text-decoration: none; color: #c9b3a6">Giochi</a>
+    <a href="#" style="font-weight: 600; font-size: 17px; text-decoration: none; color: #c9b3a6">Chi siamo</a>
+  </nav>
+  <div data-picture-slot style="height: 300px; background: #2a1216; display: grid; place-items: center; color: #b79b8c; font-size: 14px">Copertina dell'evento (fascia orizzontale)</div>
+  <div style="display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 72px; padding: 64px 56px 72px">
+    <aside style="display: flex; flex-direction: column; gap: 20px; align-self: start; position: sticky; top: 24px">
+      <div style="background: #1c0d10; border: 1px solid #3a1d22; border-radius: 10px; padding: 28px">
+        <div style="font-size: 15px; color: #c9b3a6">Early bird, in vendita ora</div>
+        <div style="font: 400 64px/1 Creepster, cursive; color: #f07a2a; margin: 8px 0 18px">15,00 €</div>
+        <a href="#" style="display: block; text-align: center; background: #f07a2a; color: #1b0a00; font-weight: 800; font-size: 18px; padding: 18px; border-radius: 4px; text-decoration: none">Compra il biglietto</a>
+        <div style="font-size: 14px; color: #c9b3a6; margin-top: 12px">Restano 38 biglietti</div>
+      </div>
+      <div style="font-size: 16px; line-height: 1.5"><strong>Ex Mattatoio</strong><br>Via dei Morti 13, Torino<br><a href="#">Apri la mappa</a></div>
+    </aside>
+    <div>
+      <h2 style="margin: 0 0 8px; font: 400 44px/1 Creepster, cursive; color: #f07a2a">La notte, ora per ora</h2>
+      <p style="margin: 0 0 32px; font-size: 18px; line-height: 1.6; max-width: 60ch">Una notte intera dentro un vecchio mattatoio: tre sale, due palchi, un labirinto di nebbia.</p>
+      <ol style="list-style: none; margin: 0; padding: 0; border-left: 2px solid #3a1d22">
+        <li style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 0 0 32px 28px"><span style="font: 800 34px/1 Archivo, sans-serif; font-stretch: 62%">22:00</span><span style="font-size: 18px; line-height: 1.5"><strong>Si aprono i cancelli.</strong> Ingresso con il QR, guardaroba nel deposito.</span></li>
+        <li style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 0 0 32px 28px"><span style="font: 800 34px/1 Archivo, sans-serif; font-stretch: 62%">23:00</span><span style="font-size: 18px; line-height: 1.5"><strong>[Primo set sul palco principale]</strong> e apertura del labirinto di nebbia.</span></li>
+        <li style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 0 0 32px 28px"><span style="font: 800 34px/1 Archivo, sans-serif; font-stretch: 62%">01:00</span><span style="font-size: 18px; line-height: 1.5"><strong>Concorso dei costumi.</strong> Premi per chi ha giocato e per il costume più spaventoso.</span></li>
+        <li style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 0 0 0 28px"><span style="font: 800 34px/1 Archivo, sans-serif; font-stretch: 62%">05:00</span><span style="font-size: 18px; line-height: 1.5"><strong>Chiusura.</strong> Lunedì 1 novembre è festa.</span></li>
+      </ol>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

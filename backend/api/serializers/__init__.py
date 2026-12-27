@@ -14,6 +14,7 @@ from .ticket_serializers import (
     TicketSerializer,
 )
 from .event_serializers import EventSerializer
+from .program_serializers import EventProgramItemSerializer, EventProgramSerializer
 
 __all__ = [
     'AppPermissionSerializer',
@@ -26,4 +27,6 @@ __all__ = [
     'TicketCategorySerializer',
     'TicketSerializer',
     'EventSerializer',
+    'EventProgramItemSerializer',
+    'EventProgramSerializer',
 ]

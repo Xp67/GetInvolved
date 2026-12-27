@@ -120,7 +120,7 @@ I campi grafici che `Event` aveva già restano dove sono, così la pagina
 Senza evento in vetrina (o non più visibile): `{"event": null, "theme": null,
 "preview": false}`. URL delle immagini relativi (valgono per tutti i domini
 dell'istanza). Risposta in cache di Django per `VETRINA_CACHE_SECONDS` (default
-30), svuotata a ogni salvataggio di evento, fasce, allestimento o impostazioni;
+30), svuotata a ogni salvataggio di evento, fasce, programma, allestimento o impostazioni;
 `Cache-Control: public, max-age=15`.
 
 `?anteprima=<id>`: lo stesso per un evento qualsiasi (anche in bozza),
@@ -143,6 +143,44 @@ JSON o multipart (per le immagini). Campi: i colori sopra più
 `background_color` (scritto su `Event`), `heading_font`, `body_font`, `background_image`,
 `og_image`; `remove_background_image` / `remove_og_image` a `true` per
 toglierle. `hero_image`, `poster_image`, `logo` in sola lettura.
+
+### Programma della serata: `PUT /api/event/<id>/program/`
+
+Gli orari della notte ("La notte, ora per ora" sulla pagina Evento). Modello
+`api.EventProgramItem` collegato a `Event` (`related_name="program_items"`,
+cancellato con l'evento): `time` (ora), `title` (max 120, obbligatorio), `text`
+(facoltativo, max 500), `order`; ordinamento `order`, poi `id`. Un modello e non
+un JSONField: id stabili, validazione dei campi di Django, ordinamento e
+cascata gratis, niente schema JSON da controllare a mano.
+
+Lettura: campo `program` (sola lettura) dell'evento in `EventSerializer`,
+quindi anche in `GET /api/vetrina/` (con e senza `?anteprima=`) e in
+`GET /api/event/<id>/`:
+
+```json
+"program": [
+  {"id": 7, "time": "22:00", "title": "Si aprono i cancelli", "text": "Ingresso con il QR.", "order": 0},
+  {"id": 8, "time": "23:00", "title": "Primo set", "text": "", "order": 1}
+]
+```
+
+`time` è sempre `HH:MM` (24 ore, senza secondi); lista vuota se non c'è
+programma: il sito mostra allora solo la descrizione.
+
+Scrittura: `PUT /api/event/<id>/program/` con `{"program": [{"time": "22:00",
+"title": "...", "text": "..."}, ...]}` riscrive l'intera lista in una
+transazione, nell'ordine inviato (`order` = posizione; `id` e `order` in
+ingresso sono ignorati). `time` accetta `HH:MM` o `HH:MM:SS`; al massimo 30
+righe; `{"program": []}` svuota. Errori 400 per riga
+(`{"program": [{}, {"title": ["..."]}]}`). Stessi permessi della modifica
+dell'evento (`events.edit_own` sul proprio, `events.edit_all`, Super Admin;
+altrimenti 404/403); evento concluso o archiviato: 400. Solo `PUT` (`GET` 405).
+Svuota la cache della vetrina.
+
+Pannello: editor dell'evento, sezione "Programma della serata"
+(`admin/src/pages/sections/ProgramSection.tsx`, logica in
+`admin/src/eventi/program.ts`): righe ora / titolo / testo, aggiungi, sposta su
+e giù, elimina, "Salva il programma" (attivo solo con modifiche).
 
 ## Sito pubblico
 

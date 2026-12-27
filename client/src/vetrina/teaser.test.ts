@@ -17,7 +17,7 @@ describe('teaserFromOffer', () => {
             cat({ id: 2, name: 'Early bird', price_cents: 1500, remaining: 3 }),
             cat({ id: 3, name: 'Privé', price_cents: 5000, tier_group: '' }),
         ]));
-        expect(t).toEqual({ kind: 'on-sale', tierName: 'Early bird', priceFrom: expect.stringContaining('15,00'), lastFew: true });
+        expect(t).toEqual({ kind: 'on-sale', tierName: 'Early bird', priceFrom: expect.stringContaining('15,00'), lastFew: true, remaining: 3 });
     });
     it('vendite chiuse, esaurito, non ancora aperto', () => {
         expect(teaserFromOffer(offer([cat({})], { sales_open: false })).kind).toBe('closed');

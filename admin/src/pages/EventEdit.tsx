@@ -84,6 +84,7 @@ function EventEdit() {
                         ) : ActiveComponent ? (
                             <ActiveComponent
                                 event={editor.event}
+                                onEventChanged={editor.fetchEvent}
                                 user={editor.user}
                                 title={editor.title}
                                 setTitle={editor.setTitle}

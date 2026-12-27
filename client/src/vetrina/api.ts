@@ -4,6 +4,15 @@
 import api from '../api';
 import type { ShowcaseTheme } from './theme';
 
+/** Una riga del programma della serata (ora "HH:MM" di Roma). */
+export interface ProgramItem {
+    id?: number;
+    time: string;
+    title: string;
+    text: string;
+    order?: number;
+}
+
 export interface ShowcaseEvent {
     id: number;
     title: string;
@@ -15,6 +24,8 @@ export interface ShowcaseEvent {
     status: string;
     organizer_name?: string;
     ticket_clauses?: string;
+    /** Il programma della serata, in ordine; vuoto se non c'è. */
+    program?: ProgramItem[];
     [key: string]: unknown;
 }
 

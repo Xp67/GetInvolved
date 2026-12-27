@@ -15,6 +15,8 @@ export interface VoceCatalogo {
     stato: StatoGioco;
     /** La pagina del gioco (file statici sulla stessa origine del sito), solo se giocabile. */
     percorso: string | null;
+    /** L'immagine della scheda (orizzontale), se c'è; senza, la scheda mostra il nome. */
+    immagine?: string | null;
 }
 
 export const CATALOGO: readonly VoceCatalogo[] = [

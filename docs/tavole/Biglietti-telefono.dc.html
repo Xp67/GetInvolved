@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Biglietti, telefono</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f3e6d6}a:hover{color:#f07a2a}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1700px; background: #0d0607; color: #f3e6d6; font-family: Archivo, sans-serif; position: relative; display: flex; flex-direction: column">
+  <header style="display: flex; justify-content: flex-end; padding: 14px 20px 0">
+    <a href="#" style="font-size: 15px; font-weight: 600">Accedi</a>
+  </header>
+  <section style="padding: 12px 20px 24px; text-align: center">
+    <div style="font-size: 14px; color: #c9b3a6">Halloween 2027, domenica 31 ottobre</div>
+    <h1 style="margin: 8px 0 0; font: 400 72px/0.85 Creepster, cursive">Biglietti</h1>
+  </section>
+  <nav aria-label="Sezioni" style="display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid #3a1d22; border-bottom: 1px solid #3a1d22; position: sticky; top: 0; z-index: 5; background: #0d0607">
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; padding: 8px 0">Evento</a>
+    <a href="#" aria-current="page" style="font-weight: 800; font-size: 15px; text-decoration: underline; text-decoration-color: #f07a2a; text-decoration-thickness: 3px; text-underline-offset: 6px; padding: 8px 0">Biglietti</a>
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; padding: 8px 0">Giochi</a>
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; padding: 8px 0">Chi siamo</a>
+  </nav>
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="padding: 16px; border: 1px solid #3a1d22; border-radius: 10px; opacity: 0.55; display: flex; justify-content: space-between"><span><strong style="text-decoration: line-through">Super early</strong><br><span style="font-size: 13px; color: #c9b3a6">Esaurita</span></span><span style="font: 800 22px/1 Archivo, sans-serif; font-stretch: 62%">10,00 €</span></div>
+    <div style="padding: 16px; border: 2px solid #f07a2a; border-radius: 10px; background: #1c0d10; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between"><span><strong style="font-size: 17px">Early bird</strong><br><span style="font-size: 13px; color: #f07a2a">In vendita, restano 38</span></span><span style="font: 800 24px/1 Archivo, sans-serif; font-stretch: 62%">15,00 €</span></div>
+      <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end"><button type="button" aria-label="Uno in meno" style="width: 48px; height: 48px; border-radius: 4px; border: 1px solid #5a2a30; background: none; color: #f3e6d6; font-size: 22px">−</button><span style="font-size: 20px; font-weight: 700; width: 24px; text-align: center">2</span><button type="button" aria-label="Uno in più" style="width: 48px; height: 48px; border-radius: 4px; border: 1px solid #5a2a30; background: none; color: #f3e6d6; font-size: 22px">+</button></div>
+    </div>
+    <div style="padding: 16px; border: 1px solid #3a1d22; border-radius: 10px; display: flex; justify-content: space-between"><span><strong>Prevendita</strong><br><span style="font-size: 13px; color: #c9b3a6">Dopo l'early bird</span></span><span style="font: 800 22px/1 Archivo, sans-serif; font-stretch: 62%; color: #c9b3a6">20,00 €</span></div>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; margin-top: 8px">Nome sul biglietto 1<input value="Marta Rossi" style="height: 48px; border-radius: 4px; border: 1px solid #5a2a30; background: #140a0c; color: #f3e6d6; padding: 0 12px; font-size: 16px"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Nome sul biglietto 2<input placeholder="Nome e cognome" style="height: 48px; border-radius: 4px; border: 1px solid #5a2a30; background: #140a0c; color: #f3e6d6; padding: 0 12px; font-size: 16px"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Codice PR<input value="GIULIA10" style="height: 48px; border-radius: 4px; border: 1px solid #5a2a30; background: #140a0c; color: #f3e6d6; padding: 0 12px; font-size: 16px"></label>
+  </div>
+  <section style="padding: 32px 20px 0">
+    <h2 style="margin: 0 0 12px; font: 400 30px/1 Creepster, cursive; color: #f07a2a">Come funziona</h2>
+    <ol style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.6; display: flex; flex-direction: column; gap: 6px">
+      <li>Scegli fascia, quantità e nomi.</li>
+      <li>Paghi con carta, Apple Pay o Google Pay.</li>
+      <li>Ricevi i biglietti per email, in PDF e su Wallet.</li>
+      <li>All'ingresso mostri il QR.</li>
+    </ol>
+  </section>
+  <section style="padding: 28px 20px 140px">
+    <h2 style="margin: 0 0 12px; font: 400 30px/1 Creepster, cursive; color: #f07a2a">Condizioni e rimborsi</h2>
+    <p style="margin: 0; font-size: 15px; line-height: 1.6">[Condizioni di vendita, cambio nome e rimborsi.]</p>
+  </section>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #1c0d10; border-top: 2px dashed #5a2a30">
+    <div style="flex: none"><div style="font-size: 12px; color: #c9b3a6">Totale, 2 biglietti</div><div style="font: 400 30px/1 Creepster, cursive; color: #f07a2a">27,00 €</div></div>
+    <a href="#" style="flex: 1; text-align: center; background: #f07a2a; color: #1b0a00; font-weight: 800; font-size: 16px; padding: 15px; border-radius: 4px; text-decoration: none">Vai al pagamento</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

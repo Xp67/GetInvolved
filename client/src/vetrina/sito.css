@@ -14,47 +14,23 @@ html body {
 .gi-shell { display: flex; flex-direction: column; min-height: 100vh; background: var(--v-bg, transparent); }
 .gi-shell > main { flex: 1; }
 
-/* barra di navigazione: in alto nome e account (e da 768px le 4 voci) */
+/* in alto solo l'accesso, a destra (niente nome del sito, niente menu: vedi SiteMenu.tsx) */
 .gi-nav {
-    position: sticky;
-    top: 0;
-    z-index: 25;
+    position: relative;
+    z-index: 26;
     background: var(--v-bg, var(--p-surface));
     color: var(--v-text, var(--p-ink));
-    border-bottom: 1px solid var(--v-border, var(--p-line));
     font-family: var(--v-body-font, var(--font-sans));
 }
 .gi-nav__in {
     display: flex;
     align-items: center;
-    gap: var(--s-4);
-    max-width: 1280px;
-    height: 56px;
+    justify-content: flex-end;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: 0 var(--s-4);
+    padding: var(--s-2) var(--s-4) 0;
     box-sizing: border-box;
 }
-.gi-nav__brand {
-    flex: 1 1 auto;
-    min-width: 0;
-    color: inherit;
-    text-decoration: none;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-}
-.gi-nav__logo { height: 32px; width: auto; max-width: 96px; object-fit: contain; flex-shrink: 0; }
-.gi-nav__nome {
-    font-family: var(--v-heading-font, var(--font-sans));
-    font-weight: 700;
-    font-size: var(--t-20);
-    line-height: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.gi-nav__sezioni { display: none; }
 .gi-nav__account { flex-shrink: 0; margin-left: auto; }
 .gi-nav__menu { position: relative; }
 .gi-nav__links { list-style: none; margin: 0; padding: 0; }
@@ -64,6 +40,7 @@ html body {
     position: absolute;
     right: 0;
     top: calc(100% + var(--s-2));
+    z-index: 40;
     min-width: 200px;
     padding: var(--s-2);
     flex-direction: column;
@@ -86,7 +63,7 @@ html body {
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: var(--t-14);
+    font-size: var(--t-16);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
@@ -94,96 +71,131 @@ html body {
 }
 .gi-nav__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .gi-nav__link[aria-current="page"] { text-decoration: underline; text-underline-offset: 3px; }
-.gi-nav__link--forte {
-    background: var(--v-primary, var(--p-cobalt));
-    color: var(--v-on-primary, var(--p-cobalt-ink));
-}
-.gi-nav__link--forte:hover { text-decoration: none; filter: brightness(1.08); }
+/* "Accedi": un link, come nelle tavole; si allinea al margine destro dei contenuti */
+.gi-nav__link--forte { margin-right: calc(-1 * var(--s-3)); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
+.gi-nav__link--forte:hover { text-decoration-color: var(--v-primary, currentColor); }
+.gi-nav :focus-visible, .gi-menu :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* le 4 voci in alto (da tablet): voce attiva con una barra spessa nel colore dell'evento */
-.gi-nav__voci { list-style: none; margin: 0; padding: 0; display: flex; height: 100%; }
-.gi-nav__voci li { display: flex; }
-.gi-nav__voce {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 var(--s-3);
-    color: inherit;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: var(--t-16);
-    white-space: nowrap;
-}
-.gi-nav__voce::after {
-    content: "";
-    position: absolute;
-    left: var(--s-3);
-    right: var(--s-3);
-    bottom: 0;
-    height: 4px;
-    border-radius: 2px 2px 0 0;
-    background: transparent;
-}
-.gi-nav__voce:hover::after { background: var(--v-border, var(--p-line)); }
-.gi-nav__voce[aria-current="page"] { font-weight: 750; }
-.gi-nav__voce[aria-current="page"]::after { background: var(--v-primary, var(--p-cobalt)); }
-.gi-nav :focus-visible, .gi-tabbar :focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
-/* telefono: le 4 voci nella barra fissa in basso */
-.gi-tabbar {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 25;
-    background: var(--v-surface, var(--p-surface));
-    color: var(--v-on-surface, var(--p-ink));
-    border-top: 1px solid var(--v-border, var(--p-line));
-    padding-bottom: env(safe-area-inset-bottom);
-    font-family: var(--v-body-font, var(--font-sans));
-}
-.gi-tabbar__voci { list-style: none; margin: 0; padding: 0 var(--s-1); display: grid; grid-template-columns: repeat(4, 1fr); }
-.gi-tabbar__voce {
+/* apertura centrata: riga di contesto e titolo grande col font dei titoli */
+.gi-apertura {
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: var(--s-3) var(--s-4) var(--s-6);
+    text-align: center;
+    color: var(--v-text, var(--p-ink));
+}
+.gi-apertura__contesto {
+    margin: 0;
+    max-width: 72ch;
+    font-size: var(--t-14);
+    line-height: 1.4;
+    color: var(--v-text-muted, var(--p-ink-2));
+    font-variant-numeric: var(--v-body-numeric, tabular-nums);
+}
+.gi-apertura .gi-apertura__titolo {
+    margin: var(--s-2) 0 0;
+    max-width: 100%;
+    font-family: var(--v-heading-font, var(--font-sans));
+    font-size: clamp(3rem, 15vw, 4.5rem);
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+.gi-apertura--evento .gi-apertura__titolo { font-size: clamp(3rem, 17vw, 4.25rem); }
+.gi-apertura__logo { max-height: 48px; max-width: 160px; object-fit: contain; margin-bottom: var(--s-3); }
+
+/* il menu delle sezioni: sotto l'apertura, poi fermo in cima scorrendo.
+   --menu-h: la sua altezza (una riga di voci), per ciò che resta fermo sotto di lui */
+:root { --menu-h: 54px; }
+.gi-menu {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    background: var(--v-bg, var(--p-surface));
+    color: var(--v-text, var(--p-ink));
+    border-top: 1px solid var(--v-border, var(--p-line));
+    border-bottom: 1px solid var(--v-border, var(--p-line));
+    font-family: var(--v-body-font, var(--font-sans));
+}
+.gi-menu__voci {
+    list-style: none;
+    margin: 0 auto;
+    padding: var(--s-1) var(--s-4);
+    display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 2px;
-    height: 64px;
+    gap: 0 var(--s-5);
+}
+.gi-menu__voci li { display: flex; }
+.gi-menu__voce {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--s-1);
     color: var(--v-text-muted, var(--p-ink-2));
     text-decoration: none;
-    font-size: var(--t-12);
+    font-size: var(--t-16);
     font-weight: 600;
-    border-radius: var(--r-control);
+    white-space: nowrap;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 3px;
 }
-.gi-tabbar__icona {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 30px;
-    border-radius: var(--r-pill);
+.gi-menu__voce:hover { color: var(--v-text, var(--p-ink)); text-decoration-line: underline; text-decoration-color: var(--v-border, var(--p-line)); }
+.gi-menu__voce[aria-current="page"] {
+    color: var(--v-text, var(--p-ink));
+    font-weight: 800;
+    text-decoration-line: underline;
+    text-decoration-color: var(--v-accent, var(--v-primary, currentColor));
 }
-.gi-tabbar__voce[aria-current="page"] { color: var(--v-on-surface, var(--p-ink)); font-weight: 750; }
-.gi-tabbar__voce[aria-current="page"] .gi-tabbar__icona {
-    background: var(--v-primary, var(--p-cobalt));
-    color: var(--v-on-primary, var(--p-cobalt-ink));
+
+/* barra d'acquisto fissa in basso, solo sul telefono (Evento e Biglietti) */
+.gi-barra-acquisto {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 24;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom));
+    background: var(--v-surface, var(--p-surface));
+    color: var(--v-on-surface, var(--p-ink));
+    border-top: 1px solid var(--v-border, var(--p-line));
+    font-family: var(--v-body-font, var(--font-sans));
 }
-.gi-shell--menu { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-.gi-shell--menu .vetrina { --tab-h: 64px; }
+.gi-barra-acquisto--strappo { border-top: 2px dashed var(--v-border, var(--p-line)); }
+.gi-barra-acquisto__testo { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.gi-barra-acquisto__etichetta { font-size: var(--t-12); color: var(--v-text-muted, var(--p-ink-2)); }
+.gi-barra-acquisto__prezzo {
+    font-family: var(--v-heading-font, var(--font-sans));
+    font-size: var(--t-25);
+    line-height: 1.05;
+    font-weight: 700;
+    font-variant-numeric: var(--v-body-numeric, tabular-nums);
+}
+.gi-barra-acquisto__azione { flex: 1; min-width: 0; }
+/* lo spazio per la barra in fondo alla pagina, così il piè di pagina resta leggibile */
+.gi-con-barra { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+
 .gi-attesa { padding: var(--s-9) var(--s-4); opacity: 0.7; }
 
 @media (min-width: 768px) {
-    .gi-nav__in { height: 64px; padding: 0 var(--s-7); gap: var(--s-5); }
-    .gi-nav__brand { flex: 0 1 auto; }
-    .gi-nav__sezioni { display: block; height: 100%; }
-    .gi-nav__link { font-size: var(--t-16); }
-    .gi-tabbar { display: none; }
-    .gi-shell--menu { padding-bottom: 0; }
-    .gi-shell--menu .vetrina { --tab-h: 0px; --nav-h: 64px; }
+    :root { --menu-h: 70px; }
+    .gi-nav__in { padding: var(--s-5) var(--s-7) 0; }
+    .gi-apertura { padding: var(--s-5) var(--s-7) var(--s-8); }
+    .gi-apertura__contesto { font-size: var(--t-16); }
+    .gi-apertura .gi-apertura__titolo { margin-top: var(--s-3); font-size: clamp(4.5rem, 11vw, 8.75rem); line-height: 0.85; }
+    .gi-apertura--evento .gi-apertura__titolo { font-size: clamp(5rem, 12.5vw, 11.25rem); }
+    .gi-menu__voci { padding: var(--s-3) var(--s-7); gap: 0 var(--s-8); }
+    .gi-menu__voce { font-size: var(--t-16); text-underline-offset: 8px; }
+    .gi-barra-acquisto { display: none; }
+    .gi-con-barra { padding-bottom: 0; }
 }
 @media (min-width: 1200px) {
-    .gi-nav__in { padding: 0 var(--s-9); gap: var(--s-7); }
-    .gi-nav__voce { padding: 0 var(--s-4); }
-    .gi-nav__voce::after { left: var(--s-4); right: var(--s-4); }
+    .gi-nav__in { padding: var(--s-6) var(--s-9) 0; }
+    .gi-apertura { padding: var(--s-5) var(--s-9) var(--s-8); }
+    .gi-apertura__contesto { font-size: var(--t-20); }
+    .gi-menu__voci { gap: 0 var(--s-9); }
     .gi-nav__toggle { display: none; }
     .gi-nav__links, .gi-nav__links--aperto {
         display: flex;

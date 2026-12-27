@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    Divider, IconButton, Skeleton, Stack, TextField, Typography,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+    IconButton, Skeleton, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -240,152 +240,196 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
     }
 
     const canBuyAnything = offer.sales_open && offer.categories.some(isBuyable);
+    const chosen = sortedCats.filter((c) => (sel.quantities[c.id] ?? 0) > 0);
+    const prValid = prPreview?.valid ? prPreview : null;
+    const submitLabel = submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti' : 'Vai al pagamento';
+    const ticketsLabel = `${total} ${total === 1 ? 'biglietto' : 'biglietti'}`;
 
+    // Impaginazione (docs/tavole/Biglietti-*.dc.html): a sinistra fasce, nomi e codice PR;
+    // a destra il riepilogo come un biglietto con la linea perforata, fermo scorrendo.
+    // Sul telefono il pulsante del riepilogo lascia il posto alla barra fissa in basso
+    // (totale + "Vai al pagamento"), che invia lo stesso modulo.
     return (
-        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }} aria-label="Acquisto biglietti">
-            {restored && total > 0 && (
-                <Alert severity="info" onClose={() => setRestored(false)} sx={{ mb: 2 }}>
-                    Abbiamo ritrovato la tua selezione. Controlla e continua.
-                </Alert>
-            )}
-            {!offer.sales_open && <Alert severity="info" sx={{ mb: 2 }}>Le vendite per questo evento sono chiuse.</Alert>}
-            {offer.sales_open && offer.sold_out && <Alert severity="warning" sx={{ mb: 2 }}>Sold out: i biglietti sono finiti.</Alert>}
+        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }} aria-label="Acquisto biglietti"
+            className={`tp${canBuyAnything ? ' tp--barra' : ''}`}>
+            <div className="tp-scelta">
+                <h2 className="vetrina-sottotitolo tp-titolo">Scegli i biglietti</h2>
+                {restored && total > 0 && (
+                    <Alert severity="info" onClose={() => setRestored(false)}>
+                        Abbiamo ritrovato la tua selezione. Controlla e continua.
+                    </Alert>
+                )}
+                {!offer.sales_open && <Alert severity="info">Le vendite per questo evento sono chiuse.</Alert>}
+                {offer.sales_open && offer.sold_out && <Alert severity="warning">Sold out: i biglietti sono finiti.</Alert>}
 
-            <Stack spacing={1.5} component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-                {sortedCats.map((cat) => (
-                    <CategoryRow
-                        key={cat.id}
-                        cat={cat}
-                        qty={sel.quantities[cat.id] ?? 0}
-                        max={maxSelectable(cat, sel, offer)}
-                        currency={config?.currency}
-                        onChange={(d) => changeQty(cat, d)}
-                    />
-                ))}
-            </Stack>
-
-            {canBuyAnything && offer.max_tickets_per_order > 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-                    Massimo {offer.max_tickets_per_order} biglietti per ordine.
-                </Typography>
-            )}
-
-            {total > 0 && (
-                <Box sx={{ mt: 3 }}>
-                    <Typography variant="subtitle1" component="h3" fontWeight={700}>Titolari dei biglietti</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                        Ogni biglietto è nominativo: scrivi nome e cognome di chi entrerà.
-                    </Typography>
-                    <Stack spacing={2}>
-                        {sortedCats.filter((c) => (sel.quantities[c.id] ?? 0) > 0).flatMap((c) =>
-                            Array.from({ length: sel.quantities[c.id] }, (_, i) => {
-                                const k = nameKey(c.id, i);
-                                return (
-                                    <TextField
-                                        key={k}
-                                        id={`holder-${c.id}-${i}`}
-                                        label={`Biglietto ${i + 1} · ${c.name}`}
-                                        placeholder="Nome e cognome"
-                                        value={sel.names[c.id]?.[i] ?? ''}
-                                        onChange={(e) => {
-                                            setSel((s) => setHolderName(s, c.id, i, e.target.value));
-                                            if (errors.names[k]) setErrors((er) => { const n = { ...er.names }; delete n[k]; return { ...er, names: n }; });
-                                        }}
-                                        error={!!errors.names[k]}
-                                        helperText={errors.names[k]}
-                                        required
-                                        fullWidth
-                                        autoComplete={i === 0 ? 'name' : 'off'}
-                                        slotProps={{ htmlInput: { maxLength: HOLDER_NAME_MAX + 10 } }}
-                                    />
-                                );
-                            }))}
-                    </Stack>
-                </Box>
-            )}
-
-            {canBuyAnything && (
-                <Box sx={{ mt: 3 }}>
-                    <TextField
-                        id="codice-pr"
-                        label="Codice PR (facoltativo)"
-                        value={sel.codicePr}
-                        onChange={(e) => { setSel((s) => ({ ...s, codicePr: e.target.value.toUpperCase() })); setPrError(''); }}
-                        fullWidth
-                        error={!!prError || prPreview?.valid === false}
-                        helperText={prHelper(prError, prPreview, prChecking, sel.codicePr)}
-                        slotProps={{
-                            htmlInput: { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false, maxLength: 40 },
-                            input: { startAdornment: <LocalOfferOutlinedIcon sx={{ mr: 1, color: 'text.secondary' }} aria-hidden /> },
-                        }}
-                    />
-                </Box>
-            )}
-
-            {total > 0 && (
-                <Box sx={{ mt: 3 }}>
-                    <Divider sx={{ mb: 2 }} />
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                        <Typography fontWeight={700}>{total} {total === 1 ? 'biglietto' : 'biglietti'}</Typography>
-                        <Typography variant="h6" component="p" fontWeight={700}>{formatCents(subtotal, config?.currency)}</Typography>
-                    </Box>
-                    {prPreview?.valid && (
-                        <Typography variant="body2" color="success.main">
-                            Sconto {prPreview.discount.label} applicato al passo successivo.
-                        </Typography>
-                    )}
-                </Box>
-            )}
-
-            {errors.general && <Alert severity="warning" sx={{ mt: 2 }}>{errors.general}</Alert>}
-            {problem && (
-                <Alert severity={problem.status === 409 ? 'warning' : 'error'} sx={{ mt: 2 }} ref={problemRef} tabIndex={-1} role="alert">
-                    {problem.message}
-                    {OFFER_STALE_CODES.has(problem.code) && ' Abbiamo aggiornato la disponibilità qui sopra.'}
-                    {problem.code === 'too_many_pending' && (
-                        <PendingOrdersNotice
-                            orderIds={pendingOrderIds(problem.data)}
-                            onAllClosed={() => { setProblem(null); loadOffer(); }}
+                <ul className="tp-fasce">
+                    {sortedCats.map((cat) => (
+                        <CategoryRow
+                            key={cat.id}
+                            cat={cat}
+                            qty={sel.quantities[cat.id] ?? 0}
+                            max={maxSelectable(cat, sel, offer)}
+                            currency={config?.currency}
+                            onChange={(d) => changeQty(cat, d)}
                         />
+                    ))}
+                </ul>
+
+                {canBuyAnything && offer.max_tickets_per_order > 0 && (
+                    <p className="tp-nota">Massimo {offer.max_tickets_per_order} biglietti per ordine.</p>
+                )}
+
+                {total > 0 && (
+                    <div className="tp-nomi">
+                        <h3 className="tp-sottotitolo">Nomi sui biglietti</h3>
+                        <p className="tp-nota">Ogni biglietto è nominativo: scrivi nome e cognome di chi entrerà.</p>
+                        <div className="tp-nomi__campi">
+                            {chosen.flatMap((c) =>
+                                Array.from({ length: sel.quantities[c.id] }, (_, i) => {
+                                    const k = nameKey(c.id, i);
+                                    return (
+                                        <TextField
+                                            key={k}
+                                            id={`holder-${c.id}-${i}`}
+                                            label={`Biglietto ${i + 1} · ${c.name}`}
+                                            placeholder="Nome e cognome"
+                                            value={sel.names[c.id]?.[i] ?? ''}
+                                            onChange={(e) => {
+                                                setSel((s) => setHolderName(s, c.id, i, e.target.value));
+                                                if (errors.names[k]) setErrors((er) => { const n = { ...er.names }; delete n[k]; return { ...er, names: n }; });
+                                            }}
+                                            error={!!errors.names[k]}
+                                            helperText={errors.names[k]}
+                                            required
+                                            fullWidth
+                                            autoComplete={i === 0 ? 'name' : 'off'}
+                                            slotProps={{ htmlInput: { maxLength: HOLDER_NAME_MAX + 10 } }}
+                                        />
+                                    );
+                                }))}
+                        </div>
+                    </div>
+                )}
+
+                {canBuyAnything && (
+                    <div className="tp-pr">
+                        <TextField
+                            id="codice-pr"
+                            label="Codice PR (facoltativo)"
+                            value={sel.codicePr}
+                            onChange={(e) => { setSel((s) => ({ ...s, codicePr: e.target.value.toUpperCase() })); setPrError(''); }}
+                            fullWidth
+                            error={!!prError || prPreview?.valid === false}
+                            helperText={prHelper(prError, prPreview, prChecking, sel.codicePr)}
+                            slotProps={{
+                                htmlInput: { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false, maxLength: 40 },
+                                input: { startAdornment: <LocalOfferOutlinedIcon sx={{ mr: 1, color: 'text.secondary' }} aria-hidden /> },
+                            }}
+                        />
+                    </div>
+                )}
+            </div>
+
+            <aside className="tp-ordine gi-stub" aria-labelledby="tp-ordine-titolo">
+                <div className="gi-stub__main tp-ordine__righe">
+                    <h2 id="tp-ordine-titolo" className="tp-ordine__titolo">Il tuo ordine</h2>
+                    {chosen.length === 0 ? (
+                        <p className="tp-nota">Nessun biglietto scelto: aggiungine uno dalle fasce.</p>
+                    ) : (
+                        <ul className="tp-ordine__lista">
+                            {chosen.map((c) => (
+                                <li key={c.id}>
+                                    <span>{sel.quantities[c.id]} × {c.name}</span>
+                                    <span>{formatCents(sel.quantities[c.id] * c.price_cents, config?.currency)}</span>
+                                </li>
+                            ))}
+                            {prValid && (
+                                <li className="tp-ordine__sconto">
+                                    <span>Codice {sel.codicePr.trim().toUpperCase()}</span>
+                                    <span>sconto {prValid.discount.label}</span>
+                                </li>
+                            )}
+                        </ul>
                     )}
-                </Alert>
-            )}
+                </div>
+                <div className="gi-stub__tear" aria-hidden="true"></div>
+                <div className="gi-stub__foot tp-ordine__piede">
+                    <p className="tp-ordine__totale">
+                        <span>{prValid ? 'Totale prima dello sconto' : 'Totale'}</span>
+                        <strong>{formatCents(subtotal, config?.currency)}</strong>
+                    </p>
+                    {prValid && <p className="tp-nota">Lo sconto si applica al passo successivo, prima di pagare.</p>}
+
+                    {errors.general && <Alert severity="warning">{errors.general}</Alert>}
+                    {problem && (
+                        <Alert severity={problem.status === 409 ? 'warning' : 'error'} ref={problemRef} tabIndex={-1} role="alert">
+                            {problem.message}
+                            {OFFER_STALE_CODES.has(problem.code) && ' Abbiamo aggiornato la disponibilità qui sopra.'}
+                            {problem.code === 'too_many_pending' && (
+                                <PendingOrdersNotice
+                                    orderIds={pendingOrderIds(problem.data)}
+                                    onAllClosed={() => { setProblem(null); loadOffer(); }}
+                                />
+                            )}
+                        </Alert>
+                    )}
+
+                    {canBuyAnything && (
+                        loggedIn ? (
+                            <Button
+                                type="submit"
+                                variant="contained"
+                                size="large"
+                                fullWidth
+                                className="tp-ordine__invia"
+                                disabled={submitting || total === 0}
+                                startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
+                                sx={{ minHeight: 56, fontWeight: 800, fontSize: '1.0625rem' }}
+                            >
+                                {submitLabel}
+                            </Button>
+                        ) : (
+                            <Box>
+                                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                                    Per comprare serve un account: i biglietti saranno tuoi e li ritrovi in «I miei biglietti».
+                                    La selezione resta salvata.
+                                </Typography>
+                                <Stack direction={{ xs: 'column', sm: 'row', md: 'column' }} spacing={1.5}>
+                                    <Button variant="contained" fullWidth onClick={() => goToAuth('/login')} sx={{ minHeight: 48, textTransform: 'none', fontWeight: 700 }}>
+                                        Accedi per continuare
+                                    </Button>
+                                    <Button variant="outlined" fullWidth onClick={() => goToAuth('/register')} sx={{ minHeight: 48, textTransform: 'none' }}>
+                                        Crea un account
+                                    </Button>
+                                </Stack>
+                            </Box>
+                        )
+                    )}
+
+                    {canBuyAnything && (
+                        <p className="tp-nota tp-ordine__tempo">
+                            Dopo questo passo i posti restano tuoi per {config?.reservation_minutes ?? 30} minuti mentre paghi.
+                        </p>
+                    )}
+                </div>
+            </aside>
 
             {canBuyAnything && (
-                loggedIn ? (
+                <div className="gi-barra-acquisto gi-barra-acquisto--strappo" data-testid="barra-pagamento">
+                    <div className="gi-barra-acquisto__testo">
+                        <span className="gi-barra-acquisto__etichetta">Totale, {ticketsLabel}</span>
+                        <span className="gi-barra-acquisto__prezzo">{formatCents(subtotal, config?.currency)}</span>
+                    </div>
                     <Button
                         type="submit"
                         variant="contained"
-                        size="large"
-                        fullWidth
+                        className="gi-barra-acquisto__azione"
                         disabled={submitting || total === 0}
-                        startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
-                        sx={{ mt: 3, minHeight: 52, fontWeight: 700, fontSize: '1rem' }}
+                        sx={{ minHeight: 52, fontWeight: 800, fontSize: '1rem' }}
                     >
-                        {submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti' : 'Continua al pagamento'}
+                        {submitLabel}
                     </Button>
-                ) : (
-                    <Box sx={{ mt: 3 }}>
-                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                            Per comprare serve un account: i biglietti saranno tuoi e li ritrovi in «I miei biglietti».
-                            La selezione resta salvata.
-                        </Typography>
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                            <Button variant="contained" fullWidth onClick={() => goToAuth('/login')} sx={{ minHeight: 48, textTransform: 'none', fontWeight: 700 }}>
-                                Accedi per continuare
-                            </Button>
-                            <Button variant="outlined" fullWidth onClick={() => goToAuth('/register')} sx={{ minHeight: 48, textTransform: 'none' }}>
-                                Crea un account
-                            </Button>
-                        </Stack>
-                    </Box>
-                )
-            )}
-
-            {canBuyAnything && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-                    Dopo questo passo i posti restano prenotati per te {config?.reservation_minutes ?? 30} minuti mentre paghi.
-                </Typography>
+                </div>
             )}
 
             <Dialog open={!!tierChange} onClose={() => setTierChange(null)} aria-labelledby="tier-title">
@@ -423,56 +467,38 @@ function CategoryRow({ cat, qty, max, currency, onChange }: {
     const buyable = isBuyable(cat);
     const soldOut = cat.state === 'sold_out' || (cat.on_sale && cat.remaining <= 0);
     const labelId = `cat-${cat.id}-name`;
+    let stato: string;
+    if (buyable) stato = cat.remaining <= 10 ? `In vendita, ultimi ${cat.remaining}` : `In vendita, restano ${cat.remaining}`;
+    else if (soldOut) stato = 'Esaurita';
+    else stato = (cat.state === 'not_started' && saleStartText(cat.sale_start)) || (STATE_TEXT[cat.state] ?? 'Non disponibile');
+    const variant = buyable ? 'vendita' : soldOut || cat.state === 'ended' ? 'finita' : 'prossima';
     return (
-        <Box
-            component="li"
-            sx={{
-                p: 2, borderRadius: '4px', border: '1px solid',
-                borderColor: buyable ? 'primary.main' : 'divider',
-                bgcolor: 'transparent',
-                opacity: buyable ? 1 : 0.72,
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography id={labelId} fontWeight={700} sx={{ textDecoration: soldOut ? 'line-through' : 'none' }}>
-                        {cat.name}
-                    </Typography>
-                    <Typography
-                        variant="h6" component="p" fontWeight={700}
-                        sx={{ textDecoration: soldOut ? 'line-through' : 'none', color: buyable ? 'text.primary' : 'text.secondary' }}
+        <li className={`tp-fascia tp-fascia--${variant}`}>
+            <div className="tp-fascia__nome">
+                <p id={labelId} className="tp-fascia__titolo">{cat.name}</p>
+                <p className="tp-fascia__stato">{stato}</p>
+                {cat.description && <p className="tp-fascia__descrizione">{cat.description}</p>}
+            </div>
+            <p className="tp-fascia__prezzo">{formatCents(cat.price_cents, currency)}</p>
+            {buyable ? (
+                <div className="tp-fascia__quanti" role="group" aria-labelledby={labelId}>
+                    <IconButton
+                        onClick={() => onChange(-1)} disabled={qty === 0}
+                        aria-label={`Togli un biglietto ${cat.name}`}
+                        className="tp-fascia__passo"
                     >
-                        {formatCents(cat.price_cents, currency)}
-                    </Typography>
-                    {cat.description && <Typography variant="body2" color="text.secondary">{cat.description}</Typography>}
-                    <Stack direction="row" spacing={1} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
-                        {!buyable && <Chip size="small" label={soldOut ? 'Esaurita'
-                            : (cat.state === 'not_started' && saleStartText(cat.sale_start)) || (STATE_TEXT[cat.state] ?? 'Non disponibile')} />}
-                        {buyable && cat.remaining <= 10 && <Chip size="small" color="warning" label={`Ultimi ${cat.remaining}`} />}
-                    </Stack>
-                </Box>
-                {buyable && (
-                    <Box role="group" aria-labelledby={labelId} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <IconButton
-                            onClick={() => onChange(-1)} disabled={qty === 0}
-                            aria-label={`Togli un biglietto ${cat.name}`}
-                            sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider' }}
-                        >
-                            <RemoveIcon />
-                        </IconButton>
-                        <Typography aria-live="polite" aria-label={`${qty} biglietti ${cat.name}`} sx={{ minWidth: 28, textAlign: 'center', fontWeight: 700, fontSize: '1.1rem' }}>
-                            {qty}
-                        </Typography>
-                        <IconButton
-                            onClick={() => onChange(1)} disabled={qty >= max}
-                            aria-label={`Aggiungi un biglietto ${cat.name}`}
-                            sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider' }}
-                        >
-                            <AddIcon />
-                        </IconButton>
-                    </Box>
-                )}
-            </Box>
-        </Box>
+                        <RemoveIcon />
+                    </IconButton>
+                    <span className="tp-fascia__qta" aria-live="polite" aria-label={`${qty} biglietti ${cat.name}`}>{qty}</span>
+                    <IconButton
+                        onClick={() => onChange(1)} disabled={qty >= max}
+                        aria-label={`Aggiungi un biglietto ${cat.name}`}
+                        className="tp-fascia__passo"
+                    >
+                        <AddIcon />
+                    </IconButton>
+                </div>
+            ) : <span className="tp-fascia__vuoto" aria-hidden="true" />}
+        </li>
     );
 }

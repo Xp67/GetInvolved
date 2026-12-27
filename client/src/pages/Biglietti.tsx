@@ -1,21 +1,24 @@
 // Biglietti (/biglietti): l'acquisto per l'evento in vetrina. Fasce (in vendita,
 // prossime, esaurite), quantità, codice PR (anche da `?pr=`, salvato da main.tsx),
 // nomi sui biglietti, poi checkout e pagina d'ordine (/ordini/:id) per pagare.
-// Il blocco d'acquisto è TicketPurchase così com'è, dentro il biglietto (.gi-stub).
-// In fondo condizioni di vendita e rimborsi.
+// Il blocco d'acquisto è TicketPurchase: a sinistra le fasce, i nomi e il codice PR,
+// a destra il riepilogo come un biglietto fermo scorrendo (docs/tavole/Biglietti-*).
+// In fondo "Come funziona" e condizioni di vendita e rimborsi, in due colonne.
 //
-// Layout: telefono e tablet = una colonna (biglietto, come funziona, condizioni);
-// desktop = biglietto a sinistra e "come funziona" sticky a destra.
+// Layout: apertura centrata e menu fermo in cima; telefono e tablet = una colonna
+// (sul telefono la barra fissa in basso con totale e "Vai al pagamento");
+// da 1024px due colonne (scelta | riepilogo).
 
 import { useEffect, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { Apertura } from '../components/SiteMenu';
 import { ADMIN_BASE_URL, API_BASE_URL } from '@shared/env';
 import TicketPurchase from '../components/biglietteria/TicketPurchase';
 import { useBiglietteriaConfig } from '../biglietteria/hooks';
 import EventMuiTheme from '../vetrina/EventMuiTheme';
 import { PreviewBanner, ShowcaseFallback, SiteFooter } from '../vetrina/ShowcaseView';
 import { siteName, useSiteEvent } from '../vetrina/SiteEvent';
-import { formatEventDate, formatTimeRange } from '../vetrina/format';
+import { formatEventDate } from '../vetrina/format';
 import { themeToCssVars } from '../vetrina/theme';
 import '../vetrina/vetrina.css';
 
@@ -33,7 +36,6 @@ export default function Biglietti() {
 
     const { theme, preview } = state.data;
     const when = formatEventDate(event.date);
-    const hours = formatTimeRange(event.start_time, event.end_time);
     const minutes = config?.reservation_minutes ?? 30;
 
     let body;
@@ -51,58 +53,38 @@ export default function Biglietti() {
         body = <p className="biglietti-stato">La vendita dei biglietti è chiusa.</p>;
     }
 
+    const contesto = [event.title, when, event.location].filter(Boolean).join(', ');
+
     return (
-        <div className="vetrina sito-biglietti" style={themeToCssVars(theme, API_BASE_URL) as CSSProperties} data-testid="pagina-biglietti">
+        <div className={`vetrina sito-biglietti${event.status === 'PUBLISHED' ? ' gi-con-barra' : ''}`} style={themeToCssVars(theme, API_BASE_URL) as CSSProperties} data-testid="pagina-biglietti">
             {preview && <PreviewBanner event={event} adminUrl={ADMIN_BASE_URL} />}
 
-            <header className="biglietti-testa">
-                <h1 className="vetrina-titolo biglietti-titolo">Biglietti</h1>
-                <p className="biglietti-evento">
-                    <Link to="/">{event.title}</Link>
-                </p>
-                <p className="biglietti-quando">
-                    {[when && (hours ? `${when}, ${hours}` : when), event.location].filter(Boolean).join('. ')}
-                </p>
-            </header>
+            <Apertura contesto={<Link to="/" className="biglietti-evento">{contesto}</Link>} titolo="Biglietti" />
 
-            <div className="biglietti-griglia">
-                <section className="gi-stub biglietti-stub" aria-labelledby="biglietti-scegli">
-                    <div className="gi-stub__main">
-                        <h2 id="biglietti-scegli" className="vetrina-stub-titolo">Scegli i biglietti</h2>
-                        <p className="vetrina-stub-meta">Ogni biglietto è nominativo: serve il nome di chi entra.</p>
-                    </div>
-                    <div className="gi-stub__tear" aria-hidden="true"></div>
-                    <div className="gi-stub__foot vetrina-acquisto">{body}</div>
-                </section>
+            <div className="biglietti-corpo">
+                {body}
+            </div>
 
-                <aside className="biglietti-come" aria-labelledby="biglietti-come-titolo">
+            <div className="biglietti-info">
+                <section aria-labelledby="biglietti-come-titolo">
                     <h2 id="biglietti-come-titolo" className="vetrina-sottotitolo">Come funziona</h2>
                     <ol className="biglietti-passi">
-                        <li>
-                            <strong>Scegli fascia e quantità.</strong> Il prezzo sale a fasce: quando una finisce, apre la successiva.
-                        </li>
-                        <li>
-                            <strong>Scrivi i nomi.</strong> Uno per biglietto, quello di chi entrerà alla festa.
-                        </li>
-                        <li>
-                            <strong>Paga entro {minutes} minuti.</strong> Nel frattempo i posti restano prenotati per te.
-                        </li>
-                        <li>
-                            <strong>Ricevi i biglietti.</strong> Arrivano per email e li ritrovi nel tuo profilo, con il QR per l'ingresso.
-                        </li>
+                        <li>Scegli fascia e quantità, e scrivi un nome per ogni biglietto: il prezzo sale a fasce, quando una finisce apre la successiva.</li>
+                        <li>Paga entro {minutes} minuti: nel frattempo i posti restano prenotati per te.</li>
+                        <li>Ricevi i biglietti per email e li ritrovi nel <Link to="/profile">tuo profilo</Link>.</li>
+                        <li>All'ingresso mostri il QR, uno per persona.</li>
                     </ol>
                     <p className="biglietti-nota">
                         Hai un codice da un PR? Scrivilo nel campo del codice: lo sconto si vede prima di pagare.
                     </p>
-                </aside>
-            </div>
+                </section>
 
-            <section className="biglietti-condizioni" aria-labelledby="biglietti-condizioni-titolo">
-                <h2 id="biglietti-condizioni-titolo" className="vetrina-sottotitolo">Condizioni di vendita e rimborsi</h2>
-                {event.ticket_clauses && <p className="biglietti-clausole">{String(event.ticket_clauses)}</p>}
-                <p>I biglietti sono nominativi e valgono per una sola entrata. Se la festa viene annullata, i biglietti vengono rimborsati con lo stesso metodo di pagamento.</p>
-                <p>I tuoi ordini e i biglietti già comprati sono nel <Link to="/profile">tuo profilo</Link>.</p>
-            </section>
+                <section aria-labelledby="biglietti-condizioni-titolo">
+                    <h2 id="biglietti-condizioni-titolo" className="vetrina-sottotitolo">Condizioni e rimborsi</h2>
+                    {event.ticket_clauses && <p className="biglietti-clausole">{String(event.ticket_clauses)}</p>}
+                    <p>I biglietti sono nominativi e valgono per una sola entrata. Se la festa viene annullata, i biglietti vengono rimborsati con lo stesso metodo di pagamento.</p>
+                </section>
+            </div>
 
             <SiteFooter adminUrl={ADMIN_BASE_URL} siteName={siteName()} />
         </div>

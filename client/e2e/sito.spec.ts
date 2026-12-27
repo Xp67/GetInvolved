@@ -10,19 +10,29 @@ const storia = {
 };
 
 test.describe('menu del sito', () => {
-    test('4 voci, voce attiva con aria-current, pagine separate', async ({ page, isMobile }) => {
+    test('4 voci, voce attiva con aria-current, pagine separate', async ({ page }) => {
         await mockBaseApi(page);
         await page.route('**/api/chi-siamo/', (r) => json(r, 200, storia));
         await page.goto('/');
         const menu = page.getByRole('navigation', { name: 'Sezioni del sito' });
-        await expect(menu).toHaveCount(1); // l'altra barra è nascosta a questa misura
+        await expect(menu).toHaveCount(1);
         await expect(menu.getByRole('link')).toHaveText(['Evento', 'Biglietti', 'Giochi', 'Chi siamo']);
         await expect(menu.getByRole('link', { name: 'Evento' })).toHaveAttribute('aria-current', 'page');
-        // telefono: la barra è in basso e i bersagli sono alti almeno 44px
+        // il menu sta sotto l'apertura (anche sul telefono, niente barra in basso)...
+        const h1 = await page.getByRole('heading', { level: 1 }).boundingBox();
         const box = await menu.boundingBox();
+        expect(box!.y).toBeGreaterThan(h1!.y + h1!.height - 1);
+        expect(box!.y + box!.height).toBeLessThan(page.viewportSize()!.height);
+        // ...e scorrendo resta fermo in cima (finestra bassa: la pagina di prova è corta)
+        await expect(menu).toHaveCSS('position', 'sticky');
         const vp = page.viewportSize()!;
-        if (isMobile) expect(box!.y + box!.height).toBeGreaterThan(vp.height - 2);
-        else expect(box!.y).toBeLessThan(80);
+        await page.setViewportSize({ width: vp.width, height: 420 });
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect.poll(async () => (await menu.boundingBox())!.y).toBeLessThan(1);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.setViewportSize(vp);
+        // in alto non c'è il nome del sito: solo l'accesso
+        await expect(page.getByRole('banner').filter({ hasText: 'Accedi' }).getByRole('link')).toHaveText(['Accedi']);
         const voce = await menu.getByRole('link', { name: 'Biglietti' }).boundingBox();
         expect(voce!.height).toBeGreaterThanOrEqual(44);
 
@@ -38,8 +48,6 @@ test.describe('menu del sito', () => {
         await menu.getByRole('link', { name: 'Giochi' }).click();
         await expect(page).toHaveURL(/\/giochi$/);
         await expect(page.getByRole('heading', { level: 1, name: 'Giochi' })).toBeVisible();
-        // il nome dell'evento è il marchio in alto
-        await expect(page.getByRole('link', { name: /Halloween 2027/ }).first()).toBeVisible();
     });
 
     test('account da sloggato: Accedi', async ({ page }) => {

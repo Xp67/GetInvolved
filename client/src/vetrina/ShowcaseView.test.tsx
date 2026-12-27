@@ -15,37 +15,65 @@ const theme = {
 };
 const onSale: TicketTeaser = { kind: 'on-sale', tierName: 'Early bird', priceFrom: '15,00 €' };
 
-const render = (state: ShowcaseState, teaser?: TicketTeaser, games = [{ slug: 'zucco', nome: 'La fuga di Zucco' }]) =>
+const render = (state: ShowcaseState, teaser?: TicketTeaser) =>
     renderToStaticMarkup(
         <MemoryRouter>
-            <ShowcaseView state={state} adminUrl="/gestione/" siteName="Bus Thorror" teaser={teaser} games={games} />
+            <ShowcaseView state={state} adminUrl="/gestione/" siteName="Bus Thorror" teaser={teaser} />
         </MemoryRouter>,
     );
 
 describe('pagina Evento: ShowcaseView', () => {
-    it('con evento in vetrina: pagina dell’evento con il suo tema, senza modulo d’acquisto', () => {
-        const html = render({ kind: 'ready', data: { event, theme, preview: false } }, onSale);
-        expect(html).toContain('<h1 class="vetrina-titolo">Halloween 2027</h1>');
-        expect(html).toContain('domenica 31 ottobre 2027');
-        expect(html).toContain('<p class="vetrina-ore">22:00 – 05:00</p>');
-        expect(html).toContain('<p class="vetrina-luogo">Torino</p>');
+    it('con evento in vetrina: apertura, menu, fascia, acquisto e la notte, senza modulo d’acquisto', () => {
+        const html = render({ kind: 'ready', data: { event, theme, preview: false } }, { ...onSale, remaining: 38 });
+        expect(html).toContain('<h1 class="vetrina-titolo gi-apertura__titolo">Halloween 2027</h1>');
+        expect(html).toContain('<p class="gi-apertura__contesto">Domenica 31 ottobre 2027, Torino</p>');
+        // il menu viene dopo l'apertura, la voce attiva ha aria-current
+        expect(html.indexOf('aria-label="Sezioni del sito"')).toBeGreaterThan(html.indexOf('</h1>'));
+        expect(html).toMatch(/aria-current="page"[^>]*>Evento</);
         expect(html).toContain('--v-bg:#0B0B0B');
         expect(html).toContain('--v-primary:#FF6600');
         expect(html).toContain('data-font="creepster"');
-        expect(html).toContain('vetrina-hero-immagine');
+        expect(html).toContain('class="evento-fascia" src="/media/events/heroes/hero.jpg"');
         expect(html).toContain('src="/media/events/logos/logo.png"');
         expect(html).toContain('id="biglietti"');
-        // il biglietto riassume la fascia e porta a /biglietti
-        expect(html).toContain('Early bird');
+        // il riquadro riassume la fascia e porta a /biglietti (anche la barra del telefono)
+        expect(html).toContain('Early bird, in vendita ora');
         expect(html).toContain('15,00 €');
-        expect(html.match(/href="\/biglietti"/g)?.length).toBe(2);
+        expect(html).toContain('Restano 38 biglietti');
+        expect(html).toContain('data-testid="barra-acquisto"');
+        expect(html.match(/href="\/biglietti"/g)?.length).toBe(3); // menu, riquadro, barra
         expect(html).not.toContain('<form');
-        // quando e dove, mappa, giochi
         expect(html).toContain('query=45.07,7.68');
-        expect(html).toContain('La fuga di Zucco');
-        expect(html).toContain('href="/giochi"');
+        expect(html).toContain('La notte, ora per ora');
+        expect(html).toContain('La notte più paurosa.');
+        // senza programma: solo la descrizione
+        expect(html).not.toContain('evento-programma');
         expect(html).not.toContain('Anteprima dell');
-        expect(html).not.toContain('in arrivo');
+    });
+
+    it('programma della serata in ordine, sotto la descrizione', () => {
+        const program = [
+            { id: 1, time: '22:00', title: 'Si aprono i cancelli.', text: 'Ingresso con il QR.', order: 0 },
+            { id: 2, time: '01:00', title: 'Concorso dei costumi.', text: '', order: 1 },
+        ];
+        const html = render({ kind: 'ready', data: { event: { ...event, program }, theme, preview: false } }, onSale);
+        expect(html).toContain('<span class="evento-programma__ora">22:00</span>');
+        expect(html).toContain('<strong>Si aprono i cancelli.</strong> Ingresso con il QR.');
+        expect(html.indexOf('22:00</span>')).toBeLessThan(html.indexOf('01:00</span>'));
+        expect(html.indexOf('La notte più paurosa.')).toBeLessThan(html.indexOf('evento-programma'));
+    });
+
+    it('conto alla rovescia: giorni, ore e minuti; poi festa iniziata e finita', () => {
+        const ready: ShowcaseState = { kind: 'ready', data: { event, theme, preview: false } };
+        const at = (iso: string) => renderToStaticMarkup(
+            <MemoryRouter><ShowcaseView state={ready} teaser={onSale} now={Date.parse(iso)} /></MemoryRouter>,
+        );
+        // 31/10/2027 22:00 a Roma = 21:00 UTC (ora solare)
+        const prima = at('2027-10-29T18:30:00Z');
+        expect(prima).toContain('aria-label="Mancano 2 giorni, 2 ore e 30 minuti"');
+        expect(prima).toContain('<span class="evento-conto__num">2</span><span class="evento-conto__lab">giorni</span>');
+        expect(at('2027-10-31T23:00:00Z')).toContain('La festa è iniziata');
+        expect(at('2027-11-01T05:00:00Z')).toContain('La festa è finita');
     });
 
     it('vendita non aperta o esaurita: niente "Compra il biglietto"', () => {

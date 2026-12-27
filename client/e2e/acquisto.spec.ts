@@ -88,7 +88,7 @@ test.describe('pagina Biglietti', () => {
         await expect(page.getByText('Abbiamo ritrovato la tua selezione')).toBeVisible();
         await expect(page.getByLabel(/Biglietto 1 · Privé/)).toHaveValue('Lucia Verdi');
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('ANNA5');
-        await expect(page.getByRole('button', { name: 'Continua al pagamento' })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'Vai al pagamento' })).toBeEnabled();
     });
 
     test('nome mancante: errore sul campo, nessuna chiamata al checkout', async ({ page }) => {
@@ -101,7 +101,7 @@ test.describe('pagina Biglietti', () => {
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         // il primo nome è proposto dal profilo
         await expect(page.getByLabel(/Biglietto 1 · Privé/)).toHaveValue('Mario Rossi');
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         await expect(page.getByText('Scrivi nome e cognome del titolare.')).toBeVisible();
         await expect(page.getByLabel(/Biglietto 2 · Privé/)).toBeFocused();
         expect(calls).toBe(0);
@@ -140,7 +140,7 @@ test.describe('checkout', () => {
         await add.click();
         await add.click();
         await page.getByLabel(/Biglietto 2 · Early bird/).fill('Anna Bianchi');
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
 
         const dialog = page.getByRole('dialog', { name: 'La fascia di prezzo è cambiata' });
         await expect(dialog).toContainText('Prevendita 1');
@@ -188,7 +188,7 @@ test.describe('checkout', () => {
         });
         await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         const box = page.getByTestId('pending-orders');
         await expect(box.getByRole('link', { name: 'Completa il pagamento' })).toHaveCount(2);
         await expect(box.getByRole('link', { name: 'Completa il pagamento' }).first()).toHaveAttribute('href', `/ordini/${A}`);
@@ -213,11 +213,11 @@ test.describe('checkout', () => {
         await mockStripe(page);
         await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         await expect(page.getByRole('alert').filter({ hasText: 'Il carrello è cambiato' })).toBeVisible();
         await page.waitForTimeout(500);
         expect(keys).toHaveLength(1); // nessun nuovo invio da solo
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         await expect(page).toHaveURL(new RegExp(`/ordini/${ORDER_ID}`));
         expect(keys).toHaveLength(2);
         expect(keys[1]).not.toBe(keys[0]);
@@ -237,13 +237,13 @@ test.describe('checkout', () => {
         await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByLabel('Codice PR (facoltativo)').fill('SBAGLIATO');
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         await expect(page.getByText('Codice PR non valido.')).toBeVisible();
         await expect(page.getByLabel('Codice PR (facoltativo)')).toBeFocused();
 
         await page.getByLabel('Codice PR (facoltativo)').fill('');
         const before = offerCalls;
-        await page.getByRole('button', { name: 'Continua al pagamento' }).click();
+        await page.getByRole('button', { name: 'Vai al pagamento' }).click();
         await expect(page.getByRole('alert').filter({ hasText: 'Restano solo 1 biglietti Privé.' })).toBeVisible();
         await expect.poll(() => offerCalls).toBeGreaterThan(before);
     });

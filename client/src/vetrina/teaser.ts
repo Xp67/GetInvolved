@@ -21,5 +21,6 @@ export function teaserFromOffer(offer: Offer, currency?: string): TicketTeaser {
         tierName: cheapest.name,
         priceFrom: formatCents(cheapest.price_cents, currency),
         lastFew: cheapest.remaining <= 10,
+        remaining: cheapest.remaining,
     };
 }

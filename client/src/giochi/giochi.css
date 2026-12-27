@@ -21,14 +21,23 @@
 .gch p { margin: 0; }
 .gch h1, .gch h2, .gch h3 { margin: 0; line-height: 1.15; }
 
-.gch-pagina { background: var(--g-bg); min-height: calc(100vh - 56px); }
-.gch-in { max-width: 1120px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-10); display: grid; gap: var(--s-8); }
-@media (min-width: 768px) { .gch-in { padding: var(--s-8) var(--s-6) var(--s-10); } }
+.gch-pagina { background: var(--g-bg); min-height: 100vh; }
+.gch-in { max-width: 1440px; margin: 0 auto; padding: var(--s-6) var(--s-5) var(--s-10); display: grid; gap: var(--s-8); }
+@media (min-width: 768px) { .gch-in { padding: var(--s-9) var(--s-7) var(--s-10); } }
+@media (min-width: 1200px) { .gch-in { padding: var(--s-9) var(--s-9) var(--s-10); } }
+/* la classifica completa e le altre pagine dei giochi restano strette */
+.gch-in.gch-in--stretto { max-width: 760px; }
+
+/* due colonne da 1024px: i giochi | classifica e premi */
+.gch-colonne { display: grid; gap: var(--s-8); }
+.gch-lato { display: grid; gap: var(--s-8); align-content: start; min-width: 0; }
+@media (min-width: 1024px) { .gch-colonne { grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); gap: var(--s-9); align-items: start; } }
+@media (min-width: 1200px) { .gch-colonne { gap: 64px; } }
 
 .gch-h1 { font-family: var(--g-heading); font-size: var(--t-39); font-weight: 760; }
-.gch-h2 { font-family: var(--g-heading); font-size: var(--t-25); font-weight: 720; }
+.gch-h2 { font-family: var(--g-heading); font-size: var(--t-31); font-weight: 720; color: var(--g-primary); line-height: 1; }
 .gch-h3 { font-size: var(--t-20); font-weight: 700; }
-@media (min-width: 1200px) { .gch-h1 { font-size: var(--t-49); } .gch-h2 { font-size: var(--t-31); } }
+@media (min-width: 1200px) { .gch-h1 { font-size: var(--t-49); } .gch-h2 { font-size: 2.5rem; } }
 .gch-lead { color: var(--g-muted); font-size: var(--t-16); margin-top: var(--s-2); max-width: 60ch; }
 @media (min-width: 768px) { .gch-lead { font-size: var(--t-20); } }
 .gch-muted { color: var(--g-muted); }
@@ -120,25 +129,37 @@
 .gch-nickname { color: var(--g-ink); }
 
 /* giochi */
-.gch-giochi { display: grid; gap: var(--s-4); }
-@media (min-width: 768px) { .gch-giochi { grid-template-columns: 1fr 1fr; } }
+.gch-giochi { display: grid; gap: var(--s-5); }
+/* la scheda: copertina sopra (telefono) o a sinistra (da tablet), poi il testo */
 .gch-gioco {
-  display: grid; gap: var(--s-3); align-content: start;
-  padding: var(--s-5);
+  display: grid; align-content: start; overflow: hidden;
   background: var(--g-surface); color: var(--v-on-surface, var(--g-ink));
   border: 1px solid var(--g-line); border-radius: var(--r-panel);
 }
-@media (min-width: 768px) { .gch-gioco { padding: var(--s-6); } }
-.gch-gioco--arrivo { background: transparent; border-style: dashed; }
+.gch-gioco__copertina { display: block; width: 100%; height: 160px; object-fit: cover; background: color-mix(in srgb, var(--g-primary) 18%, var(--g-bg)); }
+.gch-gioco__copertina--nome { display: grid; place-items: center; padding: var(--s-4); text-align: center; }
+.gch-gioco__copertina--nome span { font-family: var(--g-heading); font-size: var(--t-31); line-height: 1; color: var(--g-ink); }
+.gch-gioco__corpo { display: grid; gap: var(--s-3); align-content: start; padding: var(--s-4); }
+@media (min-width: 768px) {
+  .gch-gioco { grid-template-columns: 240px minmax(0, 1fr); gap: var(--s-6); align-items: center; padding: var(--s-5); }
+  .gch-gioco__copertina { height: 180px; border-radius: var(--r-control); }
+  .gch-gioco__corpo { padding: 0; }
+}
+@media (min-width: 1200px) { .gch-gioco { grid-template-columns: 280px minmax(0, 1fr); gap: 28px; } }
+/* in arrivo: tratteggiato, senza fondo */
+.gch-gioco--arrivo { background: transparent; border: 2px dashed var(--g-line); }
+.gch-gioco--arrivo .gch-gioco__copertina { background: color-mix(in srgb, var(--g-ink) 6%, transparent); }
+.gch-gioco--arrivo .gch-gioco__copertina--nome span { font-family: inherit; font-size: var(--t-14); color: var(--g-muted); }
+.gch-gioco--arrivo .gch-gioco__titolo { color: var(--g-muted); }
 .gch-gioco--arrivo > p:not(.gch-small) { color: var(--g-muted); }
 .gch-gioco__testa { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
-.gch-gioco__titolo { font-family: var(--g-heading); font-size: var(--t-25); font-weight: 720; }
+.gch-gioco__titolo { font-family: var(--font-sans); font-stretch: 115%; font-size: var(--t-25); font-weight: 800; line-height: 1.1; }
+@media (min-width: 1200px) { .gch-gioco__titolo { font-size: var(--t-31); } }
 .gch-gioco__piede { display: grid; gap: var(--s-2); justify-items: start; margin-top: var(--s-2); }
 @media (max-width: 767px) { .gch-gioco__piede .gch-btn { width: 100%; } }
 
 /* classifiche */
 .gch-classifiche { display: grid; gap: var(--s-4); }
-@media (min-width: 1200px) { .gch-classifiche { grid-template-columns: 1fr 1fr; } }
 .gch-classifica {
   display: grid; gap: var(--s-3); align-content: start;
   padding: var(--s-5);
@@ -238,7 +259,7 @@ html.gch-bloccato, html.gch-bloccato body { overflow: hidden; overscroll-behavio
 .gch-amici-invito { display: grid; gap: var(--s-3); justify-items: start; }
 
 /* classifica completa */
-.gch-in--stretto { max-width: 760px; gap: var(--s-6); }
+.gch-in--stretto { gap: var(--s-6); }
 .gch-indietro { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: var(--g-ink); text-underline-offset: 3px; }
 .gch-classifica--completa { padding: var(--s-4); }
 @media (min-width: 768px) { .gch-classifica--completa { padding: var(--s-6); } }
@@ -256,9 +277,9 @@ html.gch-bloccato, html.gch-bloccato body { overflow: hidden; overscroll-behavio
   border-top: 1px solid var(--g-line);
 }
 .gch-mia .gch-btn { flex: 1 1 auto; }
-/* sul telefono sopra la barra delle sezioni del sito (fissa in basso, 64px) */
-.gi-shell--menu .gch-mia { bottom: calc(64px + env(safe-area-inset-bottom)); }
+/* sul telefono in fondo allo schermo: il menu delle sezioni sta in cima, in basso non c'è altro */
 @media (min-width: 768px) {
-  .gch-mia, .gi-shell--menu .gch-mia { margin: 0; border: 1px solid var(--g-line); border-radius: var(--r-panel); bottom: var(--s-4); padding: var(--s-4) var(--s-5); }
+  .gch-mia { margin: 0; border: 1px solid var(--g-line); border-radius: var(--r-panel); bottom: var(--s-4); padding: var(--s-4) var(--s-5); }
   .gch-mia .gch-btn { flex: none; }
 }
+@media (min-width: 1024px) { .gch-lato .gch-premi__lista { grid-template-columns: 1fr; } }

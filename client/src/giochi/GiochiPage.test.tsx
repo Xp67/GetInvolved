@@ -76,7 +76,7 @@ describe('pagina /giochi', () => {
         expect(html).not.toContain('gch-voce--tua');
         expect(html).not.toContain('Non sei ancora in classifica');
         // L'ordine della pagina: obiettivo, giochi, classifiche, premi.
-        const ordine = ['Il cesto della comunità</h2>', '>I giochi</h2>', '>Classifiche</h2>', '>Premi</h2>'].map((t) => html.indexOf(t));
+        const ordine = ['Il cesto della comunità</h2>', '>I giochi</h2>', '>Classifica</h2>', '>Premi</h2>'].map((t) => html.indexOf(t));
         expect(ordine).toEqual([...ordine].sort((a, b) => a - b));
     });
 

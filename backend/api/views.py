@@ -18,7 +18,7 @@ from .serializers import (
     UserSerializer, EventSerializer, RoleSerializer,
     PermissionCategorySerializer, AppPermissionSerializer,
     RegisterSerializer, AffiliateSerializer, TicketCategorySerializer,
-    TicketSerializer, OnboardingSerializer,
+    TicketSerializer, OnboardingSerializer, EventProgramSerializer, EventProgramItemSerializer,
 )
 from .services.ticket_pdf import TicketNotValid, generate_ticket_pdf
 
@@ -76,6 +76,33 @@ class EventUpdate(generics.UpdateAPIView):
         if user.has_app_permission(Perms.EVENTS_EDIT_OWN):
             return Event.objects.filter(organizer=user)
         return Event.objects.none()
+
+
+class EventProgramView(EventUpdate):
+    """``PUT /api/event/<id>/program/``: riscrive il programma della serata.
+
+    Corpo ``{"program": [{"time": "22:00", "title": "...", "text": "..."}, ...]}``,
+    nell'ordine voluto; risponde con la lista salvata. Stessi permessi della modifica
+    dell'evento (EventUpdate) e stesso blocco sugli eventi conclusi o archiviati.
+    """
+
+    http_method_names = ['put', 'options']
+
+    def update(self, request, *args, **kwargs):
+        event = self.get_object()
+        if event.status in ('CONCLUDED', 'ARCHIVED'):
+            return Response(
+                {'detail': 'Non è possibile modificare un evento concluso o archiviato.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = EventProgramSerializer(data=request.data, context={'event': event, 'request': request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        # bulk_create non manda post_save: la vetrina in cache va svuotata qui
+        from vetrina import services as vetrina_services
+        vetrina_services.invalidate()
+        items = event.program_items.all()
+        return Response({'program': EventProgramItemSerializer(items, many=True).data})
 
 
 class EventDetail(generics.RetrieveAPIView):

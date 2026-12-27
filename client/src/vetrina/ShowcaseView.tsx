@@ -2,17 +2,21 @@
 // pagina neutra "prossimo evento in arrivo". Componente di sola presentazione
 // (niente richieste, niente Material UI): Home.tsx carica i dati.
 //
-// Qui non si compra: il biglietto a lato (o sotto, sul telefono) riassume la
-// fascia in vendita e porta a /biglietti.
+// Qui non si compra: il riquadro d'acquisto riassume la fascia in vendita e porta
+// a /biglietti.
 //
-// Layout (docs/DESIGN.md): telefono = copertina a tutta pagina con "Compra il
-// biglietto" subito sotto la data; tablet = copertina e poi due colonne
-// (info | biglietto); desktop = contenuti a sinistra (max 68ch) e biglietto
-// sticky di 380px a destra, che sale accanto al titolo.
+// Impaginazione (docs/DESIGN.md, tavole docs/tavole/Evento-*.dc.html): apertura
+// centrata (data e luogo, nome enorme, conto alla rovescia), menu fermo in cima,
+// foto dell'evento in una fascia orizzontale, poi due colonne da 1024px: a sinistra
+// il riquadro d'acquisto fermo e il luogo, a destra "La notte, ora per ora" con la
+// descrizione e il programma. Sul telefono una colonna e la barra d'acquisto fissa
+// in basso (prezzo + "Compra il biglietto").
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { ShowcaseEvent, ShowcaseResponse } from './api';
+import type { ProgramItem, ShowcaseEvent, ShowcaseResponse } from './api';
+import { Apertura, SiteMenu } from '../components/SiteMenu';
+import { countdown, countdownText, type CountdownState } from './countdown';
 import { DEFAULT_THEME, resolveMediaUrl, themeToCssVars } from './theme';
 import { formatEventDate, formatTimeRange } from './format';
 import './vetrina.css';
@@ -26,13 +30,11 @@ export type ShowcaseState =
 /** Riassunto dell'offerta per il biglietto della pagina Evento. */
 export type TicketTeaser =
     | { kind: 'loading' }
-    | { kind: 'on-sale'; tierName: string; priceFrom: string; lastFew?: boolean }
+    | { kind: 'on-sale'; tierName: string; priceFrom: string; lastFew?: boolean; remaining?: number }
     | { kind: 'sold-out' }
     | { kind: 'not-open' }
     | { kind: 'closed' }
     | { kind: 'draft' };
-
-export interface GamePreview { slug: string; nome: string }
 
 interface Props {
     state: ShowcaseState;
@@ -40,8 +42,9 @@ interface Props {
     adminUrl?: string;
     siteName?: string;
     teaser?: TicketTeaser;
-    games?: GamePreview[];
     onRetry?: () => void;
+    /** Solo per i test: l'istante del conto alla rovescia. */
+    now?: number;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -66,6 +69,7 @@ export function NeutralPage({ title, children, adminUrl, siteName, busy }: {
 }) {
     return (
         <div className="vetrina vetrina-neutra" style={themeToCssVars(DEFAULT_THEME) as CSSProperties} aria-busy={busy || undefined}>
+            <SiteMenu />
             <div className="vetrina-neutra-corpo">
                 {title && <h1 className="vetrina-titolo">{title}</h1>}
                 {children}
@@ -76,7 +80,7 @@ export function NeutralPage({ title, children, adminUrl, siteName, busy }: {
 }
 
 /** Stati comuni alle pagine dell'evento: caricamento, errore, anteprima negata, nessun evento. */
-export function ShowcaseFallback({ state, adminUrl, siteName, onRetry }: Omit<Props, 'teaser' | 'games' | 'apiBase'>): ReactNode {
+export function ShowcaseFallback({ state, adminUrl, siteName, onRetry }: Omit<Props, 'teaser' | 'apiBase' | 'now'>): ReactNode {
     if (state.kind === 'loading') {
         return <NeutralPage busy><p className="vetrina-attesa">Caricamento…</p></NeutralPage>;
     }
@@ -128,137 +132,162 @@ function mapsUrl(event: ShowcaseEvent): string | null {
     return null;
 }
 
-function TeaserFoot({ teaser }: { teaser: TicketTeaser }) {
+/** Riquadro d'acquisto: la fascia in vendita, il prezzo e "Compra il biglietto". */
+function TeaserBox({ teaser }: { teaser: TicketTeaser }) {
     switch (teaser.kind) {
         case 'loading':
-            return <p className="vetrina-stub-stato" aria-busy="true">Controllo i biglietti…</p>;
+            return <p className="evento-acquisto__stato" aria-busy="true">Controllo i biglietti…</p>;
         case 'on-sale':
             return (
                 <>
-                    <p className="vetrina-stub-fascia">
-                        In vendita ora: <strong>{teaser.tierName}</strong>
+                    <p className="evento-acquisto__fascia">
+                        {teaser.tierName}, in vendita ora
                         {teaser.lastFew && <span className="vetrina-stub-ultimi">Ultimi posti</span>}
                     </p>
-                    <p className="vetrina-stub-prezzo"><span>da</span> {teaser.priceFrom}</p>
-                    <Link className="vetrina-cta vetrina-cta-larga" to="/biglietti">Compra il biglietto</Link>
+                    <p className="evento-acquisto__prezzo">{teaser.priceFrom}</p>
+                    <Link className="vetrina-cta vetrina-cta-larga evento-acquisto__cta" to="/biglietti">Compra il biglietto</Link>
+                    {teaser.remaining != null && teaser.remaining > 0 && (
+                        <p className="evento-acquisto__restano">
+                            {teaser.remaining === 1 ? 'Resta 1 biglietto' : `Restano ${teaser.remaining} biglietti`}
+                        </p>
+                    )}
                 </>
             );
         case 'sold-out':
             return (
                 <>
-                    <p className="vetrina-stub-stato"><strong>Sold out.</strong> I biglietti sono finiti.</p>
+                    <p className="evento-acquisto__stato"><strong>Sold out.</strong> I biglietti sono finiti.</p>
                     <Link className="vetrina-link-forte" to="/biglietti">Vedi le fasce</Link>
                 </>
             );
         case 'not-open':
             return (
                 <>
-                    <p className="vetrina-stub-stato">La vendita non è ancora aperta.</p>
+                    <p className="evento-acquisto__stato">La vendita non è ancora aperta.</p>
                     <Link className="vetrina-link-forte" to="/biglietti">Vedi i biglietti</Link>
                 </>
             );
         case 'draft':
-            return <p className="vetrina-stub-stato">Il blocco d'acquisto compare quando l'evento è pubblicato.</p>;
+            return <p className="evento-acquisto__stato">Il blocco d'acquisto compare quando l'evento è pubblicato.</p>;
         default:
-            return <p className="vetrina-stub-stato">La vendita dei biglietti è chiusa.</p>;
+            return <p className="evento-acquisto__stato">La vendita dei biglietti è chiusa.</p>;
     }
 }
 
-export default function ShowcaseView({ state, apiBase = '', adminUrl, siteName, teaser = { kind: 'loading' }, games = [], onRetry }: Props) {
+/** Il conto alla rovescia, aggiornato a ogni minuto (nessuna animazione). */
+export function Countdown({ event, now: fixedNow }: { event: ShowcaseEvent; now?: number }) {
+    const [now, setNow] = useState(() => fixedNow ?? Date.now());
+    useEffect(() => {
+        if (fixedNow != null) return undefined;
+        let interval: ReturnType<typeof setInterval> | undefined;
+        const tick = () => setNow(Date.now());
+        // il primo aggiornamento allo scoccare del minuto, poi ogni 60 secondi
+        const first = setTimeout(() => { tick(); interval = setInterval(tick, 60_000); }, 60_000 - (Date.now() % 60_000) + 50);
+        return () => { clearTimeout(first); if (interval) clearInterval(interval); };
+    }, [fixedNow]);
+    const s: CountdownState = countdown(event, now);
+    if (s.kind === 'nessuna-data') return null;
+    if (s.kind === 'in-corso') return <p className="evento-conto evento-conto--messaggio">La festa è iniziata: ci vediamo dentro!</p>;
+    if (s.kind === 'finita') return <p className="evento-conto evento-conto--messaggio">La festa è finita: grazie a chi c'era! Il prossimo evento arriva presto.</p>;
+    const unita: [number, string, string][] = [[s.giorni, 'giorno', 'giorni'], [s.ore, 'ora', 'ore'], [s.minuti, 'minuto', 'minuti']];
+    return (
+        <p className="evento-conto" role="timer" aria-label={`Mancano ${countdownText(s)}`}>
+            {unita.map(([v, uno, tanti]) => (
+                <span key={tanti} className="evento-conto__unita" aria-hidden="true">
+                    <span className="evento-conto__num">{v}</span>
+                    <span className="evento-conto__lab">{v === 1 ? uno : tanti}</span>
+                </span>
+            ))}
+        </p>
+    );
+}
+
+/** Il programma della serata: righe con ora, titolo e testo (docs/VETRINA.md). */
+export function Programma({ items }: { items: ProgramItem[] }) {
+    if (items.length === 0) return null;
+    return (
+        <ol className="evento-programma">
+            {items.map((r, i) => (
+                <li key={r.id ?? i} className="evento-programma__riga">
+                    <span className="evento-programma__ora">{r.time}</span>
+                    <p className="evento-programma__testo">
+                        <strong>{r.title}</strong>{r.text ? <> {r.text}</> : null}
+                    </p>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+export default function ShowcaseView({ state, apiBase = '', adminUrl, siteName, teaser = { kind: 'loading' }, onRetry, now }: Props) {
     const fallback = ShowcaseFallback({ state, adminUrl, siteName, onRetry });
     if (fallback || state.kind !== 'ready' || !state.data.event) return fallback;
 
     const { event, theme, preview } = state.data;
     const vars = themeToCssVars(theme, apiBase) as CSSProperties;
     const logo = resolveMediaUrl(theme?.logo, apiBase);
+    const hero = resolveMediaUrl(theme?.hero_image, apiBase);
     const poster = resolveMediaUrl(theme?.poster_image, apiBase);
-    const hasHero = Boolean(theme?.hero_image);
     const when = formatEventDate(event.date);
     const hours = formatTimeRange(event.start_time, event.end_time);
     const concluded = event.status === 'CONCLUDED';
     const map = mapsUrl(event);
-    const buyNow = teaser.kind === 'on-sale';
+    const program = Array.isArray(event.program) ? event.program : [];
+    const [place, ...address] = (event.location || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const contesto = [when && when.charAt(0).toUpperCase() + when.slice(1), event.location].filter(Boolean).join(', ');
+    const barra = !concluded && teaser.kind === 'on-sale';
 
     return (
-        <div className="vetrina" style={vars} data-font={theme?.heading_font ?? 'sistema'} data-testid="vetrina">
+        <div className={`vetrina pagina-evento${barra ? ' gi-con-barra' : ''}`} style={vars} data-font={theme?.heading_font ?? 'sistema'} data-testid="vetrina">
             {preview && <PreviewBanner event={event} adminUrl={adminUrl} />}
-            <header className={`vetrina-hero${hasHero ? ' vetrina-hero-immagine' : ''}`}>
-                <div className="vetrina-hero-testo">
-                    {logo && <img className="vetrina-logo" src={logo} alt="" />}
-                    <h1 className="vetrina-titolo">{event.title}</h1>
-                    <div className="vetrina-quando">
-                        {when && <p className="vetrina-data">{when}</p>}
-                        {hours && <p className="vetrina-ore">{hours}</p>}
-                        {event.location && <p className="vetrina-luogo">{event.location}</p>}
-                    </div>
-                    {concluded ? (
-                        <p className="vetrina-nota">La festa è finita: grazie a chi c'era! Il prossimo evento arriva presto.</p>
-                    ) : buyNow && (
-                        <Link className="vetrina-cta vetrina-hero-cta" to="/biglietti">Compra il biglietto</Link>
-                    )}
-                </div>
-            </header>
+            <Apertura
+                variante="evento"
+                contesto={contesto || undefined}
+                titolo={event.title}
+                sopra={logo ? <img className="gi-apertura__logo" src={logo} alt="" /> : undefined}
+            >
+                <Countdown event={event} now={now} />
+            </Apertura>
 
-            <div className="vetrina-griglia">
-                <div className="vetrina-corpo">
-                    {event.description && (
-                        <section className="vetrina-sezione" aria-labelledby="vetrina-info-titolo">
-                            <h2 id="vetrina-info-titolo" className="vetrina-sottotitolo">La serata</h2>
-                            <p className="vetrina-descrizione">{event.description}</p>
+            {hero && <img className="evento-fascia" src={hero} alt="" data-testid="evento-fascia" />}
+
+            <div className="evento-griglia">
+                <aside className="evento-lato" aria-label="Biglietti e luogo">
+                    {!concluded && (
+                        <section id="biglietti" className="evento-acquisto" aria-labelledby="evento-acquisto-titolo">
+                            <h2 id="evento-acquisto-titolo" className="sr-only">Biglietti</h2>
+                            <TeaserBox teaser={teaser} />
                         </section>
                     )}
-
-                    {(when || event.location) && (
-                        <section className="vetrina-sezione vetrina-dettagli" aria-labelledby="vetrina-dove-titolo">
-                            <h2 id="vetrina-dove-titolo" className="vetrina-sottotitolo">Quando e dove</h2>
-                            <dl className="vetrina-dl">
-                                {when && (<><dt>Quando</dt><dd>{when}{hours ? `, ${hours}` : ''}</dd></>)}
-                                {event.location && (
-                                    <>
-                                        <dt>Dove</dt>
-                                        <dd>
-                                            {event.location}
-                                            {map && <> <a href={map} target="_blank" rel="noreferrer">Apri la mappa</a></>}
-                                        </dd>
-                                    </>
-                                )}
-                                {event.organizer_name && (<><dt>Organizza</dt><dd>{event.organizer_name}</dd></>)}
-                            </dl>
-                        </section>
-                    )}
-
-                    {poster && (
-                        <img className="vetrina-locandina" src={poster} alt={`Locandina di ${event.title}`} />
-                    )}
-
-                    <section className="vetrina-sezione vetrina-giochi" aria-labelledby="vetrina-giochi-titolo">
-                        <h2 id="vetrina-giochi-titolo" className="vetrina-sottotitolo">Giochi</h2>
-                        <p>Giochi da fare dal telefono, classifiche e un obiettivo da raggiungere tutti insieme prima della festa.</p>
-                        {games.length > 0 && (
-                            <ul className="vetrina-giochi-lista">
-                                {games.slice(0, 3).map((g) => (
-                                    <li key={g.slug}><Link to="/giochi">{g.nome}</Link></li>
-                                ))}
-                            </ul>
-                        )}
-                        <Link className="vetrina-link-forte" to="/giochi">Vai ai giochi</Link>
-                    </section>
-                </div>
-
-                {!concluded && (
-                    <aside id="biglietti" className="vetrina-biglietti" aria-labelledby="vetrina-biglietti-titolo">
-                        <div className="gi-stub">
-                            <div className="gi-stub__main vetrina-stub-testa">
-                                <h2 id="vetrina-biglietti-titolo" className="vetrina-stub-titolo">Biglietti</h2>
-                                <p className="vetrina-stub-evento">{event.title}</p>
-                                {when && <p className="vetrina-stub-meta">{when}{hours ? `, ${hours}` : ''}</p>}
-                            </div>
-                            <div className="gi-stub__tear" aria-hidden="true"></div>
-                            <div className="gi-stub__foot vetrina-acquisto"><TeaserFoot teaser={teaser} /></div>
+                    {(event.location || hours) && (
+                        <div className="evento-luogo">
+                            {place && <strong>{place}</strong>}
+                            {address.length > 0 && <span>{address.join(', ')}</span>}
+                            {hours && <span className="evento-luogo__ore">{hours}</span>}
+                            {map && <a href={map} target="_blank" rel="noreferrer">Apri la mappa</a>}
                         </div>
-                    </aside>
-                )}
+                    )}
+                    {event.organizer_name && <p className="evento-organizza">Organizza {event.organizer_name}</p>}
+                </aside>
+
+                <section className="evento-notte" aria-labelledby="evento-notte-titolo">
+                    <h2 id="evento-notte-titolo" className="vetrina-sottotitolo evento-notte__titolo">La notte, ora per ora</h2>
+                    {event.description && <p className="vetrina-descrizione evento-notte__descrizione">{event.description}</p>}
+                    <Programma items={program} />
+                    {concluded && <p className="vetrina-nota">La festa è finita: grazie a chi c'era! Il prossimo evento arriva presto.</p>}
+                    {poster && <img className="vetrina-locandina" src={poster} alt={`Locandina di ${event.title}`} />}
+                </section>
             </div>
+
+            {barra && teaser.kind === 'on-sale' && (
+                <div className="gi-barra-acquisto" data-testid="barra-acquisto">
+                    <div className="gi-barra-acquisto__testo">
+                        <span className="gi-barra-acquisto__etichetta">{teaser.tierName}</span>
+                        <span className="gi-barra-acquisto__prezzo">{teaser.priceFrom}</span>
+                    </div>
+                    <Link className="vetrina-cta gi-barra-acquisto__azione" to="/biglietti">Compra il biglietto</Link>
+                </div>
+            )}
 
             <SiteFooter adminUrl={adminUrl} siteName={siteName} />
         </div>

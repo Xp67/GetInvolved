@@ -1,8 +1,11 @@
 // La pagina /giochi senza stato (la carica GiochiPage): obiettivo di comunità, giochi, classifiche, premi.
 // Si può rendere anche sul server (test con renderToStaticMarkup).
+// Impaginazione (docs/tavole/Giochi-*.dc.html): apertura centrata e menu fermo in cima, il cesto della
+// comunità a tutta larghezza, poi da 1024px due colonne: i giochi a sinistra, classifica e premi a destra.
 
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Apertura } from '../components/SiteMenu';
 import type { Ambito, Classifica, DatiGiochi, Metrica, Obiettivo, SchedaGioco, VoceClassifica } from './api';
 
 export type StatoGiochi =
@@ -149,18 +152,28 @@ function SchedaGiocoView({ g }: { g: SchedaGioco }) {
     const giocabile = g.stato === 'giocabile' && !!g.percorso;
     return (
         <article className={`gch-gioco${giocabile ? '' : ' gch-gioco--arrivo'}`}>
-            <div className="gch-gioco__testa">
-                <h3 className="gch-gioco__titolo">{g.titolo}</h3>
-                {!giocabile && <span className="gch-stato">In arrivo</span>}
-            </div>
-            <p>{g.descrizione}</p>
-            <p className="gch-muted gch-small">Partita: {g.durata.charAt(0).toLowerCase() + g.durata.slice(1)}</p>
-            {giocabile && (
-                <div className="gch-gioco__piede">
-                    <Link className="gch-btn" to={`/giochi/${g.slug}`}>Gioca a {g.titolo}</Link>
-                    {!g.attivoSulServer && <p className="gch-muted gch-small">Classifica non ancora aperta.</p>}
+            {/* la copertina: l'immagine del gioco se c'è, altrimenti il nome col font dei titoli */}
+            {g.immagine ? (
+                <img className="gch-gioco__copertina" src={g.immagine} alt="" loading="lazy" />
+            ) : (
+                <div className="gch-gioco__copertina gch-gioco__copertina--nome" aria-hidden="true">
+                    <span>{giocabile ? g.titolo : 'In arrivo'}</span>
                 </div>
             )}
+            <div className="gch-gioco__corpo">
+                <div className="gch-gioco__testa">
+                    <h3 className="gch-gioco__titolo">{g.titolo}</h3>
+                    {!giocabile && <span className="gch-stato">In arrivo</span>}
+                </div>
+                <p>{g.descrizione}</p>
+                <p className="gch-muted gch-small">Partita: {g.durata.charAt(0).toLowerCase() + g.durata.slice(1)}</p>
+                {giocabile && (
+                    <div className="gch-gioco__piede">
+                        <Link className="gch-btn" to={`/giochi/${g.slug}`}>Gioca a {g.titolo}</Link>
+                        {!g.attivoSulServer && <p className="gch-muted gch-small">Classifica non ancora aperta.</p>}
+                    </div>
+                )}
+            </div>
         </article>
     );
 }
@@ -316,17 +329,26 @@ function Premi({ obiettivi }: { obiettivi: Obiettivo[] }) {
     );
 }
 
+const CONTESTO = 'Gioca prima della festa, ritira i premi alla festa';
+
 export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}, amici = {}, onAmbito, onNickname, onRiprova }: GiochiViewProps) {
     if (stato.kind === 'loading') {
-        return <div className="gch-pagina"><div className="gch-in"><p className="gch-muted" role="status">Carico i giochi…</p></div></div>;
+        return (
+            <div className="gch-pagina">
+                <Apertura contesto={CONTESTO} titolo="Giochi" />
+                <div className="gch-in"><p className="gch-muted" role="status">Carico i giochi…</p></div>
+            </div>
+        );
     }
     if (stato.kind === 'error') {
         return (
-            <div className="gch-pagina"><div className="gch-in">
-                <h1 className="gch-h1">Giochi</h1>
-                <p className="gch-errore" role="alert">I giochi non si sono caricati. Controlla la connessione e riprova.</p>
-                {onRiprova && <button type="button" className="gch-btn" onClick={onRiprova}>Riprova</button>}
-            </div></div>
+            <div className="gch-pagina">
+                <Apertura contesto={CONTESTO} titolo="Giochi" />
+                <div className="gch-in">
+                    <p className="gch-errore" role="alert">I giochi non si sono caricati. Controlla la connessione e riprova.</p>
+                    {onRiprova && <button type="button" className="gch-btn gch-riprova" onClick={onRiprova}>Riprova</button>}
+                </div>
+            </div>
         );
     }
     const { obiettivi, giochi, loggato, nickname } = stato.dati;
@@ -334,12 +356,8 @@ export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}
     const conClassifica = giochi.filter((g) => g.stato === 'giocabile' && g.attivoSulServer);
     return (
         <div className="gch-pagina">
+            <Apertura contesto={CONTESTO} titolo="Giochi" />
             <div className="gch-in">
-                <header className="gch-intro">
-                    <h1 className="gch-h1">Giochi</h1>
-                    <p className="gch-lead">Gioca, riempi il cesto della comunità e scala la classifica. I premi si ritirano alla festa.</p>
-                </header>
-
                 {principale && (
                     <div className="gch-obiettivi">
                         <Cesto o={principale} grande />
@@ -351,24 +369,28 @@ export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}
                 {loggato && nickname === '' && <ModuloNickname onNickname={onNickname} />}
                 {loggato && nickname && <p className="gch-muted">In classifica sei <strong className="gch-nickname">{nickname}</strong>.</p>}
 
-                <section className="gch-sezione" aria-labelledby="gch-elenco">
-                    <h2 id="gch-elenco" className="gch-h2">I giochi</h2>
-                    <div className="gch-giochi">{giochi.map((g) => <SchedaGiocoView key={g.slug} g={g} />)}</div>
-                </section>
-
-                {conClassifica.length > 0 && (
-                    <section className="gch-sezione" aria-labelledby="gch-classifiche">
-                        <h2 id="gch-classifiche" className="gch-h2">Classifiche</h2>
-                        <div className="gch-classifiche">
-                            {conClassifica.map((g) => (
-                                <ClassificaView key={g.slug} g={g} ambito={ambiti[g.slug] ?? 'generale'} cAmici={amici[g.slug]}
-                                    loggato={loggato} loginHref={loginHref} onAmbito={onAmbito} />
-                            ))}
-                        </div>
+                <div className="gch-colonne">
+                    <section className="gch-sezione" aria-labelledby="gch-elenco">
+                        <h2 id="gch-elenco" className="gch-h2">I giochi</h2>
+                        <div className="gch-giochi">{giochi.map((g) => <SchedaGiocoView key={g.slug} g={g} />)}</div>
                     </section>
-                )}
 
-                <Premi obiettivi={obiettivi} />
+                    <div className="gch-lato">
+                        {conClassifica.length > 0 && (
+                            <section className="gch-sezione" aria-labelledby="gch-classifiche">
+                                <h2 id="gch-classifiche" className="gch-h2">{conClassifica.length === 1 ? 'Classifica' : 'Classifiche'}</h2>
+                                <div className="gch-classifiche">
+                                    {conClassifica.map((g) => (
+                                        <ClassificaView key={g.slug} g={g} ambito={ambiti[g.slug] ?? 'generale'} cAmici={amici[g.slug]}
+                                            loggato={loggato} loginHref={loginHref} onAmbito={onAmbito} />
+                                    ))}
+                                </div>
+                            </section>
+                        )}
+
+                        <Premi obiettivi={obiettivi} />
+                    </div>
+                </div>
             </div>
         </div>
     );
