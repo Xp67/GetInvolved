@@ -3,9 +3,10 @@
 - ``EventTheme``: l'allestimento (colori, font dei titoli e del testo, sfondo, immagine
   social) di **un** evento, in un modello one-to-one con ``api.Event``. Si
   prepara il look dell'evento successivo senza toccare quello in vetrina.
-  Colore di sfondo, hero, locandina e logo restano i campi che ``Event`` aveva
-  già (``background_color``, ``hero_image``, ``poster_image``,
-  ``organizer_logo``): il tema li riusa.
+  Colore di sfondo, hero e locandina restano i campi che ``Event`` aveva già
+  (``background_color``, ``hero_image``, ``poster_image``): il tema li riusa.
+  Il logo dell'evento (``logo``, sopra la data nella home) è del tema; il logo
+  dell'organizzatore (``Event.organizer_logo``) resta per i biglietti.
 - ``SiteSettings``: impostazioni uniche del sito (una sola riga, pk=1) con
   l'evento in vetrina.
 """
@@ -72,6 +73,7 @@ class EventTheme(models.Model):
     body_font = models.CharField(max_length=20, choices=BODY_FONT_CHOICES, default=BODY_FONT_ARCHIVO)
     background_image = models.ImageField(upload_to='vetrina/sfondi/', null=True, blank=True)
     og_image = models.ImageField(upload_to='vetrina/social/', null=True, blank=True)
+    logo = models.ImageField(upload_to='vetrina/loghi/', null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

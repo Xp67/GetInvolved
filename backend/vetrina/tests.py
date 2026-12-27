@@ -274,6 +274,27 @@ class TemaTests(VetrinaTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(EventTheme.objects.get(event=self.festa).og_image)
 
+    def test_logo_dell_evento(self):
+        client = self.as_user(self.admin)
+        response = client.patch(self.url(), {
+            'logo': SimpleUploadedFile('logo.gif', GIF, content_type='image/gif'),
+        }, format='multipart')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.put_showcase(self.admin, self.festa.pk)
+        tema = self.api.get('/api/vetrina/').json()['theme']
+        self.assertTrue(tema['logo'].startswith('/media/vetrina/loghi/'))
+
+        response = client.patch(self.url(), {'remove_logo': True}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EventTheme.objects.get(event=self.festa).logo)
+        self.assertIsNone(self.api.get('/api/vetrina/').json()['theme']['logo'])
+
+    def test_logo_organizzatore_non_va_sopra_la_data(self):
+        self.festa.organizer_logo = 'events/logos/organizzatore.png'
+        self.festa.save(update_fields=['organizer_logo'])
+        self.put_showcase(self.admin, self.festa.pk)
+        self.assertIsNone(self.api.get('/api/vetrina/').json()['theme']['logo'])
+
     def test_file_non_immagine_rifiutato(self):
         response = self.as_user(self.admin).patch(self.url(), {
             'background_image': SimpleUploadedFile('x.gif', b'non sono una gif', content_type='image/gif'),

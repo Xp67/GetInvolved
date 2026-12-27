@@ -11,9 +11,10 @@ del sito").
 
 ## Come si usa (pannello `/gestione/`)
 
-1. Crea l'evento dalla sezione **Eventi** (hero, locandina e logo si caricano lì).
+1. Crea l'evento dalla sezione **Eventi** (hero e locandina si caricano lì).
 2. In **Vetrina del sito** → **Allestimento**: colori, font dei titoli e del
-   testo (si scelgono da campioni scritti nel font stesso), immagine di sfondo,
+   testo (si scelgono da campioni scritti nel font stesso), logo dell'evento
+   (in cima alla home, sopra la riga con la data), immagine di sfondo,
    immagine per i social. Il pannello avvisa se un abbinamento di
    colori è poco leggibile (contrasto WCAG sotto 4,5:1).
 3. **Anteprima** → Telefono, Tablet o Desktop: apre `/?anteprima=<id>` in una
@@ -51,9 +52,11 @@ modificare l'allestimento, vedere le anteprime. Ce l'ha il Super Admin; il ruolo
   | `body_font` | font del testo, lista chiusa (sotto), default `archivo` |
   | `background_image` | dietro tutta la pagina (`media/vetrina/sfondi/`) |
   | `og_image` | anteprime social, 1200×630 consigliato (`media/vetrina/social/`) |
+  | `logo` | logo dell'evento, sopra la data nell'apertura della home (`media/vetrina/loghi/`) |
 
   Restano su `Event` e il tema li riusa: `background_color` (sfondo pagina),
-  `hero_image`, `poster_image`, `organizer_logo`.
+  `hero_image`, `poster_image`. `organizer_logo` resta il logo dell'organizzatore
+  sui biglietti e non compare nella home.
 - **`vetrina.SiteSettings`**: una sola riga (pk=1, `SiteSettings.load()`) con
   `showcase_event`, `updated_at`, `updated_by`.
 
@@ -141,8 +144,8 @@ delle liste chiuse dei titoli e del testo).
 
 JSON o multipart (per le immagini). Campi: i colori sopra più
 `background_color` (scritto su `Event`), `heading_font`, `body_font`, `background_image`,
-`og_image`; `remove_background_image` / `remove_og_image` a `true` per
-toglierle. `hero_image`, `poster_image`, `logo` in sola lettura.
+`og_image`, `logo`; `remove_background_image` / `remove_og_image` / `remove_logo`
+a `true` per toglierle. `hero_image`, `poster_image` in sola lettura.
 
 ### Programma della serata: `PUT /api/event/<id>/program/`
 

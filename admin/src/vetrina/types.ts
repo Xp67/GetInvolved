@@ -41,6 +41,8 @@ export type ThemeUpdate = Partial<Pick<EventTheme,
     'background_color' | 'surface_color' | 'text_color' | 'primary_color' | 'accent_color' | 'heading_font' | 'body_font'>> & {
     background_image?: File;
     og_image?: File;
+    logo?: File;
     remove_background_image?: boolean;
     remove_og_image?: boolean;
+    remove_logo?: boolean;
 };

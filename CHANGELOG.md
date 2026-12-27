@@ -3,6 +3,22 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [Non rilasciato]
+
+### Riepilogo
+- Nell'allestimento della vetrina si carica il **logo dell'evento**: compare
+  in cima alla home, sopra la riga con la data. Il logo dell'organizzatore
+  resta sui biglietti e non va più sulla home.
+
+### Added
+- `vetrina.EventTheme.logo` (migrazione `vetrina/0003_logo_evento`),
+  scrivibile da `PATCH /api/vetrina/eventi/<id>/tema/` con `remove_logo`.
+- Campo "Logo dell'evento" in `admin/src/vetrina/ThemeEditor.tsx`.
+
+### Changed
+- `theme.logo` del sito pubblico viene dal tema, non più da
+  `Event.organizer_logo`; `.gi-apertura__logo` più grande (fino a 128px).
+
 ## [v0.3.0] - 2026-12-27
 
 ### Riepilogo

@@ -23,7 +23,8 @@ class EventThemeSerializer(serializers.ModelSerializer):
     """Allestimento di un evento nel pannello (JSON o multipart per le immagini).
 
     ``background_color`` è il campo che ``Event`` aveva già: si scrive sull'evento.
-    Hero, locandina e logo si caricano dall'editor dell'evento e qui sono in sola lettura.
+    Hero e locandina si caricano dall'editor dell'evento e qui sono in sola lettura;
+    il logo dell'evento si carica qui.
     """
 
     primary_color = HexColorField(required=False)
@@ -33,9 +34,9 @@ class EventThemeSerializer(serializers.ModelSerializer):
     background_color = HexColorField(source='event.background_color', required=False)
     hero_image = serializers.ImageField(source='event.hero_image', read_only=True)
     poster_image = serializers.ImageField(source='event.poster_image', read_only=True)
-    logo = serializers.ImageField(source='event.organizer_logo', read_only=True)
     remove_background_image = serializers.BooleanField(write_only=True, required=False, default=False)
     remove_og_image = serializers.BooleanField(write_only=True, required=False, default=False)
+    remove_logo = serializers.BooleanField(write_only=True, required=False, default=False)
     event_id = serializers.IntegerField(source='event.pk', read_only=True)
     event_title = serializers.CharField(source='event.title', read_only=True)
     event_status = serializers.CharField(source='event.status', read_only=True)
@@ -47,17 +48,22 @@ class EventThemeSerializer(serializers.ModelSerializer):
             'background_color', 'surface_color', 'text_color', 'primary_color', 'accent_color',
             'heading_font', 'body_font', 'background_image', 'og_image',
             'hero_image', 'poster_image', 'logo',
-            'remove_background_image', 'remove_og_image', 'updated_at',
+            'remove_background_image', 'remove_og_image', 'remove_logo', 'updated_at',
         ]
         read_only_fields = ['updated_at']
         extra_kwargs = {
             'background_image': {'required': False, 'allow_null': True},
             'og_image': {'required': False, 'allow_null': True},
+            'logo': {'required': False, 'allow_null': True},
         }
 
     def update(self, instance, validated_data):
         event_data = validated_data.pop('event', {})
-        for flag, field in (('remove_background_image', 'background_image'), ('remove_og_image', 'og_image')):
+        for flag, field in (
+            ('remove_background_image', 'background_image'),
+            ('remove_og_image', 'og_image'),
+            ('remove_logo', 'logo'),
+        ):
             if validated_data.pop(flag, False) and field not in validated_data:
                 validated_data[field] = None
         for attr, value in validated_data.items():
