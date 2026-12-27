@@ -41,8 +41,10 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Ruoli e permessi | Pattern §24 | in casa | GetInvolved ha già il suo registro (`AppPermission`, `Role`), simile al pattern; §24 è un modello di codice, non un servizio |
 | Notifiche push | App Android §26 (add-on) | **da decidere** | non esiste un'app; il sito resta l'esperienza completa |
 | Promemoria via WhatsApp | WhatsApp §18 (add-on) | non usato | nessuna funzione oggi la richiede |
-| Prestazioni del sito | PageSpeed §23 | non usato | facoltativo: si potrebbe mostrare nel pannello accanto agli analytics |
-| Visibilità delle sezioni per add-on | ui-flags §20, listing §19 | non usato | oggi ogni sezione legge le proprie env (`GOOGLE_MAPS_ENABLED`…); basta così |
+| Prestazioni del sito | PageSpeed §23 | **integrato ora** (branch `v3/addon-piattaforma`) | scheda nella pagina Servizi ELEFIX, `GET /api/elefix/pagespeed/` (tramite a `pagespeed/self/`, cache 10 minuti, sempre 200) |
+| Visibilità delle sezioni per add-on | ui-flags §20, listing §19 | **integrato ora** (branch `v3/addon-piattaforma`) | `piattaforma/addons.py` + `shared/src/elefixAddons.ts`: stato di tutti gli add-on nella pagina Servizi ELEFIX, ui-flags con cache 60 s e fail-open; il pulsante Wallet del sito le rispetta. Gli altri branch degli add-on ci passano dopo l'unione (docs/ELEFIX.md, "Add-on: helper condiviso") |
+| Prenotazione senza pagamento online | Abbonamento Booking §17 (add-on) | **integrato ora** (branch `v3/addon-piattaforma`) | fasce "prenota ora, paga all'ingresso", scanner con l'importo, `booking-lock-enforce` §17.3. Senza abbonamento: solo online |
+| Scheda Google e recensioni | Google Business Profile §21 (add-on) | **integrato ora** (branch `v3/addon-piattaforma`) | OAuth bridge, refresh_token cifrato, nome/descrizione/contatti sincronizzati, risposte alle recensioni. Senza add-on: sezione nascosta |
 | Animazioni | anime.js §32 (raccomandato) | non toccato | riguarda la UI rifatta da un altro agente |
 
 ## Integrato in questo giro
@@ -270,17 +272,31 @@ questo giro) · **piattaforma** (va fatto in ELEFIX, non nel prodotto).
 - [ ] **da decidere** Raccolta GA4 sul sito (§7.2-7.3), con consenso cookie:
   vedi "Analytics sul sito" sopra.
 - [ ] **da decidere** Login con Google (§29): vedi sopra.
-- [ ] **da decidere** PageSpeed nel pannello (§23): un tramite come quello
-  degli analytics (`GET /api/v1/pagespeed/self/`). Pro: punteggi senza
-  chiavi Google. Contro: serve una scheda nel pannello; ha senso accanto a
-  quella delle visite.
-- [ ] **da decidere** ui-flags e listing add-on (§19, §20): oggi ogni sezione
-  legge la sua env (`GOOGLE_MAPS_ENABLED`…). Pro: il cliente potrebbe
-  nascondere sezioni dal portale. Contro: una chiamata a ELEFIX in più per
-  pagina del pannello (con cache e fail-open), nessuna sezione oggi lo chiede.
-- [ ] **non applicabile** App Android (§26), App desktop (§31), SDI (§16),
-  Booking (§17), WhatsApp (§18), Firma (§27), Open Banking (§28), AI (§30):
-  nessuna funzione le usa; capability `push`/`desktop` non dichiarate.
+- [x] **fatto ora** PageSpeed nel pannello (§23): pagina Servizi ELEFIX
+  (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** ui-flags e listing add-on (§19, §20), con la pagina
+  Servizi ELEFIX e l'helper condiviso (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** Abbonamento Booking (§17) e Google Business Profile
+  (§21), con fallback (branch `v3/addon-piattaforma`).
+- [ ] **in corso su altri branch** App Android (§26), App desktop (§31),
+  WhatsApp (§18), login Google (§29): `v3/addon-comunicazione`; SDI (§16),
+  Open Banking (§28), Firma (§27), AI (§30): `v3/addon-documenti`.
+
+### Servizi gratuiti: copertura (branch `v3/addon-piattaforma`)
+
+Tabella "Servizi inclusi" della guida, la stessa che mostra la pagina Servizi
+ELEFIX (`piattaforma/views.py`, `SERVIZI_INCLUSI`): provisioning, widget,
+Stripe Connect, dominio, magic-link, backup, log, email `account`, listing e
+ui-flags, PageSpeed **usati**; token/piani **non serve** (il metering è di
+ELEFIX). Buchi rimasti:
+
+- **GA4 sul sito** (§7.2): la dashboard è nel pannello (Statistiche), la
+  raccolta con gtag aspetta la decisione sul consenso ai cookie.
+- **Login con Google** (§29): lo fa il branch `v3/addon-comunicazione`; la
+  pagina lo segna "in uso" da sola quando ELEFIX inietta
+  `SOCIAL_LOGIN_ENABLED=1`.
+- **Stripe alert in push** (§8.6.2): non implementato di proposito (basta il
+  pull, vedi tabella).
 - [ ] **non toccato** anime.js (§32): raccomandazione, non requisito.
 
 ### Da fare sulla piattaforma (ELEFIX)

@@ -30,6 +30,9 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/gestione/scanner-sw.js` | service worker dello scanner (scope `/gestione/scanner/`) | WhiteNoise |
 | `/api/pr/` | programma PR: area del PR e gestione nel pannello ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
 | `/static/giochi/giochi-sdk.js` | SDK JS dei giochi | WhiteNoise (dopo `collectstatic`, fatto nel build) |
+| `/api/elefix/` | servizi ELEFIX: add-on (`servizi/`, `addons/`), PageSpeed, Google Business del pannello (vedi "Servizi e add-on") | Django |
+| `/api/v1/integrations/google-business/` | contratto Google Business di ELEFIX (`oauth/complete/`, `pull/`, `disconnect-notify/`, guida §21.4) | Django |
+| `/api/v1/payments/internal/booking-lock-enforce/` | lock dell'Abbonamento Booking da ELEFIX (guida §17.3, token + HMAC) | Django |
 | `/api/health` | healthcheck (DB raggiungibile, build presenti) | Django |
 | `/admin/` | admin Django | Django (statici da WhiteNoise su `/static/`) |
 | `/media/` | upload, sul volume persistente | Django |
@@ -126,6 +129,10 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | Onboarding magic-link | hook `issue_magic_link` = `python manage.py issue_magic_link`, pagina `/setup-account`, callback e riconciliazione (guida §10), vedi "La prima volta" | `createsuperuser` a mano |
 | Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
 | Google Maps | add-on ELEFIX `google_maps`, autocomplete degli indirizzi nel pannello (`backend/luoghi/`, env `GOOGLE_MAPS_*` del layer core), vedi sotto | campo indirizzo di testo semplice, senza suggerimenti né coordinate |
+| Listing add-on e ui-flags | `backend/piattaforma/addons.py`, pagina Servizi ELEFIX del pannello, helper condiviso (guida §19-§20), vedi "Servizi e add-on" | stato dalle env, tutto visibile (fail-open) |
+| PageSpeed Insights | scheda nella pagina Servizi ELEFIX, `GET /api/elefix/pagespeed/` (guida §23) | segnaposto "punteggi non disponibili" |
+| Abbonamento Booking | fasce "prenota ora, paga all'ingresso" (`biglietteria/booking.py`, env `BOOKING_SUBSCRIPTION_*` del layer core, guida §17) | solo pagamento online; al lock le fasce tornano online da sole |
+| Google Business Profile | add-on `google_business`: scheda pubblica e recensioni dal pannello (`backend/piattaforma/google_business.py`, env `GOOGLE_BUSINESS_*` dichiarate in `elefix.yaml`, guida §21) | scheda nascosta, recensioni gestite su Google |
 
 Audit completo funzione per funzione, con ciò che resta da decidere (login
 Google, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
@@ -141,6 +148,131 @@ non blocca la vendita.
 dell'istanza, non le eccezioni. Per questo c'è Sentry facoltativo
 (`SENTRY_DSN`, spento se vuota; `send_default_pii=False`). Senza Sentry gli
 errori 500 finiscono comunque nei log con traceback.
+
+## Servizi e add-on
+
+Codice: app `backend/piattaforma/` (servizi ELEFIX), pagina **Servizi ELEFIX** del
+pannello (`admin/src/elefix/`). Guida ELEFIX: "Servizi e Add-on", §17, §19-§21, §23.
+
+### Add-on: helper condiviso (per tutte le funzioni)
+
+Ogni funzione legata a un add-on usa questo helper invece di leggere le sue env a
+mano. Regole fisse (guida §20.5-20.6 e "fallback obbligatorio"):
+
+- **entitlement dalle env** del contratto runtime (`*_ENABLED` / `*_STATUS`): nessuna
+  chiamata di rete, si usa in ogni richiesta. ELEFIX le rigenera e ricrea il container
+  a ogni cambio (~30 s dopo l'acquisto);
+- **ui-flags fail-open**: una sezione si nasconde solo se il cliente l'ha spenta dal
+  portale ELEFIX (`false` esplicito); ELEFIX giù o chiave assente = visibile;
+- il fallback della funzione resta sempre: l'helper decide solo cosa mostrare.
+
+Backend (`from piattaforma import addons`):
+
+| Funzione | Cosa dice |
+|---|---|
+| `addons.addon_attivo(slug)` | `True` se l'add-on è `active` o `grace` (env). Fail-closed: env incoerenti = no |
+| `addons.stato_env(slug)` | `active` / `grace` / `locked` dalle env |
+| `addons.sezione_visibile(slug)` | ui-flags §20 (`GET {ELEFIX_BASE_URL}/api/v1/billing/instances/{slug}/ui-flags/`, cache 60 s nella cache di Django, 30 s se ELEFIX non risponde) |
+| `addons.mostra_sezione(slug)` | attivo **e** visibile: per le sezioni che esistono solo con l'add-on |
+| `addons.stato(slug)` | dict per la UI: `stato` (`attivo`/`non_attivo`/`non_disponibile`), `in_sospeso`, `visibile`, `sblocca`, `fallback`, `link` e `link_label` verso il portale |
+| `addons.panoramica()` / `addons.listing()` | tutti gli add-on (listing §19 + env), per la pagina del pannello |
+
+Frontend (`shared/src/elefixAddons.ts`, senza React; hook in `shared/src/useAddonFlags.ts`):
+
+```ts
+import { sezioneVisibile, addonAttivo, mostraSezione, useAddons } from '../elefix/addons'; // admin/ o client/
+const { flags } = useAddons();               // GET /api/elefix/addons/, cache 60 s, errore = {}
+if (!sezioneVisibile(flags, 'whatsapp')) return null;   // nascosto dal portale
+if (!mostraSezione(flags, 'signature')) return <FlussoManuale />;
+```
+
+`GET /api/elefix/addons/` è pubblica e risponde sempre 200 con
+`{"addons": {<slug>: {"attivo": bool, "visibile": bool}}}`: niente URL, niente
+dettagli. Il pannello per gli stati completi usa `GET /api/elefix/servizi/`.
+
+Slug (tabella della guida): `invoicing_sdi`, `booking_subscription`, `whatsapp`,
+`google_business`, `email_notifications`, `google_maps`, `android_app`, `signature`,
+`open_banking`, `ai`, `google_wallet`. Per un add-on nuovo: una voce in
+`CATALOGO` di `piattaforma/addons.py` (nome, sezione della guida, env, cosa sblocca,
+fallback, dove si vede) e lo slug in `ADDON_SLUGS` di `shared/src/elefixAddons.ts`.
+Uno slug che ELEFIX aggiunge al listing senza voce nel catalogo compare comunque
+nella pagina, con le etichette di ELEFIX.
+
+**Per i branch che integrano gli altri add-on** (WhatsApp, App Android, Desktop,
+login Google, SDI, Open Banking, Firma, AI): dopo l'unione sostituire i controlli
+fatti a mano sulle env con `addons.addon_attivo(...)` / `mostra_sezione(...)`
+(backend) e `useAddons()` (frontend), e aggiornare in `CATALOGO` i testi `sblocca`,
+`fallback` e `dove` dell'add-on. Le env già lette da `settings.py` vanno bene:
+l'helper legge prima `settings.<NOME>` e poi l'ambiente.
+
+### Pagina Servizi ELEFIX (pannello)
+
+Permessi `services.view` (add-on, servizi gratuiti, PageSpeed) e
+`services.google_business` (scheda Google), categoria "Servizi ELEFIX", solo Super
+Admin in partenza (`piattaforma/apps.py` li crea anche sui database già migrati).
+Per ogni add-on: stato (attivo / non attivo / non disponibile = ELEFIX non
+collegato), "pagamento in sospeso" in grace, "nascosto dal portale", cosa sblocca,
+il fallback in uso e il link al portale ELEFIX (`manage_url` se attivo,
+`subscribe_url` altrimenti, guida §19.6; senza listing `*_SUBSCRIBE_URL` o
+`{ELEFIX_PUBLIC_BASE_URL}/client/billing`). Open Banking e Google Wallet non sono a
+listino: "chiedi l'attivazione". Sotto, la tabella dei servizi gratuiti con quello
+che GetInvolved ne usa.
+
+### PageSpeed Insights (§23, gratuito)
+
+`GET /api/elefix/pagespeed/?days=30` (permesso `services.view`) fa da tramite a
+`GET {ELEFIX_BASE_URL}/api/v1/pagespeed/self/`: ultimo audit mobile e desktop della
+home (prestazioni, accessibilità, best practice, SEO, LCP, CLS, TBT, TTFB) e
+andamento delle prestazioni da telefono. Cache 10 minuti; sempre 200, con
+`available: false` e `reason` (`elefix_not_configured`, `no_runs_yet`,
+`elefix_unreachable`, `elefix_error`) quando non ci sono dati.
+
+### Abbonamento Booking (§17): "prenota ora, paga all'ingresso"
+
+- Fascia di biglietti con `payment_mode = door` (interruttore nella fascia,
+  pannello). Si può accendere solo con `BOOKING_SUBSCRIPTION_ACTIVE=1`.
+- Al checkout l'ordine nasce `booked` (provider `door`): biglietti col QR emessi
+  subito, posto e capienza presi come per gli altri, email con "Da pagare
+  all'ingresso: X €", nessun PaymentIntent. Ordini misti online/ingresso rifiutati
+  (`mixed_payment_modes`); al massimo `max_tickets_per_order` biglietti prenotati
+  non pagati per account e evento (`too_many_bookings`). Il cliente può annullare
+  la prenotazione finché nessuno è entrato.
+- Scanner (anche offline): `pagamento_ingresso` e `da_pagare_cents`; la schermata
+  verde mostra l'importo e resta finché la porta non preme Avanti. Statistiche:
+  `door.booked_tickets`, `door.due_cents`, `door.collected_cents` (entrati = incassati).
+- Senza abbonamento (`locked`) una fascia `door` si vende online
+  (`booking.modalita_effettiva`) e il pannello mostra il banner con il link
+  `BOOKING_SUBSCRIPTION_SUBSCRIBE_URL`; in `grace` un avviso ambra con la data.
+- Allo scadere del grace ELEFIX chiama
+  `POST /api/v1/payments/internal/booking-lock-enforce/` (`X-Elefix-Auth-Token` e
+  `X-Elefix-Signature: sha256=<HMAC del body col token>`): tutte le fasce `door`
+  tornano `online`; risposta `{"ok", "switched", "previous_mode", "current_mode",
+  "categories"}`, idempotente. Le prenotazioni già fatte restano valide.
+
+### Google Business Profile (§21)
+
+- **Collegamento**: "Connetti con Google" apre
+  `{ELEFIX_PUBLIC_BASE_URL}/api/v1/integrations/google-business/oauth/init/?instance_slug=…&return_to=<SITE_URL>/gestione/dashboard?section=servizi&google=collegato`.
+  ELEFIX scambia il codice e chiama `POST /api/v1/integrations/google-business/oauth/complete/`
+  (`X-Elefix-Auth-Token`): il `refresh_token` si salva cifrato (Fernet con chiave
+  derivata da `SECRET_KEY`, `piattaforma/cifratura.py`). Se manca la sede, il pannello
+  fa scegliere fra le schede dell'account.
+- **Dati**: nome e descrizione (gruppo `profilo`), telefono e sito (gruppo
+  `contatti`) in `SchedaGoogle`; un salvataggio nel pannello va subito a Google
+  se la sede è `VERIFIED`, altrimenti resta in attesa e parte al pull dopo la
+  verifica. Recensioni lette al pull (`RecensioneGoogle`), risposte e cancellazioni
+  dal pannello verso Google.
+- **Pull**: solo su richiesta di ELEFIX (`POST …/pull/`, cron ogni 6 ore, risposta
+  sempre 200) o con "Aggiorna da Google" (uno ogni 10 minuti): quota Google condivisa.
+  Conflitti per gruppo: se sono cambiati sia Google sia il pannello vince Google
+  (l'API non dice quando è cambiato un campo) e i valori del pannello restano
+  visibili come avviso.
+- **Disattivazione**: `POST …/disconnect-notify/` cancella collegamento e token;
+  scheda e recensioni lette restano consultabili.
+- Senza add-on o con la sezione nascosta dal portale la scheda non compare.
+- Chiamate a Google: `oauth2.googleapis.com/token`, `mybusinessaccountmanagement`,
+  `mybusinessbusinessinformation`, `mybusinessverifications` (v1), recensioni su
+  `mybusiness.googleapis.com/v4`.
 
 ## Variabili d'ambiente
 
@@ -166,6 +298,8 @@ errori 500 finiscono comunque nei log con traceback.
 | `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
 | `APP_VERSION` | versione installata (health, Sentry) |
 | `GOOGLE_MAPS_ENABLED`, `GOOGLE_MAPS_STATUS`, `GOOGLE_MAPS_AUTOCOMPLETE_URL`, `GOOGLE_MAPS_PLACE_URL` | add-on Google Maps: suggerimenti degli indirizzi (`GOOGLE_MAPS_TILES_URL` e `GOOGLE_MAPS_SUBSCRIBE_URL` non servono ancora) |
+| `BOOKING_SUBSCRIPTION_ACTIVE`, `BOOKING_SUBSCRIPTION_STATUS`, `BOOKING_SUBSCRIPTION_GRACE_UNTIL`, `BOOKING_SUBSCRIPTION_SUBSCRIBE_URL` | Abbonamento Booking: fasce "paga all'ingresso", banner grace/locked con il link al portale |
+| `INVOICING_ENABLED`, `WHATSAPP_*`, `ELEFIX_PUSH_*`, `SIGNATURE_*`, `OPEN_BANKING_ENABLED`, `ELEFIX_AI_*`, `GOOGLE_WALLET_STATUS`, `*_SUBSCRIBE_URL` | lette da `piattaforma/addons.py` per lo stato degli add-on nella pagina Servizi ELEFIX (le funzioni vere sono dei branch che le integrano) |
 | `GA4_*` | non lette: la dashboard passa da ELEFIX col token dell'istanza; gtag sul sito è da decidere ([`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md)) |
 
 ### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
@@ -179,6 +313,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `SCHEDULER_ENABLED` | `1` | |
 | `LOG_LEVEL` | `INFO` | |
 | `SENTRY_DSN` | vuota (spento) | facoltativo |
+| `GOOGLE_BUSINESS_ENABLED`, `GOOGLE_BUSINESS_STATUS`, `GOOGLE_BUSINESS_OAUTH_CLIENT_ID`, `GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET` | vuote (add-on spento) | le valorizza ELEFIX solo con l'add-on Google Business Profile (guida §21.2): **non** metterle in `extra_env` |
 | `BIGLIETTERIA_*`, `TITOLO_FISCALE_*`, `STAGING_EMAIL_ALLOWLIST`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | vedi `elefix.yaml` e [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md) §12 | `TITOLO_FISCALE_PROVIDER_API_KEY` solo in `extra_env` |
 
 Un valore vuoto vale come "non impostata": ELEFIX inietta ogni variabile

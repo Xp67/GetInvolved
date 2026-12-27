@@ -14,6 +14,20 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   "Completa il collegamento" con l'account già creato.
 - Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
   lo dice e non chiede più di collegare un account.
+- Nel pannello la sezione **Servizi ELEFIX** (solo Super Admin in partenza):
+  tutti gli add-on di ELEFIX con lo stato (attivo, non attivo, non
+  disponibile), cosa sbloccano, cosa succede senza e il link per attivarli
+  sul portale ELEFIX; i servizi gratuiti; i punteggi PageSpeed della home da
+  telefono e da computer.
+- Con l'add-on **Google Business Profile** si collega la scheda Google
+  dell'organizzatore: nome, descrizione, telefono e sito si aggiornano dal
+  pannello e si risponde alle recensioni. Senza add-on la scheda non compare.
+- Con l'**Abbonamento Booking** di ELEFIX una fascia di biglietti si può
+  "prenotare ora e pagare all'ingresso": il biglietto col QR arriva subito,
+  il posto è tenuto e allo scanner compare l'importo da incassare. Senza
+  abbonamento i biglietti si pagano online come sempre; se scade, le fasce
+  tornano a pagamento online da sole e le prenotazioni fatte restano valide.
+- Dal portale ELEFIX si può nascondere il pulsante "Aggiungi a Google Wallet".
 
 ### Added
 - `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
@@ -22,8 +36,33 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - `platform_account` nello stato dei pagamenti (`is_platform` di ELEFIX, guida §8.1.2):
   il pannello mostra "Pagamenti attivi sull'account Stripe di ELEFIX" senza
   componenti di onboarding o gestione.
+- App `piattaforma` (servizi ELEFIX): `piattaforma/addons.py` con
+  `addon_attivo`, `sezione_visibile`, `mostra_sezione`, `stato`, `panoramica`
+  (listing §19, ui-flags §20, cache 60 s, fail-open); API
+  `GET /api/elefix/servizi/` e `GET /api/elefix/pagespeed/` (permesso
+  `services.view`), `GET /api/elefix/addons/` (pubblica, solo attivo/visibile).
+- Google Business Profile (§21): `POST /api/v1/integrations/google-business/`
+  `oauth/complete/`, `pull/`, `disconnect-notify/` (`X-Elefix-Auth-Token`);
+  API del pannello `/api/elefix/google-business/…` (permesso
+  `services.google_business`); modelli `GoogleBusinessConnection` (refresh
+  token cifrato con Fernet), `SchedaGoogle`, `RecensioneGoogle` (migrazione
+  `piattaforma/0001_google_business`); dipendenza `cryptography`.
+- Abbonamento Booking (§17): `TicketCategory.payment_mode` (`online`/`door`,
+  migrazione `api/0024_ticketcategory_payment_mode`), ordini `booked` con
+  provider `door` (migrazione `biglietteria/0003_prenotazione_paga_ingresso`),
+  `pagamento_ingresso` e `da_pagare_cents` nello scanner, `door` nelle
+  statistiche, `POST /api/v1/payments/internal/booking-lock-enforce/` (token e
+  HMAC), `GET /api/biglietteria/organizer/booking/`.
+- Helper condiviso `shared/src/elefixAddons.ts` + `useAddonFlags.ts`, con
+  `useAddons()` in `admin/src/elefix/addons.ts` e `client/src/elefix/addons.ts`.
+- Pannello: `admin/src/elefix/` (ServiziSection, PageSpeedCard,
+  GoogleBusinessCard, BookingModeCard); `elefix.yaml` dichiara le
+  `GOOGLE_BUSINESS_*` (guida §21.2).
 
 ### Changed
+- `WalletButton` del sito rispetta le ui-flags di ELEFIX (`google_wallet`); la
+  sezione Servizi ELEFIX è nella barra del pannello (`servizi`, permessi
+  `services.view` e `services.google_business`).
 - `theme.logo` del sito pubblico viene dal tema, non più da
   `Event.organizer_logo`; `.gi-apertura__logo` più grande (fino a 128px).
 
