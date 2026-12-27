@@ -4,11 +4,9 @@ from .permission_serializers import (
     RoleSerializer,
 )
 from .user_serializers import (
-    OrganizerProfileSerializer,
     UserSerializer,
     RegisterSerializer,
     OnboardingSerializer,
-    AdminOnboardingSerializer,
     AffiliateSerializer,
 )
 from .ticket_serializers import (
@@ -16,18 +14,19 @@ from .ticket_serializers import (
     TicketSerializer,
 )
 from .event_serializers import EventSerializer
+from .program_serializers import EventProgramItemSerializer, EventProgramSerializer
 
 __all__ = [
     'AppPermissionSerializer',
     'PermissionCategorySerializer',
     'RoleSerializer',
-    'OrganizerProfileSerializer',
     'UserSerializer',
     'RegisterSerializer',
     'OnboardingSerializer',
-    'AdminOnboardingSerializer',
     'AffiliateSerializer',
     'TicketCategorySerializer',
     'TicketSerializer',
     'EventSerializer',
+    'EventProgramItemSerializer',
+    'EventProgramSerializer',
 ]

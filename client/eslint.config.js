@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // public/giochi: copie dei giochi (src/giochi/zucco/aggiorna.mjs), non si toccano a mano
+  globalIgnores(['dist', 'public/giochi']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

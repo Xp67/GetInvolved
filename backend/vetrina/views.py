@@ -81,7 +81,8 @@ class ShowcaseSettingsView(APIView):
     def _response(self, settings_obj, request):
         data = SiteSettingsSerializer(settings_obj, context={'request': request}).data
         data['events'] = _event_rows(settings_obj.showcase_event_id)
-        data['fonts'] = [{'value': v, 'label': label} for v, label in EventTheme.FONT_CHOICES]
+        data['fonts'] = [{'value': v, 'label': label} for v, label in EventTheme.HEADING_FONT_CHOICES]
+        data['body_fonts'] = [{'value': v, 'label': label} for v, label in EventTheme.BODY_FONT_CHOICES]
         return Response(data)
 
     def get(self, request):

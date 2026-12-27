@@ -320,18 +320,6 @@ class ScannerTests(TicketingFixture, TestCase):
         self.api.force_authenticate(self.organizer)
         self.assertEqual(self.api.get(f'{self.base}/tickets/').status_code, 200)
 
-    def test_legacy_validate_endpoint_uses_same_checkin(self):
-        self.api.force_authenticate(self.organizer)
-        r = self.api.post('/api/tickets/validate/', {'ticket_code': str(self.anna.ticket_code)}, format='json')
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data['owner_name'], 'Anna Bianchi')
-        r = self.api.post('/api/tickets/validate/', {'ticket_code': str(self.anna.ticket_code)}, format='json')
-        self.assertEqual(r.status_code, 400)
-        self.assertEqual(r.data['result'], 'already_used')
-        Ticket.objects.filter(pk=self.bea.pk).update(status=Ticket.STATUS_REFUNDED)
-        r = self.api.post('/api/tickets/validate/', {'ticket_code': str(self.bea.ticket_code)}, format='json')
-        self.assertEqual((r.status_code, r.data['result']), (400, 'refunded'))
-
 
 @base_settings
 class StatsTests(TicketingFixture, TestCase):

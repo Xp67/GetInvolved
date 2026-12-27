@@ -1,4 +1,4 @@
-"""Door check-in, shared by the existing /api/tickets/validate/ and the scanner API.
+"""Door check-in of the scanner API (biglietteria/views.py, scanner endpoints).
 
 The valid -> used switch is a single conditional UPDATE: with several phones scanning the
 same QR at once, exactly one wins.

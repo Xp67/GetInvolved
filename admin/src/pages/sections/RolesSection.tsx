@@ -1,4 +1,5 @@
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
+import { SectionHeader } from "../../biglietteria/components/panel";
 import RolesManagement from "../../components/RolesManagement";
 
 interface RolesSectionProps {
@@ -8,9 +9,7 @@ interface RolesSectionProps {
 export default function RolesSection({ userPermissions }: RolesSectionProps) {
     return (
         <Box>
-            <Box sx={{ mb: 4 }}>
-                <Typography variant="h4" fontWeight="bold">Gestione Ruoli e Permessi</Typography>
-            </Box>
+            <SectionHeader title="Ruoli e permessi" intro="Ogni ruolo è un insieme di permessi: assegnalo agli utenti dalla sezione Utenti." />
             <RolesManagement userPermissions={userPermissions} />
         </Box>
     );

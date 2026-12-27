@@ -15,6 +15,7 @@ export interface ShowcaseSettings {
     updated_by_name: string | null;
     events: ShowcaseEventRow[];
     fonts: { value: string; label: string }[];
+    body_fonts: { value: string; label: string }[];
 }
 
 export interface EventTheme {
@@ -27,6 +28,7 @@ export interface EventTheme {
     primary_color: string;
     accent_color: string;
     heading_font: string;
+    body_font: string;
     background_image: string | null;
     og_image: string | null;
     hero_image: string | null;
@@ -36,7 +38,7 @@ export interface EventTheme {
 }
 
 export type ThemeUpdate = Partial<Pick<EventTheme,
-    'background_color' | 'surface_color' | 'text_color' | 'primary_color' | 'accent_color' | 'heading_font'>> & {
+    'background_color' | 'surface_color' | 'text_color' | 'primary_color' | 'accent_color' | 'heading_font' | 'body_font'>> & {
     background_image?: File;
     og_image?: File;
     remove_background_image?: boolean;

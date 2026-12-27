@@ -2,9 +2,9 @@
 // posteriore, solo formato QR, torcia dove il telefono la offre.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Box, Button, IconButton, Typography } from '@mui/material';
 import FlashlightOnIcon from '@mui/icons-material/FlashlightOn';
 import FlashlightOffIcon from '@mui/icons-material/FlashlightOff';
+import NoPhotographyIcon from '@mui/icons-material/NoPhotography';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
 interface QrCameraProps {
@@ -98,29 +98,30 @@ export default function QrCamera({ onDecode, paused = false }: QrCameraProps) {
     };
 
     return (
-        <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: '#000', overflow: 'hidden' }}>
+        <div className="sc-cam">
             {/* Video con le proporzioni native: html5-qrcode calcola il riquadro di lettura
                 sulle misure dell'elemento, un object-fit lo sfaserebbe. */}
-            <Box ref={hostRef} sx={{
-                width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center',
-            }} />
+            <div ref={hostRef} className="sc-cam__host" />
+            {status === 'running' && !paused && <div className="sc-cam__hint" aria-hidden="true">Inquadra il QR</div>}
             {status === 'starting' && (
-                <Typography sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#bbb' }}>
+                <div className="sc-cam__state" role="status">
+                    <div className="sc-spinner" aria-hidden="true" />
                     Avvio fotocamera…
-                </Typography>
+                </div>
             )}
             {status === 'error' && (
-                <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, p: 3, textAlign: 'center' }}>
-                    <Typography sx={{ color: '#eee', fontSize: 18 }} data-testid="camera-error">{error}</Typography>
-                    <Button variant="outlined" color="inherit" sx={{ color: '#eee' }} onClick={() => setAttempt(a => a + 1)}>Riprova</Button>
-                </Box>
+                <div className="sc-cam__state">
+                    <NoPhotographyIcon aria-hidden="true" />
+                    <p data-testid="camera-error">{error}</p>
+                    <button type="button" className="sc-btn sc-btn--line" onClick={() => setAttempt(a => a + 1)}>Riprova</button>
+                </div>
             )}
             {torchSupported && status === 'running' && (
-                <IconButton onClick={toggleTorch} aria-label={torchOn ? 'Spegni torcia' : 'Accendi torcia'}
-                    sx={{ position: 'absolute', right: 12, bottom: 12, width: 56, height: 56, bgcolor: 'rgba(0,0,0,0.55)', color: '#fff', '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' } }}>
+                <button type="button" className="sc-cam__torch" onClick={toggleTorch} aria-pressed={torchOn}
+                    aria-label={torchOn ? 'Spegni torcia' : 'Accendi torcia'}>
                     {torchOn ? <FlashlightOffIcon /> : <FlashlightOnIcon />}
-                </IconButton>
+                </button>
             )}
-        </Box>
+        </div>
     );
 }

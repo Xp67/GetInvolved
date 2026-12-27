@@ -118,9 +118,15 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | Log ed eventi | log su stdout (`docker logs inst_<slug>_app`, portale ELEFIX) | — |
 | Broker email | backend Django `backend.elefix_email.ElefixEmailBackend` | SMTP se `EMAIL_HOST`, altrimenti console |
 | Stripe Connect | usato dalla biglietteria (`biglietteria/payments.py`), vedi sotto | `409`: "vendite online non ancora attive"; il biglietto con QR resta valido |
-| GA4 | **non** caricato: serve prima un banner cookie (Garante privacy) | nessuna analytics |
+| GA4 | raccolta sul sito **non** caricata: serve prima un banner cookie (Garante privacy). Il pannello può leggere la dashboard aggregata di ELEFIX da `GET /api/elefix/analytics/` (solo staff, `backend/elefix_analytics.py`, guida §7.5) | `{"available": false, "reason": …}` |
+| Staging: email | ogni email di Django passa da `backend/staging_email.py` con `ELEFIX_ENVIRONMENT=staging`: solo `STAGING_EMAIL_ALLOWLIST` e `@example.test` (guida §36.4) | — |
+| Staging: copia dei dati | hook `anonymize` = `python manage.py elefix_anonymize` (guida §36.5), vedi sotto | senza hook ELEFIX non copia |
 | Onboarding magic-link | **non** implementato: hook `issue_magic_link: ""` | primo admin creato a mano |
 | Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
+| Google Maps | add-on ELEFIX `google_maps`, autocomplete degli indirizzi nel pannello (`backend/luoghi/`, env `GOOGLE_MAPS_*` del layer core), vedi sotto | campo indirizzo di testo semplice, senza suggerimenti né coordinate |
+
+Audit completo funzione per funzione, con ciò che resta da decidere (login
+Google, magic-link, reset password, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
 
 Regola ELEFIX "fallback obbligatorio senza add-on": ogni funzione legata a un
 add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
@@ -157,7 +163,8 @@ errori 500 finiscono comunque nei log con traceback.
 | `ELEFIX_EMAIL_ENABLED`, `ELEFIX_EMAIL_FROM_DEFAULT`, `EMAIL_NOTIFICATIONS_*` | broker email |
 | `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
 | `APP_VERSION` | versione installata (health, Sentry) |
-| `GA4_*` | ignorate per ora |
+| `GOOGLE_MAPS_ENABLED`, `GOOGLE_MAPS_STATUS`, `GOOGLE_MAPS_AUTOCOMPLETE_URL`, `GOOGLE_MAPS_PLACE_URL` | add-on Google Maps: suggerimenti degli indirizzi (`GOOGLE_MAPS_TILES_URL` e `GOOGLE_MAPS_SUBSCRIBE_URL` non servono ancora) |
+| `GA4_*` | non lette: la dashboard passa da ELEFIX col token dell'istanza; gtag sul sito è da decidere ([`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md)) |
 
 ### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
 
@@ -186,7 +193,8 @@ dichiarata, anche senza valore, e il codice usa il suo default.
 `SCHEDULER_IN_PROCESS`, `REAL_IP_HEADER`, `TRUSTED_PROXY_NETWORKS`,
 `NUM_PROXIES` (vedi "IP del visitatore"), `AUTH_RATE_LOGIN_IP` (30/min),
 `AUTH_RATE_LOGIN_TARGET` (10/min per email), `AUTH_RATE_REGISTER_IP`
-(20/ora), `AUTH_RATE_REFRESH_IP` (120/min). Elenco completo con commenti:
+(20/ora), `AUTH_RATE_REFRESH_IP` (120/min), `LUOGHI_RATE` (richieste di
+indirizzi per utente dello staff, 120/min). Elenco completo con commenti:
 `.env.example`.
 
 ### Perché `ASSUME_HTTPS`
@@ -355,6 +363,59 @@ solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
   prova (guida §36.4): la coda della biglietteria manda solo a
   `STAGING_EMAIL_ALLOWLIST`; le altre email di Django (reset password) no.
 
+## Staging: anonimizzazione dei dati
+
+Se GetInvolved passa ai rami (guida §36) e dallo staging si chiede «Copia i
+dati dalla produzione», ELEFIX esegue `python manage.py elefix_anonymize` nel
+container dello staging dopo ripristino e migrate. Il comando
+(`api/management/commands/elefix_anonymize.py`) riscrive utenti
+(`utente-<id>@example.test`), organizzatori, titolari, email degli ordini, id
+Stripe, dati di pagamento dei PR, nickname e IP dei giochi, e cancella coda
+email, pass Wallet e sessioni, in una transazione. Fuori dallo staging rifiuta
+di partire (`--force` solo su un DB di prova). Password: tutte uguali a
+`STAGING_ANONYMIZE_PASSWORD` (segreta, `extra_env` dello staging) oppure
+inutilizzabili. Un campo personale nuovo in un modello fa fallire
+`backend/tests_elefix_servizi.py` finché non è aggiunto al comando.
+
+## Indirizzi: add-on Google Maps
+
+Il campo "Luogo" degli eventi nel pannello suggerisce gli indirizzi con Google Places, tramite l'add-on **Google Maps**
+di ELEFIX (guida §25). La chiave Google sta in ELEFIX: GetInvolved non ne ha e
+non chiama mai Google. Il browser non può avere il token dell'istanza, quindi
+fa da tramite il backend (`backend/luoghi/`, contratto in `luoghi/elefix.py`):
+
+| Nostra API (solo staff, login del pannello) | Chiama su ELEFIX (`X-Elefix-Auth-Token`) |
+|---|---|
+| `GET /api/luoghi/stato/` → `{attivo, stato}` | niente: legge `GOOGLE_MAPS_ENABLED` e gli URL |
+| `GET /api/luoghi/suggerimenti/?q=&session=` → `{suggerimenti: [{place_id, description, main_text, secondary_text}], session}` | `GET {GOOGLE_MAPS_AUTOCOMPLETE_URL}?q=&session=&lang=it&region=it` |
+| `GET /api/luoghi/dettaglio/?place_id=&session=` → `{formatted_address, route, street_number, postal_code, locality, province, region, country, country_code, lat, lng, place_id}` | `GET {GOOGLE_MAPS_PLACE_URL}?place_id=&session=&lang=it` |
+
+- **Costi** (guida §25.6): il componente `shared/src/components/AddressAutocomplete.tsx`
+  aspetta 300 ms dall'ultimo tasto e almeno 3 caratteri, usa lo stesso `session`
+  (UUID) per tutta la digitazione e per il dettaglio, chiesto solo quando si sceglie
+  un suggerimento, poi ne genera uno nuovo: Google fattura una sessione per indirizzo
+  scelto. ELEFIX aggiunge cache e il filtro su "via", "viale"…
+- **Errori**: timeout di 5 secondi verso ELEFIX. `403 addon_required` e
+  `503 config_error` (ELEFIX senza chiave) → nostro `503 non_attivo`, e per 5 minuti
+  non si richiama ELEFIX; `429 global_quota_exhausted` (tetto globale di ELEFIX) →
+  `429 quota_esaurita`; rete, token, `502 places_error` → `502 non_disponibile`.
+  Limite per utente: `LUOGHI_RATE` (default 120/min).
+- **Senza add-on** (`GOOGLE_MAPS_ENABLED` diverso da `1`, URL o token mancanti): il
+  campo resta un testo semplice con la nota "la ricerca degli indirizzi non è
+  attiva"; l'evento si salva senza coordinate.
+- Sotto i suggerimenti compare "Powered by Google" (regole di Google per i
+  suggerimenti mostrati senza mappa).
+
+**Da attivare su ELEFIX** per un'istanza:
+1. Chiave Google Maps Platform con *Places API (New)* in **Impostazioni →
+   Integrazioni → Google Maps** (o env `GOOGLE_MAPS_API_KEY` di ELEFIX), con "Test
+   connessione".
+2. Add-on `google_maps` all'istanza (fase 1 solo a mano dall'admin ELEFIX:
+   assegnazione `manual_grant`). ELEFIX ricrea il container con le `GOOGLE_MAPS_*`.
+3. Facoltativo: tetti giornaliero/mensile in **Gestione Add-On → Google Maps**.
+
+Le env arrivano dal layer core: non vanno dichiarate in `elefix.yaml`.
+
 ## Pubblicare una nuova versione a catalogo
 
 Una tantum (team ELEFIX): `/catalog/new` con slug `getinvolved`, repo
@@ -465,9 +526,9 @@ così di proposito (nessuno blocca la vendita):
 - **Nessuna Content-Security-Policy:** le due SPA, il widget ELEFIX e
   Stripe.js andrebbero elencati in una CSP; oggi ci sono solo `nosniff`,
   `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` e HSTS.
-- **Id dell'organizzatore nell'API pubblica:** `GET /api/event/public/<id>/`
-  espone `organizer` (id numerico) e `organizer_name`. Nessun altro dato
-  personale, ma l'id non serve al sito.
+- **Id dell'organizzatore nell'API pubblica:** `GET /api/vetrina/` (l'evento in
+  vetrina) espone `organizer` (id numerico) e `organizer_name`. Nessun altro
+  dato personale, ma l'id non serve al sito.
 
 ## File e codice legacy
 

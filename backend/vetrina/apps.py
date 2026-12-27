@@ -37,9 +37,9 @@ class VetrinaConfig(AppConfig):
     def ready(self):
         post_migrate.connect(seed_site_permissions, sender=self)
         # La risposta pubblica è in cache: qualsiasi modifica all'evento, alle sue
-        # fasce, all'allestimento o all'evento in vetrina la svuota.
-        from api.models import Event, TicketCategory
+        # fasce, al programma, all'allestimento o all'evento in vetrina la svuota.
+        from api.models import Event, EventProgramItem, TicketCategory
         from .models import EventTheme, SiteSettings
-        for model in (Event, TicketCategory, EventTheme, SiteSettings):
+        for model in (Event, EventProgramItem, TicketCategory, EventTheme, SiteSettings):
             post_save.connect(_invalidate, sender=model, dispatch_uid=f'vetrina-save-{model.__name__}')
             post_delete.connect(_invalidate, sender=model, dispatch_uid=f'vetrina-delete-{model.__name__}')

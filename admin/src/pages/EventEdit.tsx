@@ -42,12 +42,6 @@ function EventEdit() {
 
     return (
         <Box sx={styles.root}>
-            {isMobile && (
-                <IconButton onClick={() => setDrawerOpen(true)} sx={styles.mobileMenuButton}>
-                    <MenuIcon fontSize="small" />
-                </IconButton>
-            )}
-
             <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} sx={styles.mobileDrawer}>
                 <AppSidebar title="Gestione Evento" items={config} activeItem={currentSection} onItemChange={handleSidebarChange} />
             </Drawer>
@@ -59,10 +53,20 @@ function EventEdit() {
             <Box component="main" sx={styles.mainContent}>
                 <Box sx={styles.contentWrapper}>
                     <Box sx={styles.headerRow}>
-                        <IconButton onClick={() => editor.navigate(`/dashboard?filter=${filterParam}`)} sx={styles.backButton}>
+                        <IconButton onClick={() => editor.navigate(`/dashboard?filter=${filterParam}`)} sx={styles.backButton} aria-label="Torna agli eventi">
                             <ArrowBackIcon />
                         </IconButton>
-                        <Typography variant="h4" fontWeight="bold">Gestione Evento</Typography>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="body2" color="text.secondary">Gestione evento</Typography>
+                            <Typography component="h1" noWrap sx={{ fontSize: { xs: '1.25rem', md: '1.953rem' }, fontWeight: 740, fontStretch: '112%', lineHeight: 1.15 }}>
+                                {editor.event?.title || editor.title || 'Evento'}
+                            </Typography>
+                        </Box>
+                        {isMobile && (
+                            <IconButton onClick={() => setDrawerOpen(true)} sx={styles.backButton} aria-label="Sezioni dell'evento">
+                                <MenuIcon />
+                            </IconButton>
+                        )}
                     </Box>
 
                     <Paper sx={styles.sectionPaper} elevation={0}>
@@ -74,12 +78,13 @@ function EventEdit() {
                                 onSaveSuccess={() => {
                                     editor.fetchEvent();
                                     setCurrentSection('tickets');
-                                    editor.setSnackbar({ open: true, message: 'Categoria salvata con successo!', severity: 'success' });
+                                    editor.setSnackbar({ open: true, message: 'Fascia salvata.', severity: 'success' });
                                 }}
                             />
                         ) : ActiveComponent ? (
                             <ActiveComponent
                                 event={editor.event}
+                                onEventChanged={editor.fetchEvent}
                                 user={editor.user}
                                 title={editor.title}
                                 setTitle={editor.setTitle}

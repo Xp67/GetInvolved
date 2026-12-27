@@ -1,175 +1,86 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+// In alto, sopra l'apertura di ogni pagina, c'è SOLO l'accesso, a destra (docs/DESIGN.md):
+// niente nome del sito, niente voci del menu (quelle stanno sotto l'apertura, SiteMenu.tsx).
+// Da sloggato "Accedi"; da loggato "Il mio profilo", "Pannello staff" (solo con
+// is_staff_member) ed "Esci". Sotto i 1200px le voci da loggato stanno in un menu compatto.
+// Colori dall'evento in vetrina (--v-* sulla radice, vedi SiteEvent).
+
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ADMIN_BASE_URL } from '@shared/env';
+import api from '../api';
 import { ACCESS_TOKEN } from '../constants';
-import {
-    AppBar, Toolbar, Typography, Button, Box, IconButton, Drawer,
-    List, ListItemButton, ListItemText, Stack, Avatar, useTheme, useMediaQuery,
-} from '@mui/material';
-import MenuIcon from '@mui/icons-material/Menu';
-import ColorModeIconDropdown from '../../contexts/theme/ColorModeIconDropdown';
 
 function Navbar() {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const navigate = useNavigate();
     const location = useLocation();
-    const [drawerOpen, setDrawerOpen] = useState(false);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
-    const [username, setUsername] = useState('');
+    const [isStaff, setIsStaff] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const token = localStorage.getItem(ACCESS_TOKEN);
-        setIsLoggedIn(!!token);
-        // Try to decode username from token
-        if (token) {
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                setUsername(payload.username || '');
-            } catch { setUsername(''); }
-        }
+        setIsLoggedIn(!!localStorage.getItem(ACCESS_TOKEN));
+        setMenuOpen(false);
     }, [location]);
+
+    // Utente corrente: la voce "Pannello staff" compare solo per lo staff.
+    useEffect(() => {
+        if (!isLoggedIn) { setIsStaff(false); return undefined; }
+        let cancelled = false;
+        api.get('/api/user/profile/')
+            .then((r: { data: { is_staff_member?: boolean } }) => { if (!cancelled) setIsStaff(r.data?.is_staff_member === true); })
+            .catch(() => { if (!cancelled) setIsStaff(false); });
+        return () => { cancelled = true; };
+    }, [isLoggedIn]);
+
+    // Menu compatto dell'account: si chiude con Esc o toccando fuori.
+    useEffect(() => {
+        if (!menuOpen) return undefined;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+        const onDown = (e: PointerEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('pointerdown', onDown);
+        return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+    }, [menuOpen]);
 
     const handleLogout = () => {
         localStorage.clear();
         setIsLoggedIn(false);
+        setMenuOpen(false);
         navigate('/');
     };
 
-    const navLinks = [
-        { label: 'Home', path: '/' },
-        ...(isLoggedIn
-            ? [{ label: 'Profilo', path: '/profile' }]
-            : []),
-    ];
+    const here = (path: string) => (location.pathname === path ? 'page' : undefined);
 
     return (
-        <>
-            <AppBar
-                position="sticky"
-                elevation={0}
-                sx={{
-                    bgcolor: 'background.paper',
-                    borderBottom: '1px solid',
-                    borderColor: 'divider',
-                    backdropFilter: 'blur(20px)',
-                }}
-            >
-                <Toolbar sx={{ justifyContent: 'space-between', px: { xs: 2, md: 4 } }}>
-                    <Typography
-                        variant="h6"
-                        fontWeight="bold"
-                        onClick={() => navigate('/')}
-                        sx={{
-                            cursor: 'pointer',
-                            background: (t) => `linear-gradient(135deg, ${t.palette.primary.main}, ${t.palette.primary.light})`,
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            fontSize: '1.4rem',
-                            letterSpacing: -0.5,
-                        }}
-                    >
-                        GetInvolved
-                    </Typography>
-
-                    {isMobile ? (
-                        <Stack direction="row" spacing={1} alignItems="center">
-                            <ColorModeIconDropdown />
-                            <IconButton onClick={() => setDrawerOpen(true)} sx={{ color: 'text.primary' }}>
-                                <MenuIcon />
-                            </IconButton>
-                        </Stack>
-                    ) : (
-                        <Stack direction="row" spacing={2} alignItems="center">
-                            {navLinks.map((link) => (
-                                <Button
-                                    key={link.path}
-                                    onClick={() => navigate(link.path)}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: location.pathname === link.path ? 'bold' : 'normal',
-                                        color: location.pathname === link.path ? 'primary.main' : 'text.secondary',
-                                        '&:hover': { color: 'primary.main' },
-                                    }}
-                                >
-                                    {link.label}
-                                </Button>
-                            ))}
-                            <ColorModeIconDropdown />
-                            {isLoggedIn ? (
-                                <Stack direction="row" spacing={1} alignItems="center">
-                                    <Avatar
-                                        onClick={() => navigate('/profile')}
-                                        sx={{
-                                            width: 34, height: 34, bgcolor: 'primary.main', cursor: 'pointer', fontSize: '0.9rem',
-                                            '&:hover': { boxShadow: 3 },
-                                        }}
-                                    >
-                                        {username ? username[0].toUpperCase() : 'U'}
-                                    </Avatar>
-                                    <Button
-                                        variant="outlined"
-                                        size="small"
-                                        onClick={handleLogout}
-                                        sx={{ textTransform: 'none', borderRadius: 2 }}
-                                    >
-                                        Esci
-                                    </Button>
-                                </Stack>
-                            ) : (
-                                <Stack direction="row" spacing={1}>
-                                    <Button
-                                        variant="outlined"
-                                        size="small"
-                                        onClick={() => navigate('/login')}
-                                        sx={{ textTransform: 'none', borderRadius: 2 }}
-                                    >
-                                        Accedi
-                                    </Button>
-                                    <Button
-                                        variant="contained"
-                                        size="small"
-                                        onClick={() => navigate('/register')}
-                                        sx={{ textTransform: 'none', borderRadius: 2 }}
-                                    >
-                                        Registrati
-                                    </Button>
-                                </Stack>
-                            )}
-                        </Stack>
-                    )}
-                </Toolbar>
-            </AppBar>
-
-            <Drawer anchor="right" open={drawerOpen} onClose={() => setDrawerOpen(false)}>
-                <Box sx={{ width: 280, pt: 2 }}>
-                    <List>
-                        {navLinks.map((link) => (
-                            <ListItemButton
-                                key={link.path}
-                                onClick={() => { navigate(link.path); setDrawerOpen(false); }}
-                                selected={location.pathname === link.path}
-                            >
-                                <ListItemText primary={link.label} />
-                            </ListItemButton>
-                        ))}
+        <header className="gi-nav">
+            <div className="gi-nav__in">
+                <div className="gi-nav__account">
                         {isLoggedIn ? (
-                            <ListItemButton onClick={() => { handleLogout(); setDrawerOpen(false); }}>
-                                <ListItemText primary="Esci" sx={{ color: 'error.main' }} />
-                            </ListItemButton>
+                            <div className="gi-nav__menu" ref={menuRef}>
+                                <button
+                                    type="button"
+                                    className="gi-nav__link gi-nav__toggle"
+                                    aria-expanded={menuOpen}
+                                    aria-controls="gi-nav-voci"
+                                    onClick={() => setMenuOpen((o) => !o)}
+                                >
+                                    Account
+                                </button>
+                                <ul id="gi-nav-voci" className={`gi-nav__links${menuOpen ? ' gi-nav__links--aperto' : ''}`}>
+                                    <li><Link to="/profile" className="gi-nav__link" aria-current={here('/profile')}>Il mio profilo</Link></li>
+                                    {isStaff && <li><a href={ADMIN_BASE_URL || '/gestione/'} className="gi-nav__link">Pannello staff</a></li>}
+                                    <li><button type="button" className="gi-nav__link" onClick={handleLogout}>Esci</button></li>
+                                </ul>
+                            </div>
                         ) : (
-                            <>
-                                <ListItemButton onClick={() => { navigate('/login'); setDrawerOpen(false); }}>
-                                    <ListItemText primary="Accedi" />
-                                </ListItemButton>
-                                <ListItemButton onClick={() => { navigate('/register'); setDrawerOpen(false); }}>
-                                    <ListItemText primary="Registrati" />
-                                </ListItemButton>
-                            </>
+                            <Link to="/login" className="gi-nav__link gi-nav__link--forte" aria-current={here('/login')}>Accedi</Link>
                         )}
-                    </List>
-                </Box>
-            </Drawer>
-        </>
+                    </div>
+            </div>
+        </header>
     );
 }
 

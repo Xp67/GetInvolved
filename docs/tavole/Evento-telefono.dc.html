@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Evento, telefono</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f3e6d6}a:hover{color:#f07a2a}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; background: #0d0607; color: #f3e6d6; font-family: Archivo, sans-serif; position: relative; display: flex; flex-direction: column">
+  <header style="display: flex; justify-content: flex-end; padding: 14px 20px 0">
+    <a href="#" style="font-size: 15px; font-weight: 600">Accedi</a>
+  </header>
+  <section style="padding: 16px 20px 24px; text-align: center">
+    <div style="font-size: 14px; color: #c9b3a6">Domenica 31 ottobre 2027, Torino</div>
+    <h1 style="margin: 10px 0 0; font: 400 68px/0.85 Creepster, cursive">Halloween 2027</h1>
+    <div style="display: flex; justify-content: center; gap: 24px; margin-top: 20px">
+      <div><div style="font: 800 44px/1 Archivo, sans-serif; font-stretch: 62%">308</div><div style="font-size: 12px; color: #c9b3a6">giorni</div></div>
+      <div><div style="font: 800 44px/1 Archivo, sans-serif; font-stretch: 62%">14</div><div style="font-size: 12px; color: #c9b3a6">ore</div></div>
+      <div><div style="font: 800 44px/1 Archivo, sans-serif; font-stretch: 62%">22</div><div style="font-size: 12px; color: #c9b3a6">minuti</div></div>
+    </div>
+  </section>
+  <nav aria-label="Sezioni" style="display: flex; justify-content: center; gap: 20px; padding-top: 14px; border-top: 1px solid #3a1d22; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; background: #0d0607; padding-bottom: 14px; border-bottom: 1px solid #3a1d22">
+    <a href="#" aria-current="page" style="font-weight: 800; font-size: 15px; text-decoration: underline; text-decoration-color: #f07a2a; text-decoration-thickness: 3px; text-underline-offset: 6px; white-space: nowrap; padding: 8px 0">Evento</a>
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; white-space: nowrap; padding: 8px 0">Biglietti</a>
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; white-space: nowrap; padding: 8px 0">Giochi</a>
+    <a href="#" style="font-weight: 600; font-size: 15px; text-decoration: none; color: #c9b3a6; white-space: nowrap; padding: 8px 0">Chi siamo</a>
+  </nav>
+  <div data-picture-slot style="height: 200px; background: #2a1216; display: grid; place-items: center; color: #b79b8c; font-size: 13px">Copertina dell'evento</div>
+  <section style="padding: 28px 20px 140px">
+    <h2 style="margin: 0 0 8px; font: 400 32px/1 Creepster, cursive; color: #f07a2a">La notte, ora per ora</h2>
+    <ol style="list-style: none; margin: 16px 0 0; padding: 0; border-left: 2px solid #3a1d22">
+      <li style="padding: 0 0 22px 18px"><div style="font: 800 26px/1 Archivo, sans-serif; font-stretch: 62%">22:00</div><div style="font-size: 16px; line-height: 1.5; margin-top: 4px"><strong>Si aprono i cancelli.</strong> Ingresso con il QR.</div></li>
+      <li style="padding: 0 0 22px 18px"><div style="font: 800 26px/1 Archivo, sans-serif; font-stretch: 62%">23:00</div><div style="font-size: 16px; line-height: 1.5; margin-top: 4px"><strong>[Primo set]</strong> e labirinto di nebbia.</div></li>
+      <li style="padding: 0 0 22px 18px"><div style="font: 800 26px/1 Archivo, sans-serif; font-stretch: 62%">01:00</div><div style="font-size: 16px; line-height: 1.5; margin-top: 4px"><strong>Concorso dei costumi.</strong></div></li>
+      <li style="padding: 0 0 0 18px"><div style="font: 800 26px/1 Archivo, sans-serif; font-stretch: 62%">05:00</div><div style="font-size: 16px; line-height: 1.5; margin-top: 4px"><strong>Chiusura.</strong> Lunedì è festa.</div></li>
+    </ol>
+  </section>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #1c0d10; border-top: 1px solid #3a1d22">
+    <div style="flex: none"><div style="font-size: 12px; color: #c9b3a6">Early bird</div><div style="font: 400 30px/1 Creepster, cursive">15,00 €</div></div>
+    <a href="#" style="flex: 1; text-align: center; background: #f07a2a; color: #1b0a00; font-weight: 800; font-size: 16px; padding: 15px; border-radius: 4px; text-decoration: none">Compra il biglietto</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,12 +1,25 @@
 import { useState } from "react";
 import {
-    Typography, Button, Box, Grid, Paper, Divider, Tabs, Tab,
-    Dialog, DialogTitle, DialogContent, DialogActions, IconButton, Stack, TextField
+    Typography, Button, Box, Tabs, Tab, MenuItem,
+    Dialog, DialogTitle, DialogContent, DialogActions, IconButton, Stack, TextField, Tooltip
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import Event from "../../components/Event";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import EditIcon from "@mui/icons-material/Edit";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { BigNumber, ConfirmDialog } from "../../biglietteria/components/common";
+import { DataTable, KpiGrid, RowCard, SectionHeader, StatusPill, type Tone } from "../../biglietteria/components/panel";
 import AddressAutocomplete, { LocationData } from "../../components/AddressAutocomplete";
 import api from "../../api";
+
+const EVENT_STATUS: Record<string, { label: string; tone: Tone }> = {
+    DRAFT: { label: 'Bozza', tone: 'neutral' },
+    PUBLISHED: { label: 'Pubblicato', tone: 'ok' },
+    TO_BE_REFUNDED: { label: 'Da rimborsare', tone: 'warn' },
+    CONCLUDED: { label: 'Concluso', tone: 'info' },
+    ARCHIVED: { label: 'Archiviato', tone: 'neutral' },
+};
 
 interface EventsProps {
     events: any[];
@@ -93,8 +106,9 @@ export default function EventsSection({
             });
     };
 
+    const [pending, setPending] = useState<{ kind: 'delete' | 'archive'; event: any } | null>(null);
+
     const archiveEvent = (event: any) => {
-        if (!window.confirm(`Sei sicuro di voler archiviare l'evento "${event.title}"?`)) return;
         api.patch(`/api/event/update/${event.id}/`, { status: 'ARCHIVED' })
             .then(() => getEvents())
             .catch((error) => alert(error.response?.data?.detail || 'Errore durante l\'archiviazione'));
@@ -113,85 +127,100 @@ export default function EventsSection({
         return true;
     });
 
+    const canDel = (event: any) => hasPermission('events.delete_all') || (hasPermission('events.delete_own') && event.organizer === user?.id);
+    const canEd = (event: any) => hasPermission('events.edit_all') || (hasPermission('events.edit_own') && event.organizer === user?.id);
+    const viewEvent = (e: any) => navigate(`/dashboard/eventi/${e.id}?filter=${eventFilter}`);
+    const editEvent = (e: any) => navigate(`/dashboard/eventi/${e.id}/edit?filter=${eventFilter}`);
+    const fmtDate = (d: string | null) => d ? new Date(d + 'T00:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Senza data';
+    const time = (e: any) => [e.start_time?.slice(0, 5), e.end_time?.slice(0, 5)].filter(Boolean).join('–');
+    const count = (f: (e: any) => boolean) => events.filter(f).length;
+
+    const actions = (event: any, phone: boolean) => {
+        const immutable = event.status === 'CONCLUDED' || event.status === 'ARCHIVED';
+        const list = [
+            { show: true, label: 'Anteprima', icon: <VisibilityIcon fontSize="small" />, onClick: () => viewEvent(event), color: 'primary' as const },
+            { show: canEd(event) && !immutable, label: 'Modifica', icon: <EditIcon fontSize="small" />, onClick: () => editEvent(event), color: 'primary' as const },
+            { show: event.status === 'CONCLUDED', label: 'Archivia', icon: <ArchiveIcon fontSize="small" />, onClick: () => setPending({ kind: 'archive', event }), color: 'inherit' as const },
+            { show: canDel(event) && event.status === 'DRAFT', label: 'Elimina', icon: <DeleteIcon fontSize="small" />, onClick: () => setPending({ kind: 'delete', event }), color: 'error' as const },
+        ].filter(a => a.show);
+        return phone
+            ? list.map(a => <Button key={a.label} size="small" variant={a.label === 'Modifica' ? 'contained' : 'outlined'} color={a.color} onClick={a.onClick} sx={{ minHeight: 44 }}>{a.label}</Button>)
+            : <Box sx={{ display: 'inline-flex' }} onClick={(e) => e.stopPropagation()}>
+                {list.map(a => <Tooltip key={a.label} title={a.label}><IconButton size="small" aria-label={a.label} color={a.color} onClick={a.onClick}>{a.icon}</IconButton></Tooltip>)}
+            </Box>;
+    };
+
+    const statusSelect = (event: any) => hasPermission('events.override_status') ? (
+        <TextField select size="small" value={event.status} aria-label="Cambia stato" onClick={(e) => e.stopPropagation()}
+            onChange={(e) => forceStatus(event.id, e.target.value)} sx={{ minWidth: 150, '& .MuiSelect-select': { py: 0.5 } }}>
+            {Object.entries(EVENT_STATUS).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
+        </TextField>
+    ) : null;
+
+    const pill = (event: any) => {
+        const st = EVENT_STATUS[event.status] || { label: event.status, tone: 'neutral' as Tone };
+        return <StatusPill tone={st.tone} label={st.label} />;
+    };
+
     return (
         <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-                <Typography variant="h4" fontWeight="bold">Dashboard Eventi</Typography>
-                {hasPermission('events.create') && (
-                    <Button
-                        variant="contained"
-                        color="primary"
-                        onClick={handleOpen}
-                        sx={{ textTransform: 'none', px: 4, borderRadius: 2, boxShadow: 2 }}
-                    >
-                        Crea Evento
-                    </Button>
-                )}
-            </Box>
+            <SectionHeader title={hasPermission('events.view_all') ? 'Tutti gli eventi' : 'I tuoi eventi'}
+                intro="Bozze, eventi in vendita e archivio. Apri un evento per modificarlo, gestire fasce, ordini e ingressi."
+                actions={hasPermission('events.create') ? <Button variant="contained" onClick={handleOpen}>Crea un evento</Button> : undefined} />
 
-            <Grid container spacing={4}>
-                <Grid size={12}>
-                    <Paper sx={{ p: 3, display: 'flex', flexDirection: 'column', borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }} elevation={0}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                            <Typography variant="h6">
-                                {hasPermission('events.view_all') ? 'Tutti gli Eventi' : 'I Tuoi Eventi'}
-                            </Typography>
-                            <Tabs value={eventFilter} onChange={(_e, v) => setEventFilter(v)} sx={{ minHeight: 36 }}>
-                                <Tab value="active" label="Attivi" sx={{ textTransform: 'none', minHeight: 36, py: 0 }} />
-                                <Tab value="drafts" label="Bozze" sx={{ textTransform: 'none', minHeight: 36, py: 0 }} />
-                                <Tab value="archived" label="Archiviati" sx={{ textTransform: 'none', minHeight: 36, py: 0 }} />
-                            </Tabs>
-                        </Box>
-                        <Divider sx={{ mb: 3 }} />
-                        {filteredEvents.length === 0 ? (
-                            <Box sx={{ py: 6, textAlign: 'center' }}>
-                                <Typography color="text.secondary" gutterBottom>Non ci sono eventi in questa sezione.</Typography>
-                                {hasPermission('events.create') && eventFilter === 'drafts' && (
-                                    <Button variant="outlined" sx={{ mt: 2, textTransform: 'none', borderRadius: 2 }} onClick={handleOpen}>
-                                        Crea il tuo primo evento
-                                    </Button>
-                                )}
-                            </Box>
-                        ) : (
-                            <Grid container spacing={3}>
-                                {filteredEvents.map((event: any) => (
-                                    <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={event.id}>
-                                        <Event
-                                            event={event}
-                                            onDelete={deleteEvent}
-                                            onEdit={(e: any) => navigate(`/dashboard/eventi/${e.id}/edit?filter=${eventFilter}`)}
-                                            onView={(e: any) => navigate(`/dashboard/eventi/${e.id}?filter=${eventFilter}`)}
-                                            onArchive={archiveEvent}
-                                            canDelete={hasPermission('events.delete_all') || (hasPermission('events.delete_own') && event.organizer === user?.id)}
-                                            canEdit={hasPermission('events.edit_all') || (hasPermission('events.edit_own') && event.organizer === user?.id)}
-                                        />
-                                        {hasPermission('events.override_status') && (
-                                            <Box sx={{ mt: -1, mb: 2, px: 1 }}>
-                                                <select
-                                                    value={event.status}
-                                                    onChange={(e) => forceStatus(event.id, e.target.value)}
-                                                    style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid #ccc', fontSize: '0.8rem', cursor: 'pointer' }}
-                                                >
-                                                    <option value="DRAFT">🟡 Bozza</option>
-                                                    <option value="PUBLISHED">🟢 Pubblicato</option>
-                                                    <option value="TO_BE_REFUNDED">🟠 Da Rimborsare</option>
-                                                    <option value="CONCLUDED">🔵 Concluso</option>
-                                                    <option value="ARCHIVED">⚫ Archiviato</option>
-                                                </select>
-                                            </Box>
-                                        )}
-                                    </Grid>
-                                ))}
-                            </Grid>
-                        )}
-                    </Paper>
-                </Grid>
-            </Grid>
+            <KpiGrid>
+                <BigNumber label="In vendita" value={count(e => e.status === 'PUBLISHED')} />
+                <BigNumber label="Bozze" value={count(e => e.status === 'DRAFT')} />
+                <BigNumber label="Da rimborsare" value={count(e => e.status === 'TO_BE_REFUNDED')} color={count(e => e.status === 'TO_BE_REFUNDED') ? 'warning.main' : undefined} />
+                <BigNumber label="Archiviati" value={count(e => e.status === 'ARCHIVED')} />
+            </KpiGrid>
+
+            <Tabs value={eventFilter} onChange={(_e, v) => setEventFilter(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }} variant="scrollable" allowScrollButtonsMobile>
+                <Tab value="active" label="Attivi" />
+                <Tab value="drafts" label="Bozze" />
+                <Tab value="archived" label="Archiviati" />
+            </Tabs>
+
+            {filteredEvents.length === 0 ? (
+                <Box sx={{ py: 6, textAlign: 'center', border: '1px dashed', borderColor: 'divider', borderRadius: '10px' }}>
+                    <Typography color="text.secondary" gutterBottom>Non ci sono eventi in questa sezione.</Typography>
+                    {hasPermission('events.create') && eventFilter === 'drafts' && (
+                        <Button variant="outlined" sx={{ mt: 2 }} onClick={handleOpen}>Crea il tuo primo evento</Button>
+                    )}
+                </Box>
+            ) : (
+                <DataTable rows={filteredEvents} rowKey={(e) => e.id} rowTestId="event-row" minWidth={720}
+                    onRowClick={(e) => (canEd(e) && !['CONCLUDED', 'ARCHIVED'].includes(e.status) ? editEvent(e) : viewEvent(e))}
+                    columns={[
+                        { key: 'title', label: 'Evento', render: (e) => <><Typography variant="body2" fontWeight={700}>{e.title}</Typography><Typography variant="caption" color="text.secondary" sx={{ display: 'block', maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.location}</Typography></> },
+                        { key: 'date', label: 'Data', nowrap: true, render: (e) => <>{fmtDate(e.date)}{time(e) && <Typography variant="caption" color="text.secondary" display="block">{time(e)}</Typography>}</> },
+                        { key: 'status', label: 'Stato', render: (e) => statusSelect(e) || pill(e) },
+                        { key: 'act', label: 'Azioni', align: 'right', nowrap: true, render: (e) => actions(e, false) },
+                    ]}
+                    card={(e) => (
+                        <RowCard title={e.title} status={pill(e)}
+                            lines={[`${fmtDate(e.date)}${time(e) ? `, ${time(e)}` : ''}`, e.location]}
+                            action={<>{actions(e, true)}{statusSelect(e)}</>} />
+                    )} />
+            )}
+
+            <ConfirmDialog open={!!pending} danger={pending?.kind === 'delete'} onClose={() => setPending(null)}
+                title={pending?.kind === 'delete' ? "Elimina l'evento?" : "Archivia l'evento?"}
+                confirmLabel={pending?.kind === 'delete' ? "Elimina l'evento" : "Archivia l'evento"}
+                onConfirm={() => {
+                    if (!pending) return;
+                    if (pending.kind === 'delete') deleteEvent(pending.event.id); else archiveEvent(pending.event);
+                    setPending(null);
+                }}>
+                {pending?.kind === 'delete'
+                    ? <Typography>Elimina l'evento <b>{pending.event.title}</b>. Non si può annullare.</Typography>
+                    : <Typography>Archivia l'evento <b>{pending?.event.title}</b>: sparisce dagli eventi attivi e non si può più modificare.</Typography>}
+            </ConfirmDialog>
 
             {/* Dialog Creazione Evento */}
-            <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: 3 } }}>
+            <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
                 <DialogTitle sx={{ m: 0, px: 3, py: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="h6" fontWeight="bold">Crea Nuovo Evento</Typography>
+                    <Typography component="span" sx={{ fontSize: '1.25rem', fontWeight: 700 }}>Crea un evento</Typography>
                     <IconButton aria-label="close" onClick={handleClose} size="small" sx={{ color: 'text.secondary' }}>
                         <CloseIcon />
                     </IconButton>
@@ -203,7 +232,7 @@ export default function EventsSection({
                             <TextField required fullWidth id="description" label="Descrizione" name="description" multiline rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
                             <AddressAutocomplete value={location} onChange={setLocation} onLocationSelect={handleLocationSelect} label="Luogo" placeholder="Cerca un luogo o indirizzo..." />
                             <TextField required fullWidth id="event_date" label="Data Evento" name="event_date" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} InputLabelProps={{ shrink: true }} />
-                            <Stack direction="row" spacing={2}>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                                 <TextField fullWidth id="start_time" label="Ora Inizio" name="start_time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} InputLabelProps={{ shrink: true }} />
                                 <TextField fullWidth id="end_time" label="Ora Fine" name="end_time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} InputLabelProps={{ shrink: true }} />
                             </Stack>
@@ -211,8 +240,8 @@ export default function EventsSection({
                     </Box>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, py: 2 }}>
-                    <Button onClick={handleClose} sx={{ textTransform: 'none', color: 'text.secondary' }}>Annulla</Button>
-                    <Button type="submit" form="create-event-form" variant="contained" sx={{ textTransform: 'none', borderRadius: 2, px: 4, fontWeight: 'bold' }}>Crea Evento</Button>
+                    <Button onClick={handleClose} color="inherit">Annulla</Button>
+                    <Button type="submit" form="create-event-form" variant="contained" sx={{ px: 4 }}>Crea l'evento</Button>
                 </DialogActions>
             </Dialog>
 

@@ -15,52 +15,55 @@ async function mockShowcase(page: Page, body: unknown, status = 200) {
     return urls;
 }
 
-test.describe('home: evento in vetrina', () => {
-    test('mostra l’evento con il suo tema e il blocco d’acquisto', async ({ page }) => {
+test.describe('Evento: evento in vetrina', () => {
+    test('mostra l’evento con il suo tema e porta a Biglietti', async ({ page }) => {
         await mockBaseApi(page);
         await mockShowcase(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
         await page.goto('/');
         await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
-        await expect(page.getByText('sabato 30 ottobre 2027')).toBeVisible();
+        await expect(page.locator('.gi-apertura__contesto')).toContainText('Sabato 30 ottobre 2027');
         const vetrina = page.getByTestId('vetrina');
         await expect(vetrina).toHaveCSS('background-color', 'rgb(11, 11, 11)');
-        await expect(page.getByRole('link', { name: 'Biglietti' })).toHaveCSS('background-color', 'rgb(255, 102, 0)');
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Creepster/);
-        // acquisto dalla home, con le fasce dell'offerta
+        // il biglietto riassume la fascia in vendita; niente modulo d'acquisto qui
+        const stub = page.locator('#biglietti');
+        await expect(stub).toContainText('Early bird');
+        await expect(stub).toContainText('15,00');
+        await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveCount(0);
+        const cta = page.getByRole('link', { name: 'Compra il biglietto' }).filter({ visible: true }).first();
+        await expect(cta).toHaveCSS('background-color', 'rgb(255, 102, 0)');
+        await cta.click();
+        await expect(page).toHaveURL(/\/biglietti$/);
+        await expect(page.getByRole('heading', { level: 1, name: 'Biglietti' })).toBeVisible();
         await expect(page.getByText('Early bird')).toBeVisible();
-        await expect(page.getByText('Prossimi Eventi')).toHaveCount(0);
     });
 
-    test('link del PR sulla home: codice salvato e precompilato', async ({ page }) => {
+    test('link del PR sulla home: codice salvato e precompilato su Biglietti', async ({ page }) => {
         await mockBaseApi(page);
         await mockShowcase(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
         await page.goto('/?pr=mario10');
         await expect(page).toHaveURL(/\/$/);
+        await page.getByRole('link', { name: 'Compra il biglietto' }).filter({ visible: true }).first().click();
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
     });
 
-    test('senza accesso: login e ritorno alla home', async ({ page }) => {
-        await mockBaseApi(page);
-        await mockShowcase(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
-        await page.goto('/');
-        await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
-        await page.getByLabel(/Biglietto 1 · Privé/).fill('Lucia Verdi');
-        await page.getByRole('button', { name: 'Accedi per continuare' }).click();
-        await expect(page).toHaveURL(/\/login\?redirect=%2F$/);
-    });
-
-    test('nessun evento in vetrina: pagina neutra', async ({ page }) => {
+    test('nessun evento in vetrina: pagina neutra, anche su Biglietti', async ({ page }) => {
         await mockBaseApi(page);
         await mockShowcase(page, { event: null, theme: null, preview: false });
         await page.goto('/');
         await expect(page.getByRole('heading', { name: 'Il prossimo evento è in arrivo' })).toBeVisible();
+        await page.goto('/biglietti');
+        await expect(page.getByRole('heading', { name: 'Il prossimo evento è in arrivo' })).toBeVisible();
         await expect(page.getByText('Codice PR (facoltativo)')).toHaveCount(0);
     });
 
-    test('/event/:id resta per i link diretti', async ({ page }) => {
+    test('vecchi link /event/:id: rimandano alla pagina Evento', async ({ page }) => {
         await mockBaseApi(page);
-        await page.goto(`/event/${EVENT_ID}`);
-        await expect(page.getByText('Early bird')).toBeVisible();
+        await page.goto(`/event/${EVENT_ID}?pr=anna5`);
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
+        const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gi_pr') || 'null'));
+        expect(saved.code).toBe('ANNA5');
     });
 });
 

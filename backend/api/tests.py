@@ -37,3 +37,62 @@ class CreazioneEventiSoloAdminTests(TestCase):
         risposta = client.post('/api/event/', {'title': 'Halloween'}, format='json')
         # Il permesso passa: al massimo il serializer rifiuta i campi mancanti.
         self.assertNotEqual(risposta.status_code, 403)
+
+
+class StaffOClienteTests(TestCase):
+    """Un solo accesso: dopo il login lo staff va al pannello, il cliente al profilo."""
+
+    def _utente(self, nome):
+        return User.objects.create_user(username=nome, email=f'{nome}@example.test', password='x')
+
+    def test_cliente_registrato_non_e_staff(self):
+        self.assertFalse(self._utente('cliente').is_staff_member)
+
+    def test_super_admin_e_staff(self):
+        admin = self._utente('admin')
+        admin.roles.add(Role.objects.get(name='Super Admin'))
+        self.assertTrue(admin.is_staff_member)
+
+    def test_addetto_con_un_permesso_del_pannello_e_staff(self):
+        from api.models import AppPermission
+        addetto = self._utente('addetto')
+        ruolo = Role.objects.create(name='Ingresso')
+        ruolo.permissions.add(AppPermission.objects.get(codename='tickets.scan'))
+        addetto.roles.add(ruolo)
+        self.assertTrue(addetto.is_staff_member)
+
+    def test_il_profilo_dice_se_e_staff(self):
+        client = APIClient()
+        client.force_authenticate(self._utente('cliente2'))
+        risposta = client.get('/api/user/profile/')
+        self.assertEqual(risposta.status_code, 200)
+        self.assertIs(risposta.json()['is_staff_member'], False)
+
+
+class VecchioGetInvolvedToltoTests(TestCase):
+    """Le parti del vecchio GetInvolved multi-evento non ci sono più (CHANGELOG v0.2.0)."""
+
+    def test_niente_permesso_dev_tools(self):
+        from api.models import AppPermission, PermissionCategory
+        self.assertFalse(AppPermission.objects.filter(codename='developer.view').exists())
+        self.assertFalse(PermissionCategory.objects.filter(name='Sviluppo').exists())
+
+    def test_profilo_senza_dati_organizzatore_citta_e_generi(self):
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user(username='u', email='u@example.test', password='x'))
+        dati = client.get('/api/user/profile/').json()
+        for campo in ('organizer_profile', 'location', 'music_preferences'):
+            self.assertNotIn(campo, dati)
+
+    def test_vecchie_api_tolte(self):
+        admin = User.objects.create_user(username='a', email='a@example.test', password='x')
+        admin.roles.add(Role.objects.get(name='Super Admin'))
+        client = APIClient()
+        client.force_authenticate(admin)
+        for metodo, percorso in (
+            ('get', '/api/event/public/'), ('get', '/api/event/public/1/'),
+            ('post', '/api/tickets/purchase/'), ('post', '/api/tickets/validate/'),
+            ('get', '/api/tickets/event/1/'), ('get', '/api/tickets/1/download/google/'),
+            ('patch', '/api/user/admin-onboarding/'),
+        ):
+            self.assertEqual(getattr(client, metodo)(percorso).status_code, 404, percorso)

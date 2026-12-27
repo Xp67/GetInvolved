@@ -39,6 +39,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'site.showcase_manage'
         ],
         // --- fine vetrina ---
+        // --- chi siamo ---
+        chisiamo: [
+            'site.about_manage'
+        ],
+        // --- fine chi siamo ---
         // --- programma PR ---
         pr: [
             'pr.manage'

@@ -1,8 +1,16 @@
+import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, bodyFontFamily, headingFontFamily, isBodyFont, isHeadingFont } from '@shared/vetrina/fonts';
+
+export { bodyFontFamily, headingFontFamily } from '@shared/vetrina/fonts';
+export { loadBodyFont, loadHeadingFont, loadThemeFonts } from './fonts';
+
 // Tema della vetrina: i colori e le immagini dell'evento in vetrina diventano
 // variabili CSS (--v-*) sul contenitore della pagina. Il CSS in vetrina.css le
 // usa; niente Material UI sulle pagine della vetrina.
 //
-// Il server valida già i colori (#RRGGBB): qui ogni valore non valido torna al
+// Font: --v-heading-font (titoli) e --v-body-font (testo), dalle liste chiuse
+// di shared/src/vetrina/fonts.ts; i file si caricano con loadThemeFonts (fonts.ts).
+//
+// Il server valida già i colori e i font (#RRGGBB): qui ogni valore non valido torna al
 // predefinito, così un tema rotto non rende la pagina illeggibile.
 
 export interface ShowcaseTheme {
@@ -14,6 +22,7 @@ export interface ShowcaseTheme {
     accent_color: string;
     on_accent_color?: string;
     heading_font: string;
+    body_font?: string;
     background_image: string | null;
     hero_image: string | null;
     poster_image: string | null;
@@ -28,7 +37,8 @@ export const DEFAULT_THEME: ShowcaseTheme = {
     text_color: '#111827',
     primary_color: '#7C3AED',
     accent_color: '#F59E0B',
-    heading_font: 'sistema',
+    heading_font: DEFAULT_HEADING_FONT,
+    body_font: DEFAULT_BODY_FONT,
     background_image: null,
     hero_image: null,
     poster_image: null,
@@ -72,19 +82,6 @@ function rgba(hex: string, alpha: number): string {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Famiglie CSS dei font dei titoli (lista chiusa, la stessa di vetrina.EventTheme). */
-export const HEADING_FONTS: Record<string, string> = {
-    sistema: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    roboto: 'Roboto, system-ui, sans-serif',
-    serif: 'Georgia, "Times New Roman", serif',
-    oswald: 'Oswald, "Arial Narrow", system-ui, sans-serif',
-    creepster: 'Creepster, Impact, system-ui, sans-serif',
-};
-
-export function headingFontFamily(key: string | null | undefined): string {
-    return (key && HEADING_FONTS[key]) || HEADING_FONTS.sistema;
-}
-
 /** URL di un'immagine del tema: relativo (/media/...) va sulla base delle API. */
 export function resolveMediaUrl(url: string | null | undefined, apiBase = ''): string | null {
     if (!url) return null;
@@ -108,7 +105,8 @@ export function normalizeTheme(theme: Partial<ShowcaseTheme> | null | undefined)
         text_color: color('text_color'),
         primary_color: color('primary_color'),
         accent_color: color('accent_color'),
-        heading_font: t.heading_font && HEADING_FONTS[t.heading_font] ? t.heading_font : 'sistema',
+        heading_font: isHeadingFont(t.heading_font) ? t.heading_font : DEFAULT_HEADING_FONT,
+        body_font: isBodyFont(t.body_font) ? t.body_font : DEFAULT_BODY_FONT,
     };
 }
 
@@ -127,6 +125,10 @@ export function themeToCssVars(theme: Partial<ShowcaseTheme> | null | undefined,
         '--v-on-accent': contrastColor(t.accent_color),
         '--v-on-surface': t.text_color,
         '--v-heading-font': headingFontFamily(t.heading_font),
+        '--v-body-font': bodyFontFamily(t.body_font),
+        // numeri tabellari nel testo solo con Archivo: in altri font (Lora, Inter…) la
+        // variante tabellare allarga anche gli spazi
+        '--v-body-numeric': t.body_font === DEFAULT_BODY_FONT ? 'tabular-nums' : 'normal',
         '--v-bg-image': cssUrl(resolveMediaUrl(t.background_image, apiBase)),
         '--v-hero-image': cssUrl(resolveMediaUrl(t.hero_image, apiBase)),
     };
@@ -140,19 +142,6 @@ export function applyTheme(
 ): void {
     for (const [name, value] of Object.entries(themeToCssVars(theme, apiBase))) {
         el.style.setProperty(name, value);
-    }
-}
-
-/** Carica il font dei titoli solo se il tema lo usa (i file sono nel bundle, nessun servizio esterno). */
-export function loadHeadingFont(key: string | null | undefined): Promise<unknown> {
-    switch (key) {
-        case 'creepster':
-            return import('@fontsource/creepster/latin-400.css');
-        case 'oswald':
-            return import('@fontsource/oswald/latin-600.css');
-        default:
-            // roboto è già caricato in main.tsx, sistema e serif sono del sistema
-            return Promise.resolve();
     }
 }
 

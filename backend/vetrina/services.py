@@ -6,7 +6,7 @@ from django.core.cache import cache
 
 from .models import SHOWCASE_VISIBLE_STATUSES, EventTheme, SiteSettings
 
-CACHE_KEY = 'vetrina:pubblica:v1'
+CACHE_KEY = 'vetrina:pubblica:v2'
 
 
 def cache_seconds() -> int:
@@ -74,6 +74,7 @@ def theme_payload(event) -> dict:
         'accent_color': theme.accent_color,
         'on_accent_color': contrast_color(theme.accent_color),
         'heading_font': theme.heading_font,
+        'body_font': theme.body_font,
         'background_image': _url(theme.background_image),
         'hero_image': _url(event.hero_image),
         'poster_image': _url(event.poster_image),

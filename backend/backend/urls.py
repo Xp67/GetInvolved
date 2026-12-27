@@ -26,6 +26,7 @@ from django.http import HttpResponse
 from biglietteria.webhooks import elefix_payment_update
 from biglietteria.connect import legacy_payments_redirect
 # --- fine biglietteria ---
+from backend import elefix_analytics
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -49,6 +50,7 @@ urlpatterns = [
     # --- fine biglietteria ---
     # --- giochi ---
     path('api/giochi/', include('giochi.urls')),
+    path('api/amici/', include('amici.urls')),
     # --- fine giochi ---
     # --- programma PR ---
     path('api/biglietteria/pr-codes/', include('pr.urls_validate')),
@@ -57,6 +59,15 @@ urlpatterns = [
     # --- vetrina ---
     path('api/vetrina/', include('vetrina.urls')),
     # --- fine vetrina ---
+    # --- chi siamo ---
+    path('api/chi-siamo/', include('chisiamo.urls')),
+    # --- fine chi siamo ---
+    # --- luoghi ---
+    path('api/luoghi/', include('luoghi.urls')),
+    # --- fine luoghi ---
+    # --- servizi ELEFIX ---
+    path('api/elefix/analytics/', elefix_analytics.AnalyticsDashboardView.as_view(), name='elefix-analytics'),
+    # --- fine servizi ELEFIX ---
     path('api/', include('api.urls')),
 ]
 

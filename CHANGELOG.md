@@ -3,6 +3,110 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [v0.2.0] - 2026-12-27
+
+### Riepilogo
+- Nel pannello gli indirizzi si cercano con Google Maps (add-on di ELEFIX):
+  si scrive la via, si sceglie il suggerimento e il luogo arriva completo di
+  coordinate. Senza l'add-on il campo resta di testo libero.
+- Tolte le parti del vecchio GetInvolved multi-evento: l'onboarding e i "Dati
+  organizzatore" per chi creava eventi, città e generi musicali nel profilo,
+  le sezioni Dev Tools e le vecchie API di acquisto, convalida e Wallet. I
+  biglietti, lo scanner e le affiliazioni restano come sono.
+- Sullo staging nessuna email arriva a persone vere, e i dati copiati dalla
+  produzione vengono anonimizzati.
+- Pagina "Chi siamo": la storia del gruppo, con gli eventi fatti e le
+  trasformazioni del brand su una linea del tempo. Si scrive dal pannello
+  (sezione "Chi siamo"): apertura, tappe con anno o data, immagini, tappe
+  nascoste finché non sono pronte (`docs/CHI_SIAMO.md`).
+- Allestimento dell'evento: oltre ai colori si scelgono il font dei titoli
+  (15, fra horror, gotico, condensati, retrò, eleganti e scritti a mano) e il
+  font del testo (6 leggibili), da campioni scritti nel font stesso. Il sito
+  carica solo i due font usati, senza servizi esterni.
+- Anteprime del pannello (vetrina, evento, Chi siamo) in una finestra popup
+  nella misura scelta (Telefono, Tablet, Desktop), che si ricarica da sola
+  quando si salva.
+
+### Removed
+- Onboarding organizzatori: `PATCH /api/user/admin-onboarding/`, pagina
+  `/onboarding` del pannello, sezione profilo "Dati organizzatore", modello
+  `OrganizerProfile` e campo `organizer_profile` del profilo (migrazione api
+  0020, la tabella viene eliminata).
+- Profilo: campi `location` e `music_preferences` dell'utente (migrazione api
+  0020), tolti anche da `/api/user/onboarding/` e `/api/user/profile/`.
+- Dev Tools: sezioni "Dev: Onboarding" nel profilo di pannello e sito e
+  permesso `developer.view` con la categoria "Sviluppo" (migrazione dati api
+  0021, toglie il permesso anche dai ruoli esistenti).
+- Vecchia biglietteria: `POST /api/tickets/purchase/`, `POST
+  /api/tickets/validate/`, `GET /api/tickets/event/<id>/`, `GET
+  /api/tickets/<id>/download/google/`; al loro posto checkout, scanner, ordini
+  dell'evento e Wallet di `/api/biglietteria/`.
+- Elenco pubblico eventi: `GET /api/event/public/` e `/api/event/public/<id>/`.
+  Il pannello (guscio e selettore evento della biglietteria) prende l'evento
+  corrente da `GET /api/vetrina/`.
+- `backend/api/serializer.py`, vecchia copia dei serializer non più importata.
+
+### Changed
+- Autocomplete degli indirizzi: via l'OpenStreetMap Nominatim chiamato dal
+  browser, al suo posto l'add-on Google Maps di ELEFIX tramite il backend
+  (`/api/luoghi/stato/`, `/api/luoghi/suggerimenti/`, `/api/luoghi/dettaglio/`,
+  app `luoghi`). Un solo componente in `shared/`, con session token per
+  contenere i costi e "Powered by Google" sotto i suggerimenti.
+- Giochi: sul sito solo la classifica di sempre. Via la scelta "Di sempre /
+  Questa settimana"; al suo posto le schede **Generale** e **Amici** (da
+  sloggato la seconda invita ad accedere). `periodo=settimana` resta nelle API
+  per compatibilità.
+- `GET /api/giochi/<slug>/classifica/`: nuovi parametri `offset` e
+  `ambito=generale|amici` (amici: tu e i tuoi amici, posizioni contate fra
+  voi, serve l'accesso); la risposta ha anche `ambito`, `offset`, `n`, `altri`.
+
+### Added
+- Amici (app `backend/amici/`, `docs/AMICI.md`): richieste di amicizia
+  reciproche (accetta, rifiuta, annulla, togli dagli amici), una richiesta
+  reciproca in attesa diventa amicizia, limiti anti-spam (richieste al giorno,
+  in attesa, amici massimi, pausa dopo un rifiuto), ricerca per nickname
+  (esatto o prefisso da 3 caratteri, mai l'elenco), link d'invito personale
+  `/amici/invito/<codice>` che fa diventare amici con un clic, rigenerabile.
+  Si vedono solo nickname e avatar.
+- Profilo del sito: sezione **Amici** (richieste ricevute e inviate, amici,
+  ricerca, link d'invito con "Copia il link" e condivisione nativa); si apre
+  anche con `/profile?sezione=amici`. Senza nickname chiede prima quello.
+- Pagina `/amici/invito/:codice` (`client/src/amici/InvitoPage.tsx`) e
+  classifica completa `/giochi/:slug/classifica`
+  (`client/src/giochi/ClassificaPage.tsx`): 50 posizioni per pagina con
+  "Carica altri", la propria posizione evidenziata e "Vai alla mia posizione".
+  Le righe di rotta per `App.tsx` sono in testa ai due file.
+- Audit delle funzioni di GetInvolved rispetto ai servizi ELEFIX
+  (`docs/ELEFIX_AUDIT.md`).
+- Hook ELEFIX `anonymize`: `manage.py elefix_anonymize` per la copia dei dati
+  sullo staging (guida §36.5), con `STAGING_ANONYMIZE_PASSWORD` facoltativa.
+- `GET /api/elefix/analytics/` (solo staff): dashboard GA4 dell'istanza letta
+  da ELEFIX (guida §7.5), sempre 200 con `available`.
+- Test: il widget ELEFIX non compare nei sorgenti del sito pubblico.
+- Vetrina: `EventTheme.body_font` (font del testo, default `archivo`;
+  migrazione vetrina 0002) e lista dei font dei titoli allargata da 5 a 15
+  chiavi; i valori esistenti restano validi. `GET /api/vetrina/` e il tema
+  restituiscono `body_font`, le impostazioni anche `body_fonts`. Il sito mette
+  `--v-body-font` (e `--v-body-numeric`) accanto a `--v-heading-font` e carica
+  con un import dinamico solo i due font del tema (`client/src/vetrina/fonts.ts`);
+  Roboto non è più nel bundle iniziale. Catalogo comune in
+  `shared/src/vetrina/fonts.ts`, allineato al server da un test.
+- Editor dell'allestimento: campioni "Halloween 2027" / "La notte più paurosa
+  è già qui." per scegliere i due font, anteprima dell'editor che li usa subito.
+- Pannello: `admin/src/utils/anteprimaPopup.ts` + `AnteprimaButtons`, anteprima
+  in popup centrato sulla finestra del pannello (Telefono 390×844, Tablet
+  820×1180, Desktop 1280×800, ridotte su schermi piccoli), finestra riusata,
+  avviso con link se il popup è bloccato, ricarica al salvataggio di
+  allestimento, apertura e tappe di Chi siamo (riferimento alla finestra o
+  `BroadcastChannel` sulla stessa origine).
+
+### Fixed
+- Sito: il `body` del `CssBaseline` di MUI non copre più font e numeri del sito
+  (`html body` in `sito.css`).
+- Staging: anche le email fuori dalla coda dei biglietti (per esempio quelle
+  dell'admin Django) vanno solo a `STAGING_EMAIL_ALLOWLIST` e `@example.test`
+  (guida §36.4).
+
 ## [v0.1.0] - 2026-12-26
 
 ### Riepilogo

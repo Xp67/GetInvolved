@@ -4,7 +4,7 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
     /* ── Layout shell ──────────────────────────────────────── */
     root: {
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: '300px 1fr' },
+        gridTemplateColumns: { xs: '1fr', md: '240px minmax(0, 1fr)' },
         minHeight: 'calc(100vh - 64px)',
         bgcolor: 'background.default',
         position: 'relative',
@@ -15,15 +15,15 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
         left: 16,
         bgcolor: 'primary.main',
         color: 'primary.contrastText',
-        boxShadow: 3,
         zIndex: 1000,
+        borderRadius: '4px',
         '&:hover': { bgcolor: 'primary.dark' },
         width: 40,
         height: 40,
     },
     mobileDrawer: {
         display: { xs: 'block', md: 'none' },
-        '& .MuiDrawer-paper': { width: 300 },
+        '& .MuiDrawer-paper': { width: 280 },
     },
     desktopSidebar: {
         bgcolor: 'background.paper',
@@ -37,29 +37,32 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
         zIndex: 10,
     },
     mainContent: {
-        p: { xs: 2, sm: 3, md: 'clamp(1.5rem, 3vw, 2.5rem)' },
-        pt: { xs: 10, sm: 3, md: 'clamp(1.5rem, 3vw, 2.5rem)' },
+        p: { xs: 2, sm: 3, lg: 4 },
+        pt: { xs: 2, sm: 3, lg: 4 },
         overflowY: 'auto',
         minWidth: 0,
     },
     contentWrapper: {
-        maxWidth: 1200,
+        maxWidth: 1280,
         width: '100%',
+        mx: 'auto',
     },
 
     /* ── Header ────────────────────────────────────────────── */
     headerRow: {
-        mb: 4,
+        mb: 3,
         display: 'flex',
         alignItems: 'center',
-        gap: 1,
+        gap: 1.5,
+        minWidth: 0,
     },
     backButton: {
-        mr: 2,
         bgcolor: 'background.paper',
-        boxShadow: 1,
         border: '1px solid',
         borderColor: 'divider',
+        borderRadius: '4px',
+        width: 44,
+        height: 44,
     },
     statusChip: {
         ml: 2,
@@ -68,12 +71,10 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
 
     /* ── Content Paper ─────────────────────────────────────── */
     sectionPaper: {
-        p: { xs: 2, sm: 4 },
-        borderRadius: 3,
-        minHeight: 400,
-        border: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
+        p: 0,
+        border: 'none',
+        bgcolor: 'transparent',
+        minWidth: 0,
     },
 
     /* ── General Info form ─────────────────────────────────── */
@@ -87,20 +88,26 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
         fontWeight: 'bold',
     },
     actionBar: {
-        mt: 4,
+        mt: 3,
+        py: 1.5,
         display: 'flex',
-        gap: 2,
+        gap: 1.5,
         flexWrap: 'wrap',
         alignItems: 'center',
+        position: 'sticky',
+        bottom: 0,
+        zIndex: 2,
+        bgcolor: 'background.default',
+        borderTop: '1px solid',
+        borderColor: 'divider',
+        '& > .MuiButton-root': { minHeight: 44, flex: { xs: '1 1 100%', sm: '0 0 auto' } },
     },
     actionButton: {
-        textTransform: 'none',
-        borderRadius: 2,
+        borderRadius: '4px',
     },
     saveButton: {
         px: 4,
-        textTransform: 'none',
-        borderRadius: 2,
+        borderRadius: '4px',
     },
     forceStatusControl: {
         minWidth: 200,
@@ -114,7 +121,8 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
         mb: 3,
     },
     categoryCard: {
-        borderRadius: 2,
+        borderRadius: '10px',
+        height: '100%',
     },
     categoryCardContent: {
         display: 'flex',
@@ -122,8 +130,8 @@ export const eventEditStyles: Record<string, SxProps<Theme>> = {
         alignItems: 'flex-start',
     },
     categoryPrice: {
-        color: 'primary.main',
-        fontWeight: 'bold',
+        fontWeight: 720,
+        fontVariantNumeric: 'tabular-nums',
     },
 
     /* ── Check-in section ──────────────────────────────────── */

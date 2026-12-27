@@ -49,8 +49,6 @@ class User(AbstractUser):
     affiliated_to = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='affiliates')
     affiliation_date = models.DateTimeField(null=True, blank=True)
     onboarding_completed = models.BooleanField(default=False)
-    location = models.CharField(max_length=500, blank=True, null=True)
-    music_preferences = models.JSONField(default=list, blank=True)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
@@ -81,6 +79,22 @@ class User(AbstractUser):
 
         return list(AppPermission.objects.filter(roles__users=self).values_list('codename', flat=True).distinct())
 
+    @property
+    def is_staff_member(self):
+        """Admin o addetto ai lavori: ha accesso al pannello staff (/gestione/).
+
+        I clienti hanno solo i permessi del ruolo Base (CUSTOMER_PERMISSIONS):
+        dopo il login vanno al loro profilo sul sito.
+        """
+        if self.is_super_admin:
+            return True
+        from api.permission_registry import CUSTOMER_PERMISSIONS
+        return (
+            AppPermission.objects.filter(roles__users=self)
+            .exclude(codename__in=CUSTOMER_PERMISSIONS)
+            .exists()
+        )
+
     def has_app_permission(self, codename):
         if self.is_super_admin:
             return True
@@ -92,38 +106,7 @@ def assign_base_role(sender, instance, created, **kwargs):
         base_role = Role.objects.filter(name='Base').first()
         if base_role:
             instance.roles.add(base_role)
-        # Auto-create organizer profile
-        OrganizerProfile.objects.get_or_create(user=instance)
 
-
-class OrganizerProfile(models.Model):
-    EMPLOYEE_CHOICES = [
-        ('1-5', '1-5'),
-        ('6-20', '6-20'),
-        ('21-50', '21-50'),
-        ('50+', '50+'),
-    ]
-
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='organizer_profile')
-    is_company = models.BooleanField(default=True)
-
-    # Company fields
-    company_name = models.CharField(max_length=200, blank=True, null=True)
-    company_address = models.CharField(max_length=500, blank=True, null=True)
-    vat_number = models.CharField(max_length=50, blank=True, null=True)
-
-    # Individual fields
-    first_name_org = models.CharField(max_length=100, blank=True, null=True)
-    last_name_org = models.CharField(max_length=100, blank=True, null=True)
-    fiscal_code = models.CharField(max_length=20, blank=True, null=True)
-
-    # Common fields
-    employee_count = models.CharField(max_length=10, blank=True, null=True, choices=EMPLOYEE_CHOICES)
-    event_types = models.JSONField(default=list, blank=True)
-    admin_onboarding_completed = models.BooleanField(default=False)
-
-    def __str__(self):
-        return f"OrganizerProfile for {self.user.email}"
 
 def generate_wallet_class_id(title):
     """Generate a Google Wallet class ID from event title + 8 random alphanumeric chars."""
@@ -237,6 +220,28 @@ class TicketCategory(models.Model):
     def remaining_quantity(self):
         from biglietteria.availability import reserved_for_category
         return max(0, self.total_quantity - self.sold_count - reserved_for_category(self))
+
+class EventProgramItem(models.Model):
+    """Una riga del programma della serata (docs/VETRINA.md, "Programma").
+
+    Modello collegato all'evento invece di un JSONField: righe con id stabili,
+    ordinamento e validazione dei campi fatti da Django (TimeField, max_length),
+    cancellazione a cascata con l'evento e niente schema JSON da validare a mano.
+    Il pannello riscrive l'intera lista con PUT /api/event/<id>/program/.
+    """
+    TEXT_MAX = 500
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='program_items')
+    time = models.TimeField()
+    title = models.CharField(max_length=120)
+    text = models.TextField(blank=True, default='', max_length=TEXT_MAX)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f"{self.time:%H:%M} {self.title} - {self.event.title}"
 
 class Ticket(models.Model):
     # --- biglietteria ---

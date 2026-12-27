@@ -1,6 +1,6 @@
 """Vetrina del sito: quale evento mostra la home e con quale allestimento.
 
-- ``EventTheme``: l'allestimento (colori, font dei titoli, sfondo, immagine
+- ``EventTheme``: l'allestimento (colori, font dei titoli e del testo, sfondo, immagine
   social) di **un** evento, in un modello one-to-one con ``api.Event``. Si
   prepara il look dell'evento successivo senza toccare quello in vetrina.
   Colore di sfondo, hero, locandina e logo restano i campi che ``Event`` aveva
@@ -25,15 +25,40 @@ SHOWCASE_VISIBLE_STATUSES = ('PUBLISHED', 'CONCLUDED')
 
 
 class EventTheme(models.Model):
-    # Lista chiusa: il sito pubblico ha i font in bundle (nessuna richiesta a
-    # servizi esterni) e la chiave decide la famiglia CSS dei titoli.
+    # Liste chiuse: il sito pubblico ha i font in bundle (nessuna richiesta a
+    # servizi esterni) e la chiave decide la famiglia CSS. Le stesse chiavi sono
+    # in shared/src/vetrina/fonts.ts (famiglie) e nei caricatori del sito e del
+    # pannello: un font nuovo va aggiunto in tutti e tre i posti.
+    # Tutti OFL-1.1 tranne Permanent Marker e Special Elite (Apache-2.0); tutti
+    # con le lettere accentate dell'italiano nel sottoinsieme latin.
     FONT_SISTEMA = 'sistema'
-    FONT_CHOICES = [
+    HEADING_FONT_CHOICES = [
         (FONT_SISTEMA, 'Sistema (leggibile, predefinito)'),
         ('roboto', 'Roboto'),
         ('serif', 'Serif classico'),
-        ('oswald', 'Oswald (condensato)'),
         ('creepster', 'Creepster (horror)'),
+        ('nosifer', 'Nosifer (horror, sangue)'),
+        ('butcherman', 'Butcherman (horror, graffiato)'),
+        ('metal-mania', 'Metal Mania (metal)'),
+        ('unifraktur', 'UnifrakturMaguntia (gotico)'),
+        ('bebas-neue', 'Bebas Neue (condensato, maiuscolo)'),
+        ('oswald', 'Oswald (condensato)'),
+        ('anton', 'Anton (condensato, pesante)'),
+        ('abril-fatface', 'Abril Fatface (retrò)'),
+        ('playfair', 'Playfair Display (elegante)'),
+        ('permanent-marker', 'Permanent Marker (scritto a mano)'),
+        ('special-elite', 'Special Elite (macchina da scrivere)'),
+    ]
+    FONT_CHOICES = HEADING_FONT_CHOICES  # nome storico
+
+    BODY_FONT_ARCHIVO = 'archivo'
+    BODY_FONT_CHOICES = [
+        (BODY_FONT_ARCHIVO, 'Archivo (predefinito)'),
+        ('inter', 'Inter'),
+        ('work-sans', 'Work Sans'),
+        ('ibm-plex-sans', 'IBM Plex Sans'),
+        ('merriweather-sans', 'Merriweather Sans'),
+        ('lora', 'Lora (serif)'),
     ]
 
     event = models.OneToOneField(
@@ -43,7 +68,8 @@ class EventTheme(models.Model):
     accent_color = models.CharField(max_length=7, default='#F59E0B', validators=[validate_hex_color])
     text_color = models.CharField(max_length=7, default='#111827', validators=[validate_hex_color])
     surface_color = models.CharField(max_length=7, default='#FFFFFF', validators=[validate_hex_color])
-    heading_font = models.CharField(max_length=20, choices=FONT_CHOICES, default=FONT_SISTEMA)
+    heading_font = models.CharField(max_length=20, choices=HEADING_FONT_CHOICES, default=FONT_SISTEMA)
+    body_font = models.CharField(max_length=20, choices=BODY_FONT_CHOICES, default=BODY_FONT_ARCHIVO)
     background_image = models.ImageField(upload_to='vetrina/sfondi/', null=True, blank=True)
     og_image = models.ImageField(upload_to='vetrina/social/', null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

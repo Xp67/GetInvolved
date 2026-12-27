@@ -45,10 +45,9 @@ class Perms:
 
     # --- Sito (vetrina) ---
     SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
+    # Chi siamo: intro e tappe della storia (chisiamo)
+    SITE_ABOUT_MANAGE = 'site.about_manage'
     # --- fine Sito ---
-
-    # --- Sviluppo ---
-    DEVELOPER_VIEW = 'developer.view'
 
 
 # Seed data used by the RBAC migration.
@@ -95,11 +94,9 @@ PERMISSION_SEED = [
     # --- Sito (vetrina): evento in vetrina e allestimento. Solo Super Admin. ---
     ('Sito', [
         ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
+        ('Chi siamo: intro e tappe della storia', Perms.SITE_ABOUT_MANAGE),
     ]),
     # --- fine Sito ---
-    ('Sviluppo', [
-        ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
-    ]),
 ]
 
 # Permissions assigned to the 'Base' role by default.
@@ -109,6 +106,11 @@ PERMISSION_SEED = [
 BASE_ROLE_PERMISSIONS = [
     Perms.EVENTS_VIEW_OWN,
 ]
+
+# Permessi "da cliente": chi ha solo questi non è staff e dopo il login va al
+# suo profilo sul sito. Qualunque altro permesso (o il Super Admin) apre il
+# pannello staff su /gestione/ (User.is_staff_member).
+CUSTOMER_PERMISSIONS = set(BASE_ROLE_PERMISSIONS) | {'tickets.purchase'}
 
 # Permessi tolti al ruolo Base dalla migrazione api 0018.
 BASE_ROLE_REVOKED_PERMISSIONS = [

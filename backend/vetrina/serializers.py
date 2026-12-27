@@ -45,7 +45,7 @@ class EventThemeSerializer(serializers.ModelSerializer):
         fields = [
             'event_id', 'event_title', 'event_status',
             'background_color', 'surface_color', 'text_color', 'primary_color', 'accent_color',
-            'heading_font', 'background_image', 'og_image',
+            'heading_font', 'body_font', 'background_image', 'og_image',
             'hero_image', 'poster_image', 'logo',
             'remove_background_image', 'remove_og_image', 'updated_at',
         ]

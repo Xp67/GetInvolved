@@ -78,7 +78,7 @@ L'organizzatore dell'evento e i Super Admin possono sempre tutto sul proprio eve
 | Codename | Nome | Cosa apre |
 |---|---|---|
 | `tickets.manage` | Gestione Biglietti (esistente) | tutto quanto sotto, su tutti gli eventi |
-| `tickets.scan` | Scanner ingresso | sezione 8 (scanner) e `POST /api/tickets/validate/` |
+| `tickets.scan` | Scanner ingresso | sezione 8 (scanner) |
 | `tickets.refund` | Rimborsi | rimborsi, annullo biglietti, elenco/dettaglio ordini |
 | `tickets.sales_view` | Statistiche vendite | statistiche, elenco/dettaglio ordini |
 
@@ -514,13 +514,15 @@ Contatori per lo schermo dello scanner:
 
 | Endpoint | Cambiamento |
 |---|---|
-| `POST /api/tickets/purchase/` | solo per categorie **gratuite** (prezzo 0); per quelle a pagamento `400 {"error": ..., "code": "payment_required"}` → usare il checkout. Passa dallo stesso servizio ordini (capienza, fasce, limite per ordine). Corpo: `{"category": id, "holder_name": "facoltativo"}`. |
-| `POST /api/tickets/validate/` | usa lo stesso check-in dello scanner (atomico, registrato). Risposte come prima più `result`; i biglietti rimborsati/annullati sono respinti con `400` e `result: "refunded"`/`"void"`. Ammesso anche con `tickets.scan`. |
 | `GET /api/tickets/<id>/download/pdf/` | biglietto rimborsato o annullato: `410 {"code": "ticket_not_valid", "status": "refunded"|"void"}`, nessun PDF. Anche il PDF dell'ordine (5.5, link firmato, email) contiene solo i biglietti validi o già entrati. |
-| `GET /api/tickets/<id>/download/google/` | il link Wallet arriva dall'add-on ELEFIX: `200 {"url": ...}`, `403 {"code": "addon_inactive"}`, `503 {"code": "wallet_unavailable"}`. Il vecchio `api/services/google_wallet.py` (chiavi Google nel prodotto) è stato rimosso. |
-| `GET /api/tickets/my/`, `GET /api/tickets/event/<id>/` | campi nuovi del biglietto (5.8) |
+| `GET /api/tickets/my/` | campi nuovi del biglietto (5.8) |
 | `GET/PATCH` evento | campi nuovi `legal_capacity`, `max_tickets_per_order` |
 | categorie biglietto (`/api/tickets/categories/...`) | campi nuovi `tier_group`, `sort_order`; `remaining_quantity` ora toglie anche le prenotazioni in corso e non conta i biglietti rimborsati/annullati |
+
+Tolti in v0.2.0 (vecchio GetInvolved): `POST /api/tickets/purchase/` (i biglietti
+gratuiti passano dal checkout, 4.x), `POST /api/tickets/validate/` (scanner,
+sezione 8), `GET /api/tickets/event/<id>/` (ordini dell'evento, 7.x, ed elenco
+dello scanner, 8.1), `GET /api/tickets/<id>/download/google/` (Wallet, 5.7).
 
 ## 10. Webhook (server-to-server)
 

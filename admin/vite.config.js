@@ -21,6 +21,8 @@ function scannerServiceWorker() {
       const precache = files
         .filter((f) => /\.(js|css|woff2|svg|png|webp)$/.test(f))
         .filter((f) => !/^roboto-(cyrillic|greek|math|symbols|vietnamese)/.test(f)) // in cache solo se servono
+        // dei font solo quello del pannello: quelli dell'allestimento servono all'editor, non allo scanner
+        .filter((f) => !f.endsWith('.woff2') || /^archivo-/.test(f))
         .map((f) => `${BASE}assets/${f}`)
       const hash = crypto.createHash('sha256')
       hash.update(fs.readFileSync(path.join(outDir, 'index.html')))

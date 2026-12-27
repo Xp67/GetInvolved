@@ -1,7 +1,8 @@
 // Sito pubblico: stessa origine in produzione, localhost:3001 in sviluppo.
 import { CLIENT_BASE_URL } from '@shared/env';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, IconButton, Toolbar } from '@mui/material';
+import { Box, IconButton, Toolbar, Typography } from '@mui/material';
+import AnteprimaButtons from '../components/AnteprimaButtons';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
 
@@ -23,7 +24,6 @@ function EventDetail() {
             flexDirection: 'column',
             bgcolor: 'background.default',
         }}>
-            {/* Top Toolbar for Back Button */}
             <Toolbar
                 variant="dense"
                 sx={{
@@ -32,22 +32,28 @@ function EventDetail() {
                     borderColor: 'divider',
                     position: 'relative',
                     zIndex: 10,
+                    gap: 1.5,
+                    minHeight: 56,
                 }}
             >
-                <IconButton onClick={handleBack} sx={{ mr: 2, bgcolor: 'background.paper', boxShadow: 1, border: '1px solid', borderColor: 'divider' }}>
+                <IconButton onClick={handleBack} aria-label="Torna agli eventi"
+                    sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '4px', width: 44, height: 44 }}>
                     <ArrowBackIcon />
                 </IconButton>
-                {/* Optional: Add a title here like "Anteprima Cliente" */}
-                {/* <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-                     Anteprima Evento Cliente
-                </Typography> */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 700 }} noWrap>Anteprima del sito</Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap component="p">Come la vede il pubblico. Le modifiche si fanno dall'editor dell'evento.</Typography>
+                </Box>
+                <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                    <AnteprimaButtons url={iframeUrl} label="In una finestra" />
+                </Box>
             </Toolbar>
 
             {/* Iframe Loading the Client App */}
             <Box sx={{ flexGrow: 1, overflow: 'hidden', position: 'relative' }}>
                 <iframe
                     src={iframeUrl}
-                    title="Client Event Preview"
+                    title="Anteprima dell'evento sul sito"
                     style={{
                         position: 'absolute',
                         top: 0,

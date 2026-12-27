@@ -185,7 +185,10 @@ class InvioRisultato(APIView):
 
 
 class ClassificaView(APIView):
-    """GET: prime N posizioni del gioco più quella dell'utente, se ha fatto l'accesso. Pubblico."""
+    """GET: una pagina della classifica del gioco più la posizione dell'utente, se ha fatto l'accesso. Pubblico.
+
+    ``ambito=amici`` (con accesso): solo l'utente e i suoi amici, con le posizioni contate fra loro.
+    """
 
     authentication_classes = [JWTFacoltativo]
     permission_classes = [AllowAny]
@@ -197,10 +200,24 @@ class ClassificaView(APIView):
         except ValueError:
             n = 10
         n = max(1, min(n, valore("CLASSIFICA_MAX_N")))
+        try:
+            offset = max(0, int(request.query_params.get("offset", 0)))
+        except ValueError:
+            offset = 0
         periodo = request.query_params.get("periodo", "sempre")
         if periodo not in ("sempre", "settimana"):
             return errore("periodo", "Periodo: sempre o settimana.", status.HTTP_400_BAD_REQUEST)
-        return Response(servizi.classifica(gioco, n=n, periodo=periodo, utente=request.user))
+        ambito = request.query_params.get("ambito", "generale")
+        if ambito not in ("generale", "amici"):
+            return errore("ambito", "Ambito: generale o amici.", status.HTTP_400_BAD_REQUEST)
+        solo = None
+        if ambito == "amici":
+            if not request.user.is_authenticated:
+                return errore("accesso", "Accedi per vedere la classifica dei tuoi amici.", status.HTTP_401_UNAUTHORIZED)
+            from amici.servizi import amici_ids
+
+            solo = amici_ids(request.user) | {request.user.pk}
+        return Response(servizi.classifica(gioco, n=n, periodo=periodo, utente=request.user, offset=offset, solo_utenti=solo, ambito=ambito))
 
 
 class ObiettiviView(APIView):

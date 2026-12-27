@@ -81,21 +81,23 @@ def inizio_settimana(adesso=None):
     return datetime.combine(lunedi, time.min, tzinfo=fuso)
 
 
-def _voci_sempre(gioco):
+def _voci_sempre(gioco, solo_utenti=None):
     """Righe (utente_id, nickname, punteggio, ottenuto_il) della classifica di sempre, già ordinate."""
-    righe = (
-        PunteggioMigliore.objects.filter(gioco=gioco, utente__profilo_giochi__escluso_classifiche=False)
-        .order_by("-punteggio", "ottenuto_il", "id")
-        .values_list("utente_id", "utente__profilo_giochi__nickname", "punteggio", "ottenuto_il")
+    righe = PunteggioMigliore.objects.filter(gioco=gioco, utente__profilo_giochi__escluso_classifiche=False)
+    if solo_utenti is not None:
+        righe = righe.filter(utente_id__in=solo_utenti)
+    return righe.order_by("-punteggio", "ottenuto_il", "id").values_list(
+        "utente_id", "utente__profilo_giochi__nickname", "punteggio", "ottenuto_il"
     )
-    return righe
 
 
-def _voci_settimana(gioco, adesso=None):
+def _voci_settimana(gioco, adesso=None, solo_utenti=None):
     da = inizio_settimana(adesso)
     partite = partite_di_classifica(
         gioco, Partita.objects.filter(gioco=gioco, terminata_il__gte=da, utente__profilo_giochi__escluso_classifiche=False)
     )
+    if solo_utenti is not None:
+        partite = partite.filter(utente_id__in=solo_utenti)
     aggregato = Sum("punteggio") if gioco.modalita_classifica == Gioco.SOMMA else Max("punteggio")
     righe = (
         partite.values("utente_id", nickname=F("utente__profilo_giochi__nickname"))
@@ -105,44 +107,50 @@ def _voci_settimana(gioco, adesso=None):
     return [(r["utente_id"], r["nickname"], r["valore"], r["primo"]) for r in righe]
 
 
-def classifica(gioco, n=10, periodo="sempre", utente=None):
-    """Le prime ``n`` posizioni e, se c'è un utente, la sua. Solo nickname e punti: nessun dato personale."""
-    righe = _voci_sempre(gioco) if periodo == "sempre" else _voci_settimana(gioco)
+def classifica(gioco, n=10, periodo="sempre", utente=None, offset=0, solo_utenti=None, ambito="generale"):
+    """Le posizioni da ``offset + 1`` a ``offset + n`` e, se c'è un utente, la sua.
+
+    ``solo_utenti``: limita la classifica a questi id (la classifica degli amici: le posizioni
+    sono contate fra loro). Solo nickname e punti: nessun dato personale.
+    """
+    righe = _voci_sempre(gioco, solo_utenti) if periodo == "sempre" else _voci_settimana(gioco, solo_utenti=solo_utenti)
     voci = []
     tua = None
     utente_id = getattr(utente, "pk", None) if utente is not None and utente.is_authenticated else None
 
     if periodo == "sempre":
-        for i, (uid, nick, punti, _) in enumerate(righe[:n], start=1):
+        for i, (uid, nick, punti, _) in enumerate(righe[offset:offset + n], start=offset + 1):
             voci.append({"posizione": i, "nickname": nick, "punteggio": punti})
             if uid == utente_id:
                 tua = voci[-1]
-        if utente_id is not None and tua is None:
+        if utente_id is not None and tua is None and (solo_utenti is None or utente_id in solo_utenti):
             mio = PunteggioMigliore.objects.filter(
                 gioco=gioco, utente_id=utente_id, utente__profilo_giochi__escluso_classifiche=False
             ).select_related("utente__profilo_giochi").first()
             if mio is not None:
-                davanti = (
-                    PunteggioMigliore.objects.filter(gioco=gioco, utente__profilo_giochi__escluso_classifiche=False)
-                    .filter(
-                        Q(punteggio__gt=mio.punteggio)
-                        | Q(punteggio=mio.punteggio, ottenuto_il__lt=mio.ottenuto_il)
-                        | Q(punteggio=mio.punteggio, ottenuto_il=mio.ottenuto_il, id__lt=mio.id)
-                    )
-                    .count()
-                )
+                davanti = PunteggioMigliore.objects.filter(gioco=gioco, utente__profilo_giochi__escluso_classifiche=False)
+                if solo_utenti is not None:
+                    davanti = davanti.filter(utente_id__in=solo_utenti)
+                davanti = davanti.filter(
+                    Q(punteggio__gt=mio.punteggio)
+                    | Q(punteggio=mio.punteggio, ottenuto_il__lt=mio.ottenuto_il)
+                    | Q(punteggio=mio.punteggio, ottenuto_il=mio.ottenuto_il, id__lt=mio.id)
+                ).count()
                 tua = {"posizione": davanti + 1, "nickname": mio.utente.profilo_giochi.nickname, "punteggio": mio.punteggio}
         totale = righe.count()
     else:
         for i, (uid, nick, punti, _) in enumerate(righe, start=1):
             voce = {"posizione": i, "nickname": nick, "punteggio": punti}
-            if i <= n:
+            if offset < i <= offset + n:
                 voci.append(voce)
             if uid == utente_id:
                 tua = voce
         totale = len(righe)
 
-    return {"gioco": gioco.slug, "periodo": periodo, "partecipanti": totale, "voci": voci, "tua": tua}
+    return {
+        "gioco": gioco.slug, "periodo": periodo, "ambito": ambito, "offset": offset, "n": n,
+        "partecipanti": totale, "altri": offset + len(voci) < totale, "voci": voci, "tua": tua,
+    }
 
 
 # ── Obiettivi di comunità ──

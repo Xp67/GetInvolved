@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import type { ProfileSection } from "../profileSections";
 
 interface BaseProfile {
     username: string;
@@ -38,16 +37,11 @@ interface UseProfilePageReturn<T extends BaseProfile> {
     saving: boolean;
     setSaving: React.Dispatch<React.SetStateAction<boolean>>;
     handleSidebarChange: (section: string) => void;
-    filterDevSection: (sections: ProfileSection[]) => ProfileSection[];
 }
 
 export function useProfilePage<T extends BaseProfile>(
     initialProfile: T,
     fetchProfileFn: (setProfile: (p: T) => void, setLoading: (v: boolean) => void) => void,
-    options?: {
-        devSectionId?: string;
-        devPermissionCodename?: string;
-    }
 ): UseProfilePageReturn<T> {
     const [profile, setProfile] = useState<T>(initialProfile);
     const [loading, setLoading] = useState(true);
@@ -71,16 +65,6 @@ export function useProfilePage<T extends BaseProfile>(
         setDrawerOpen(false);
     };
 
-    const devSectionId = options?.devSectionId ?? "dev_onboarding";
-    const devPermissionCodename = options?.devPermissionCodename ?? "developer.view";
-
-    const filterDevSection = (sections: ProfileSection[]) =>
-        sections.map((s) =>
-            s.id === devSectionId
-                ? { ...s, show: profile.all_permissions.includes(devPermissionCodename) }
-                : s
-        );
-
     return {
         profile, setProfile,
         loading,
@@ -91,6 +75,5 @@ export function useProfilePage<T extends BaseProfile>(
         isHoveringAvatar, setIsHoveringAvatar,
         saving, setSaving,
         handleSidebarChange,
-        filterDevSection,
     };
 }

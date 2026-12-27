@@ -71,12 +71,21 @@ INSTALLED_APPS = [
     # --- giochi ---
     'giochi',
     # --- fine giochi ---
+    # --- amici ---
+    'amici',
+    # --- fine amici ---
     # --- programma PR ---
     'pr',
     # --- fine programma PR ---
     # --- vetrina ---
     'vetrina',
     # --- fine vetrina ---
+    # --- chi siamo ---
+    'chisiamo',
+    # --- fine chi siamo ---
+    # --- luoghi ---
+    'luoghi',
+    # --- fine luoghi ---
 ]
 
 MIDDLEWARE = [
@@ -342,9 +351,13 @@ WHITENOISE_MAX_AGE = 0 if DEBUG else 300
 
 
 def _whitenoise_immutable(path, url):
-    # File con hash di Vite (assets/nome-HASH.ext): cache di un anno.
+    # File con hash di Vite (assets/nome-HASH.ext) e copie dei giochi con l'impronta nel percorso
+    # (giochi/<slug>/<impronta>/..., client/src/giochi/zucco/aggiorna.mjs): cache di un anno.
     import re
-    return bool(re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url))
+    return bool(
+        re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url)
+        or re.match(r"^/giochi/[a-z0-9-]+/[0-9a-f]{12}/.+\.[A-Za-z0-9]+$", url)
+    )
 
 
 WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
@@ -356,6 +369,8 @@ SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Biglietti e informazioni de
 SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
 # Secondi di cache della risposta pubblica GET /api/vetrina/ (docs/VETRINA.md).
 VETRINA_CACHE_SECONDS = int(os.getenv("VETRINA_CACHE_SECONDS") or "30")
+# Secondi di cache della risposta pubblica GET /api/chi-siamo/ (docs/CHI_SIAMO.md).
+CHI_SIAMO_CACHE_SECONDS = int(os.getenv("CHI_SIAMO_CACHE_SECONDS") or "30")
 
 # Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
 ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")
@@ -517,6 +532,15 @@ if 'EMAIL_BACKEND' not in globals():
     else:
         EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
+# Staging ELEFIX (guida §36.4): ogni email di Django (non solo la coda dei biglietti)
+# passa dal filtro degli indirizzi di prova, davanti al backend scelto sopra.
+STAGING_EMAIL_BACKEND = 'backend.staging_email.StagingAllowlistBackend'
+if ELEFIX_ENVIRONMENT == 'staging' and EMAIL_BACKEND != STAGING_EMAIL_BACKEND:
+    STAGING_EMAIL_INNER_BACKEND = EMAIL_BACKEND
+    EMAIL_BACKEND = STAGING_EMAIL_BACKEND
+else:
+    STAGING_EMAIL_INNER_BACKEND = EMAIL_BACKEND
+
 # Periodic jobs (outbox every 30 s, order expiry + Wallet + fiscal retries every minute).
 # On ELEFIX they run in `manage.py run_scheduler` (api/scheduler.py register_jobs).
 BIGLIETTERIA_SCHEDULER_ENABLED = _bigl_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
@@ -547,3 +571,15 @@ GIOCHI = {
 # quello che si vuole cambiare. Vedi docs/PROGRAMMA_PR.md.
 PR = {}
 # --- fine programma PR ---
+
+# --- luoghi ---
+# Autocomplete degli indirizzi con l'add-on Google Maps di ELEFIX (guida §25, app luoghi,
+# docs/ELEFIX.md). ELEFIX inietta le GOOGLE_MAPS_* nel layer core; vuote = non configurato.
+# La chiave Google resta in ELEFIX: qui ci sono solo gli URL del broker.
+GOOGLE_MAPS_ENABLED = _bigl_env('GOOGLE_MAPS_ENABLED', '0')
+GOOGLE_MAPS_STATUS = _bigl_env('GOOGLE_MAPS_STATUS', '')
+GOOGLE_MAPS_AUTOCOMPLETE_URL = _bigl_env('GOOGLE_MAPS_AUTOCOMPLETE_URL', '')
+GOOGLE_MAPS_PLACE_URL = _bigl_env('GOOGLE_MAPS_PLACE_URL', '')
+# Richieste per utente dello staff (formato DRF). Il campo aspetta 300 ms tra un tasto e l'altro.
+LUOGHI_RATE = _bigl_env('LUOGHI_RATE', '120/min')
+# --- fine luoghi ---
