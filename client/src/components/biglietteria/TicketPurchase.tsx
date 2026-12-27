@@ -242,7 +242,10 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
     const canBuyAnything = offer.sales_open && offer.categories.some(isBuyable);
     const chosen = sortedCats.filter((c) => (sel.quantities[c.id] ?? 0) > 0);
     const prValid = prPreview?.valid ? prPreview : null;
-    const submitLabel = submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti' : 'Vai al pagamento';
+    // Abbonamento Booking ELEFIX: solo fasce "all'ingresso" = si prenota, niente pagamento online
+    const soloIngresso = chosen.length > 0 && chosen.every((c) => c.payment_mode === 'door');
+    const submitLabel = submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti'
+        : soloIngresso ? 'Prenota, paghi all’ingresso' : 'Vai al pagamento';
     const ticketsLabel = `${total} ${total === 1 ? 'biglietto' : 'biglietti'}`;
 
     // Impaginazione (docs/tavole/Biglietti-*.dc.html): a sinistra fasce, nomi e codice PR;
@@ -477,6 +480,9 @@ function CategoryRow({ cat, qty, max, currency, onChange }: {
             <div className="tp-fascia__nome">
                 <p id={labelId} className="tp-fascia__titolo">{cat.name}</p>
                 <p className="tp-fascia__stato">{stato}</p>
+                {cat.payment_mode === 'door' && (
+                    <p className="tp-fascia__ingresso" data-testid={`ingresso-${cat.id}`}>Prenoti ora, paghi all’ingresso</p>
+                )}
                 {cat.description && <p className="tp-fascia__descrizione">{cat.description}</p>}
             </div>
             <p className="tp-fascia__prezzo">{formatCents(cat.price_cents, currency)}</p>

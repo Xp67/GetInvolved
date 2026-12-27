@@ -4,7 +4,8 @@
 
 import { useEffect, useState } from 'react';
 import { Box, CircularProgress, Paper, Typography } from '@mui/material';
-import { BlockTitle, StatusPill, tabular, type Tone } from '../biglietteria/components/panel';
+import { BlockTitle, StatusPill, tabular } from '../biglietteria/components/panel';
+import { scoreTone } from './pagespeedScore';
 import { getPageSpeed } from './api';
 import type { PageSpeed, PageSpeedRun } from './types';
 
@@ -12,12 +13,6 @@ const REASON: Record<string, string> = {
     elefix_not_configured: 'I punteggi arrivano quando il sito gira su ELEFIX.',
     no_runs_yet: 'ELEFIX non ha ancora misurato il sito: i primi punteggi arrivano entro un giorno.',
 };
-
-/** Soglie di Google: 90+ buono, 50-89 da migliorare, sotto 50 scarso. */
-export function scoreTone(score: number | null | undefined): Tone {
-    if (score === null || score === undefined) return 'neutral';
-    return score >= 90 ? 'ok' : score >= 50 ? 'warn' : 'danger';
-}
 
 const fmtMs = (ms: number | null) => (ms === null || ms === undefined ? '—' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
 

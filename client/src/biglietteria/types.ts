@@ -8,6 +8,8 @@ export interface BiglietteriaConfig {
     wallet_available: boolean;
     titolo_fiscale_mode: string;
     reservation_minutes: number;
+    /** Abbonamento Booking ELEFIX attivo: esistono fasce "paga all'ingresso". */
+    booking_attivo?: boolean;
 }
 
 export interface OfferEvent {
@@ -32,6 +34,8 @@ export interface OfferCategory {
     remaining: number;
     /** Solo per `not_started`: quando apre la vendita (ISO con offset). */
     sale_start?: string | null;
+    /** 'door' = prenoti ora e paghi all'ingresso (Abbonamento Booking ELEFIX). */
+    payment_mode?: 'online' | 'door';
 }
 
 export interface Offer {
@@ -50,7 +54,8 @@ export type OrderStatus =
     | 'cancelled'
     | 'refunded'
     | 'partially_refunded'
-    | 'needs_refund';
+    | 'needs_refund'
+    | 'booked';
 
 export type TicketStatus = 'valid' | 'used' | 'void' | 'refunded';
 

@@ -186,6 +186,8 @@ export default function OrderPage() {
     const validTickets = order.tickets.filter((t) => t.status === 'valid' || t.status === 'used');
     const apple = isAppleMobile();
     const pending = order.status === 'pending';
+    // Abbonamento Booking ELEFIX: prenotazione da pagare all'ingresso
+    const booked = order.status === 'booked';
     const reservationOver = pending && !reservationOpen(order);
 
     return (
@@ -253,6 +255,12 @@ export default function OrderPage() {
                 </section>
             )}
 
+            {booked && (
+                <Button color="inherit" onClick={() => setCancelOpen(true)} sx={{ minHeight: 44, alignSelf: 'center' }}>
+                    Annulla la prenotazione e libera i posti
+                </Button>
+            )}
+
             {validTickets.length > 0 && (
                 <section aria-labelledby="biglietti-titolo">
                     <h2 id="biglietti-titolo" className="gi-ordine__sezione-titolo">I tuoi biglietti</h2>
@@ -292,14 +300,16 @@ export default function OrderPage() {
             )}
 
             <Dialog open={cancelOpen} onClose={() => !cancelBusy && setCancelOpen(false)} aria-labelledby="cancel-title">
-                <DialogTitle id="cancel-title">Annullare l’ordine?</DialogTitle>
+                <DialogTitle id="cancel-title">{booked ? 'Annullare la prenotazione?' : 'Annullare l’ordine?'}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
                         I posti prenotati verranno liberati e non ti sarà addebitato nulla. Potrai sempre fare un nuovo ordine, se ci sono ancora posti.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setCancelOpen(false)} disabled={cancelBusy} sx={{ minHeight: 44 }}>No, torna al pagamento</Button>
+                    <Button onClick={() => setCancelOpen(false)} disabled={cancelBusy} sx={{ minHeight: 44 }}>
+                        {booked ? 'No, la tengo' : 'No, torna al pagamento'}
+                    </Button>
                     <Button onClick={handleCancel} color="error" variant="contained" disabled={cancelBusy} sx={{ minHeight: 44 }}>
                         {cancelBusy ? 'Annullo…' : 'Sì, annulla'}
                     </Button>
@@ -342,6 +352,14 @@ function StatusMessage({ order, phase, returnFailed, reservationOver, onRefresh 
         );
     }
     switch (order.status) {
+        case 'booked':
+            return (
+                <Alert severity="success">
+                    <AlertTitle>Prenotazione confermata</AlertTitle>
+                    Paghi {formatCents(order.total_cents, order.currency)} all’ingresso: mostra il QR e paga lì.
+                    Ti abbiamo mandato anche un’email a {order.buyer_email}.
+                </Alert>
+            );
         case 'paid':
             return (
                 <Alert severity="success">
@@ -393,7 +411,7 @@ function StatusMessage({ order, phase, returnFailed, reservationOver, onRefresh 
             return (
                 <Alert severity="info" action={eventLink}>
                     <AlertTitle>Ordine annullato</AlertTitle>
-                    Hai annullato questo ordine. Nessun addebito.
+                    Hai annullato questo ordine: i posti sono liberi. Nessun addebito.
                 </Alert>
             );
         case 'refunded':

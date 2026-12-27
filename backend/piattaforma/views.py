@@ -30,7 +30,7 @@ SERVIZI_INCLUSI = [
     ("widget", "Widget feedback", "§6", "usato",
      "Pulsante di segnalazione nel pannello; mai sul sito pubblico (pagine d'acquisto)."),
     ("analytics", "Analytics GA4", "§7", "parziale",
-     "Dashboard dell'istanza pronta lato server; la raccolta sul sito aspetta il banner cookie."),
+     "Numeri nella sezione Statistiche del pannello; la raccolta sul sito (gtag) aspetta la scelta sul consenso ai cookie."),
     ("stripe", "Pagamenti Stripe Connect", "§8", "usato",
      "Vendita dei biglietti, avvisi KYC e dispute nella sezione Pagamenti."),
     ("dominio", "Dominio personalizzato", "§9", "usato", "busthorror.com collegato da ELEFIX."),
