@@ -22,6 +22,7 @@ def parse_code(code):
 
 def ticket_payload(ticket):
     fiscal = getattr(ticket, 'fiscal_title', None) if hasattr(ticket, 'fiscal_title') else None
+    door = bool(ticket.order_id and ticket.order.is_door_booking)
     return {
         'ticket_code': str(ticket.ticket_code),
         'holder_name': ticket.display_holder_name,
@@ -32,6 +33,9 @@ def ticket_payload(ticket):
         'order_reference': ticket.order.reference if ticket.order_id else None,
         'fiscal_status': fiscal.status if fiscal else None,
         'fiscal_printed_at': fiscal.printed_at.isoformat() if fiscal and fiscal.printed_at else None,
+        # Abbonamento Booking: prenotato senza pagamento online, si incassa alla porta
+        'pagamento_ingresso': door,
+        'da_pagare_cents': ticket.unit_price_cents if door else 0,
     }
 
 

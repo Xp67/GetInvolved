@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from api.models import Event, Ticket
 from api.services.ticket_pdf import generate_tickets_pdf
 
-from . import checkin, fiscale, links, outbox, refunds, services, stats, wallet
+from . import booking, checkin, fiscale, links, outbox, refunds, services, stats, wallet
 from .availability import offer
 from .models import Order, PaymentRecord
 from .payments import PaymentError, provider_name
@@ -66,6 +66,7 @@ class ConfigView(APIView):
             'wallet_available': wallet.is_active(),
             'titolo_fiscale_mode': fiscale.get_backend().mode,
             'reservation_minutes': settings.BIGLIETTERIA_RESERVATION_MINUTES,
+            'booking_attivo': booking.attivo(),
         })
 
 
@@ -103,6 +104,8 @@ class EventOfferView(APIView):
                 'remaining': e['remaining'],
                 # When a band that has not opened yet goes on sale ("In vendita dal ...")
                 'sale_start': _sale_start(e),
+                # 'door' = prenoti ora e paghi all'ingresso (Abbonamento Booking)
+                'payment_mode': booking.modalita_effettiva(e['category']),
             } for e in entries],
         })
 
@@ -168,6 +171,12 @@ class MyOrderCancelView(APIView):
 
     def post(self, request, public_id):
         order = get_object_or_404(Order, public_id=public_id, buyer=request.user)
+        if order.status == Order.STATUS_BOOKED:
+            order, cancelled = booking.cancel_booking(order)
+            if not cancelled:
+                return _error('already_used', 'Un biglietto della prenotazione è già entrato: chiedi all\'organizzatore.',
+                              status.HTTP_409_CONFLICT, status=order.status)
+            return Response(OrderSerializer(order).data)
         order, cancelled = services.cancel_order(order)
         if not cancelled:
             return _error('not_pending', 'L\'ordine non è in attesa di pagamento.', status.HTTP_409_CONFLICT,
@@ -243,6 +252,16 @@ class SignedWalletView(APIView):
 
 
 # --- Organizer ------------------------------------------------------------------
+
+class BookingStatusView(APIView):
+    """Stato dell'Abbonamento Booking per il pannello (banner grace/locked con la CTA, §17.2)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not request.user.is_staff_member:
+            return _forbidden()
+        return Response(booking.stato())
+
 
 class OrdersPagination(PageNumberPagination):
     page_size = 50

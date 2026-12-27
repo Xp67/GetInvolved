@@ -172,3 +172,26 @@ test('scanner: QR dalla fotocamera, titolo battuto, offline con coda e conflitto
     await expect(page.getByTestId('counters')).toContainText('3/ 3');
     await expect(page.getByTestId('without-fiscal')).toContainText('2');
 });
+
+test('scanner: biglietto prenotato da pagare all’ingresso (Abbonamento Booking)', async ({ page, context }) => {
+    const s = makeServer();
+    // Il QR della fotocamera finta è quello di Anna: prenotazione da 50 € da incassare alla porta
+    Object.assign(s.tickets.get(ANNA), { category: 'Privé', pagamento_ingresso: true, da_pagare_cents: 5000 });
+    Object.assign(s.tickets.get(BEA), { pagamento_ingresso: true, da_pagare_cents: 2000 });
+    await context.addInitScript((token) => {
+        localStorage.setItem('access', token);
+        localStorage.setItem('refresh', 'refresh-finto');
+    }, fakeJwt());
+    await mockApi(page, s);
+    await page.goto(`/gestione/scanner/${EVENT_ID}`);
+    const result = page.getByTestId('scan-result');
+    await expect(result).toHaveAttribute('data-result', 'ok', { timeout: 20_000 });
+    await expect(page.getByTestId('result-due')).toHaveText(/Da pagare all.ingresso: 50,00\s€/);
+    // resta finché la porta non preme Avanti (non sparisce da solo dopo 2,5 s)
+    await page.waitForTimeout(3000);
+    await expect(page.getByTestId('result-due')).toBeVisible();
+    await page.getByTestId('result-next').click();
+    await page.getByRole('button', { name: 'Cerca' }).click();
+    await page.getByTestId('search-input').fill('bea');
+    await expect(page.getByTestId('search-result')).toContainText(/da pagare all.ingresso 20,00\s€/);
+});

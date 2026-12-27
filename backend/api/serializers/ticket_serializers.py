@@ -14,8 +14,17 @@ class TicketCategorySerializer(serializers.ModelSerializer):
             'sale_start_date', 'sale_start_time', 'sale_end_date', 'sale_end_time',
             'logo', 'card_bg_type', 'card_bg_color', 'card_bg_color2',
             # --- biglietteria ---
-            'tier_group', 'sort_order',
+            'tier_group', 'sort_order', 'payment_mode',
         ]
+
+    def validate_payment_mode(self, value):
+        # Abbonamento Booking (guida ELEFIX §17): senza abbonamento solo pagamento online
+        from biglietteria import booking
+        current = getattr(self.instance, 'payment_mode', None)
+        if value == TicketCategory.PAYMENT_DOOR and current != value and not booking.attivo():
+            raise serializers.ValidationError(
+                "Per far pagare all'ingresso serve l'Abbonamento Booking di ELEFIX.")
+        return value
 
 
 class TicketSerializer(serializers.ModelSerializer):

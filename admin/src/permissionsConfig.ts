@@ -75,7 +75,13 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
         // --- statistiche (visite del sito via ELEFIX) ---
         statistiche: [
             'site.stats_view'
-        ]
+        ],
         // --- fine statistiche ---
+        // --- servizi ELEFIX ---
+        servizi: [
+            'services.view',
+            'services.google_business'
+        ]
+        // --- fine servizi ELEFIX ---
     }
 };

@@ -104,6 +104,11 @@ def build_order_tickets(email):
         lines_html.append(item + '</li>')
 
     what = 'il tuo biglietto' if n == 1 else f'i tuoi {n} biglietti'
+    door = order.is_door_booking
+    if door:
+        what = f'la tua prenotazione ({n} {"biglietto" if n == 1 else "biglietti"})'
+    pay_text = f'Da pagare all\'ingresso: {euro(order.total_cents)}.\n' if door else ''
+    pay_html = f'<p><strong>Da pagare all\'ingresso: {euro(order.total_cents)}.</strong></p>' if door else ''
     subject = f'I tuoi biglietti · {event.title}'
     text = (
         f'Ciao!\n\nEcco {what} per {event.title} (ordine {order.reference}, totale {euro(order.total_cents)}).\n\n'
@@ -111,6 +116,7 @@ def build_order_tickets(email):
         + f'\n\nLi trovi in allegato in PDF. Puoi scaricarli di nuovo da qui:\n{pdf_url}\n'
         f'oppure rivederli sul sito: {order_url}\n\n'
         'All\'ingresso mostra il QR dal telefono o stampato. Ogni QR vale per un solo ingresso.\n'
+        + pay_text
     )
     body = (
         f'<p>Ciao!</p><p>Ecco {what} per <strong>{html.escape(event.title)}</strong> '
@@ -119,6 +125,7 @@ def build_order_tickets(email):
         f'<p>Li trovi in allegato in PDF. <a href="{html.escape(pdf_url)}">Scarica di nuovo il PDF</a> · '
         f'<a href="{html.escape(order_url)}">Rivedi l\'ordine sul sito</a></p>'
         '<p>All\'ingresso mostra il QR dal telefono o stampato. Ogni QR vale per un solo ingresso.</p>'
+        + pay_html
     )
     pdf = generate_tickets_pdf(tickets).getvalue()
     return Message(to=email.to, subject=subject, text=text, html=body,

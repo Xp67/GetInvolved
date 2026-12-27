@@ -29,7 +29,7 @@ import { registerScannerServiceWorker } from './registerScannerSw';
 import { useScanner, useWakeLock } from './useScanner';
 import { needsFiscal, parseTicketCode, type ScanAlert, type ScanOutcome } from './engine';
 import type { ScannerTicket } from '../types';
-import { formatDateTime, formatTime, TICKET_STATUS_LABELS } from '../format';
+import { formatDateTime, formatEuro, formatTime, TICKET_STATUS_LABELS } from '../format';
 
 type Tab = 'scan' | 'search' | 'alerts' | 'more';
 type Tone = 'ok' | 'ko' | 'warn';
@@ -121,7 +121,8 @@ export default function ScannerPage() {
             window.clearTimeout(dismissTimer.current);
             // Verde senza scontrino da battere: si torna da soli alla fotocamera
             const fiscalPending = registratore && o.ok && o.ticket && needsFiscal(o.ticket);
-            if (o.ok && !fiscalPending) dismissTimer.current = window.setTimeout(dismiss, 2500);
+            // "Da pagare all'ingresso": il risultato resta finché non si preme Avanti
+            if (o.ok && !fiscalPending && !o.ticket?.pagamento_ingresso) dismissTimer.current = window.setTimeout(dismiss, 2500);
         } finally {
             setBusy(false);
         }
@@ -305,6 +306,11 @@ function ResultOverlay({ outcome, registratore, fiscalBusy, fiscalMsg, onFiscal,
                         <p className="sc-result__meta">{[t.category, t.order_reference].filter(Boolean).join(', ')}</p>
                     </div>
                 )}
+                {t?.pagamento_ingresso && outcome.result === 'ok' && (
+                    <p className="sc-result__due" data-testid="result-due">
+                        Da pagare all'ingresso: {formatEuro(t.da_pagare_cents ?? 0)}
+                    </p>
+                )}
                 {outcome.source === 'offline' && (
                     <span className="sc-result__offline"><CloudOffIcon aria-hidden="true" />Deciso senza rete</span>
                 )}
@@ -335,7 +341,8 @@ function StatusPill({ status }: { status: ScannerTicket['status'] }) {
 function TicketRow({ t, registratore, onCheckIn, onFiscal }: {
     t: ScannerTicket; registratore: boolean; onCheckIn: (code: string) => void; onFiscal: (code: string) => void;
 }) {
-    const meta = [t.category, t.order_reference, t.status === 'used' && t.checked_in_at ? `entrato alle ${formatTime(t.checked_in_at)}` : '']
+    const meta = [t.category, t.order_reference, t.status === 'used' && t.checked_in_at ? `entrato alle ${formatTime(t.checked_in_at)}` : '',
+        t.pagamento_ingresso && t.status === 'valid' ? `da pagare all'ingresso ${formatEuro(t.da_pagare_cents ?? 0)}` : '']
         .filter(Boolean).join(', ');
     const fiscal = registratore && needsFiscal(t);
     return (

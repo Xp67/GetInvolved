@@ -55,6 +55,11 @@ class Perms:
     GAMES_MANAGE = 'games.manage'
     # --- fine Giochi ---
 
+    # --- Servizi ELEFIX (app piattaforma): add-on, PageSpeed, Google Business ---
+    SERVICES_VIEW = 'services.view'
+    SERVICES_GOOGLE_BUSINESS = 'services.google_business'
+    # --- fine Servizi ELEFIX ---
+
 
 # Seed data used by the RBAC migration.
 # Each entry: (category_name, [(display_name, codename), ...])
@@ -109,6 +114,12 @@ PERMISSION_SEED = [
         ('Giochi e obiettivi di comunità dell\'evento', Perms.GAMES_MANAGE),
     ]),
     # --- fine Giochi ---
+    # --- Servizi ELEFIX: solo Super Admin in partenza (piattaforma/apps.py) ---
+    ('Servizi ELEFIX', [
+        ('Servizi ELEFIX: add-on attivi e prestazioni del sito', Perms.SERVICES_VIEW),
+        ('Google Business Profile: scheda pubblica e recensioni', Perms.SERVICES_GOOGLE_BUSINESS),
+    ]),
+    # --- fine Servizi ELEFIX ---
 ]
 
 # Permissions assigned to the 'Base' role by default.

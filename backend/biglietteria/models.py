@@ -27,6 +27,8 @@ class Order(models.Model):
     STATUS_PARTIALLY_REFUNDED = 'partially_refunded'
     # Paid after the reservation lapsed and the seats were gone: no tickets, to be refunded
     STATUS_NEEDS_REFUND = 'needs_refund'
+    # Abbonamento Booking (biglietteria/booking.py): biglietti emessi, si paga all'ingresso
+    STATUS_BOOKED = 'booked'
     STATUS_CHOICES = [
         (STATUS_PENDING, 'In attesa di pagamento'),
         (STATUS_PAID, 'Pagato'),
@@ -36,6 +38,7 @@ class Order(models.Model):
         (STATUS_REFUNDED, 'Rimborsato'),
         (STATUS_PARTIALLY_REFUNDED, 'Rimborsato in parte'),
         (STATUS_NEEDS_REFUND, 'Pagato senza posti: da rimborsare'),
+        (STATUS_BOOKED, 'Prenotato: si paga all\'ingresso'),
     ]
     # Statuses in which money was taken
     PAID_STATUSES = (STATUS_PAID, STATUS_PARTIALLY_REFUNDED, STATUS_REFUNDED, STATUS_NEEDS_REFUND)
@@ -43,10 +46,12 @@ class Order(models.Model):
     PROVIDER_STRIPE = 'stripe'
     PROVIDER_ELEFIX = 'elefix'
     PROVIDER_FREE = 'free'
+    PROVIDER_DOOR = 'door'
     PROVIDER_CHOICES = [
         (PROVIDER_STRIPE, 'Stripe con chiavi proprie (sviluppo)'),
         (PROVIDER_ELEFIX, 'Stripe Connect via ELEFIX'),
         (PROVIDER_FREE, 'Gratuito'),
+        (PROVIDER_DOOR, 'Pagamento all\'ingresso (Abbonamento Booking)'),
     ]
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -94,6 +99,10 @@ class Order(models.Model):
     @property
     def is_reserving(self):
         return self.status == self.STATUS_PENDING and self.expires_at > timezone.now()
+
+    @property
+    def is_door_booking(self):
+        return self.payment_provider == self.PROVIDER_DOOR and self.status == self.STATUS_BOOKED
 
     @property
     def refundable_cents(self):

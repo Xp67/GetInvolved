@@ -28,6 +28,8 @@ from biglietteria.webhooks import elefix_payment_update
 from biglietteria.connect import legacy_payments_redirect
 # --- fine biglietteria ---
 from backend import elefix_analytics
+from piattaforma import urls as piattaforma_urls
+from biglietteria import booking
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -77,6 +79,11 @@ urlpatterns = [
     # --- fine luoghi ---
     # --- servizi ELEFIX ---
     path('api/elefix/analytics/', elefix_analytics.AnalyticsDashboardView.as_view(), name='elefix-analytics'),
+    # Add-on (listing, ui-flags), PageSpeed, Google Business: app piattaforma
+    path('api/elefix/', include('piattaforma.urls')),
+    # Percorsi fissi del contratto ELEFIX: Google Business (§21.4), lock dell'Abbonamento Booking (§17.3)
+    path('api/v1/integrations/google-business/', include(piattaforma_urls.contratto_urlpatterns)),
+    path('api/v1/payments/internal/booking-lock-enforce/', booking.booking_lock_enforce, name='elefix-booking-lock-enforce'),
     # --- fine servizi ELEFIX ---
     path('api/', include('api.urls')),
 ]

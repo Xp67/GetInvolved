@@ -346,6 +346,16 @@
   box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.18);
 }
 .sc-fiscal svg { width: 32px; height: 32px; }
+/* Abbonamento Booking: importo da incassare alla porta, ben visibile */
+.sc-result__due {
+  margin: var(--s-3) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  background: #fff;
+  color: #6b3d00;
+  font-size: var(--t-25);
+  font-weight: 900;
+}
 .sc-fiscal-done {
   display: flex;
   align-items: center;

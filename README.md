@@ -31,6 +31,12 @@ programma PR, pagine e grafica dell'evento.
   pagine più viste, provenienza) e i numeri della festa senza cookie (biglietti,
   giocatori). I numeri GA4 arrivano solo dopo il banner del consenso: vedi
   [`docs/ELEFIX_AUDIT.md`](docs/ELEFIX_AUDIT.md).
+- **Servizi ELEFIX:** nel pannello, sezione "Servizi ELEFIX" (permessi
+  `services.view` e `services.google_business`, solo Super Admin): stato di
+  tutti gli add-on ELEFIX con il fallback e il link al portale, PageSpeed della
+  home, scheda Google Business Profile (con l'add-on). Fasce "prenota ora, paga
+  all'ingresso" con l'Abbonamento Booking. Helper condiviso per sapere se un
+  add-on è attivo o nascosto: [`docs/ELEFIX.md`](docs/ELEFIX.md), "Servizi e add-on".
 - **Tolto il vecchio GetInvolved multi-evento:** niente onboarding né "Dati
   organizzatore" per chi crea eventi, niente città e generi musicali nel
   profilo, niente sezioni Dev Tools (permesso `developer.view`), niente vecchie

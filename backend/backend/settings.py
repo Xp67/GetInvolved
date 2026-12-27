@@ -90,6 +90,9 @@ INSTALLED_APPS = [
     # --- luoghi ---
     'luoghi',
     # --- fine luoghi ---
+    # --- servizi ELEFIX ---
+    'piattaforma',
+    # --- fine servizi ELEFIX ---
 ]
 
 MIDDLEWARE = [
@@ -619,3 +622,19 @@ GOOGLE_MAPS_PLACE_URL = _bigl_env('GOOGLE_MAPS_PLACE_URL', '')
 # Richieste per utente dello staff (formato DRF). Il campo aspetta 300 ms tra un tasto e l'altro.
 LUOGHI_RATE = _bigl_env('LUOGHI_RATE', '120/min')
 # --- fine luoghi ---
+
+# --- servizi ELEFIX ---
+# Add-on e servizi di piattaforma (app piattaforma, docs/ELEFIX.md "Servizi e add-on").
+# Stato degli add-on: listing §19 e ui-flags §20 letti da ELEFIX con cache e fail-open;
+# le env dei singoli add-on restano la fonte per i controlli veloci (piattaforma/addons.py).
+# Abbonamento Booking (§17, layer core): fasce "paga all'ingresso" senza pagamento online.
+BOOKING_SUBSCRIPTION_ACTIVE = _bigl_env('BOOKING_SUBSCRIPTION_ACTIVE', '0')
+BOOKING_SUBSCRIPTION_STATUS = _bigl_env('BOOKING_SUBSCRIPTION_STATUS', '')
+BOOKING_SUBSCRIPTION_GRACE_UNTIL = _bigl_env('BOOKING_SUBSCRIPTION_GRACE_UNTIL', '')
+BOOKING_SUBSCRIPTION_SUBSCRIBE_URL = _bigl_env('BOOKING_SUBSCRIPTION_SUBSCRIBE_URL', '')
+# Google Business Profile (§21, dichiarate in elefix.yaml): OAuth bridge di ELEFIX.
+GOOGLE_BUSINESS_ENABLED = _bigl_env('GOOGLE_BUSINESS_ENABLED', '0')
+GOOGLE_BUSINESS_STATUS = _bigl_env('GOOGLE_BUSINESS_STATUS', '')
+GOOGLE_BUSINESS_OAUTH_CLIENT_ID = _bigl_env('GOOGLE_BUSINESS_OAUTH_CLIENT_ID', '')
+GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET = _bigl_env('GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET', '')
+# --- fine servizi ELEFIX ---

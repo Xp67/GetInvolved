@@ -24,4 +24,5 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; color: ChipColor
     refunded: { label: 'Rimborsato', color: 'info' },
     partially_refunded: { label: 'Rimborsato in parte', color: 'info' },
     needs_refund: { label: 'Da rimborsare', color: 'warning' },
+    booked: { label: 'Da pagare all’ingresso', color: 'info' },
 };

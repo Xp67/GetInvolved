@@ -5,6 +5,7 @@ import { forgetWalletLink, getWalletLink } from '../../biglietteria/api';
 import { isAppleMobile } from '../../biglietteria/format';
 import { useBiglietteriaConfig } from '../../biglietteria/hooks';
 import type { TicketStatus, WalletLink } from '../../biglietteria/types';
+import { sezioneVisibile, useAddons } from '../../elefix/addons';
 
 interface Props {
     ticketCode: string;
@@ -19,7 +20,10 @@ interface Props {
  */
 export default function WalletButton({ ticketCode, status, holderName }: Props) {
     const config = useBiglietteriaConfig();
-    const eligible = !!config?.wallet_available && (status === 'valid' || status === 'used') && !isAppleMobile();
+    // ui-flags ELEFIX (§20): il cliente può nascondere il pulsante Wallet dal portale
+    const { flags } = useAddons();
+    const eligible = !!config?.wallet_available && sezioneVisibile(flags, 'google_wallet')
+        && (status === 'valid' || status === 'used') && !isAppleMobile();
     const [link, setLink] = useState<WalletLink | null>(null);
     const [attempt, setAttempt] = useState(0);
 
