@@ -190,7 +190,7 @@ export default function OrderPage() {
 
     return (
         <div className="gi-ordine">
-            <Button component={RouterLink} to={`/event/${order.event.id}`} sx={{ alignSelf: 'flex-start', minHeight: 44, ml: -1 }}>
+            <Button component={RouterLink} to="/" sx={{ alignSelf: 'flex-start', minHeight: 44, ml: -1 }}>
                 Torna all’evento
             </Button>
 
@@ -328,7 +328,7 @@ function StatusMessage({ order, phase, returnFailed, reservationOver, onRefresh 
     order: Order; phase: Phase; returnFailed: boolean; reservationOver: boolean; onRefresh: () => void;
 }) {
     const eventLink = (
-        <Button component={RouterLink} to={`/event/${order.event.id}`} color="inherit" sx={{ minHeight: 44 }}>
+        <Button component={RouterLink} to="/" color="inherit" sx={{ minHeight: 44 }}>
             Torna all’evento
         </Button>
     );

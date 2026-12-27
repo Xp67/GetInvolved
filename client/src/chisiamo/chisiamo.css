@@ -1,0 +1,114 @@
+/* Chi siamo: introduzione e linea del tempo. Colori dall'evento (--v-*).
+   Eventi = nodo pieno nel colore principale, titolo col font dell'evento;
+   marchio = rombo vuoto, titolo in Archivo largo. Mobile prima. */
+
+.chisiamo-corpo {
+    flex: 1;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--s-7) var(--s-4) var(--s-9);
+    box-sizing: border-box;
+}
+.chisiamo-avviso { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); max-width: 68ch; }
+.chisiamo-avviso p { margin: 0; color: var(--v-text-muted); }
+.chisiamo-titolo { font-size: var(--t-49); line-height: 1; }
+
+.chisiamo-intro { display: grid; gap: var(--s-6); margin-bottom: var(--s-9); }
+.chisiamo-intro-testo { max-width: 62ch; display: flex; flex-direction: column; gap: var(--s-4); }
+.chisiamo-intro-testo p { margin: 0; font-size: var(--t-16); line-height: 1.65; }
+.chisiamo-intro-testo p:first-of-type { font-size: var(--t-20); line-height: 1.5; }
+.chisiamo-intro-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-panel); }
+
+.storia-testa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3) var(--s-6); margin-bottom: var(--s-6); }
+.storia-testa .vetrina-sottotitolo { margin: 0; font-size: var(--t-31); }
+.storia-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--t-14); color: var(--v-text-muted); }
+.storia-legenda li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.storia-legenda .storia-nodo { position: static; }
+.storia-vuota { margin: 0; font-size: var(--t-20); color: var(--v-text-muted); }
+
+/* la linea: un filetto verticale a sinistra; gli anni lo interrompono */
+.storia-linea, .storia-tappe { list-style: none; margin: 0; padding: 0; }
+.storia-linea { position: relative; }
+.storia-linea::before {
+    content: "";
+    position: absolute;
+    top: 8px; bottom: 8px;
+    left: 11px;
+    width: 2px;
+    background: var(--v-border);
+}
+.storia-anno { position: relative; padding-left: 40px; margin-bottom: var(--s-8); }
+.storia-anno:last-child { margin-bottom: 0; }
+.storia-anno-num {
+    margin: 0 0 var(--s-4) -40px;
+    padding: var(--s-1) 0;
+    background: var(--v-bg);
+    position: relative;
+    font-family: var(--v-heading-font);
+    font-size: var(--t-39);
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.storia-tappe { display: flex; flex-direction: column; gap: var(--s-7); }
+.storia-tappa { position: relative; max-width: 60ch; }
+.storia-tappa p { margin: 0; }
+
+.storia-nodo {
+    position: absolute;
+    left: -36px;
+    top: 4px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+.storia-tappa--evento .storia-nodo, .storia-legenda--evento .storia-nodo {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--v-primary);
+    box-shadow: 0 0 0 4px var(--v-bg);
+}
+.storia-tappa--brand .storia-nodo, .storia-legenda--brand .storia-nodo {
+    width: 13px; height: 13px;
+    margin-left: 1.5px;
+    transform: rotate(45deg);
+    border: 2px solid var(--v-text);
+    background: var(--v-bg);
+    box-shadow: 0 0 0 4px var(--v-bg);
+}
+.storia-legenda .storia-nodo { box-shadow: none; }
+
+.storia-tipo { font-size: var(--t-14); font-weight: 650; color: var(--v-text-muted); }
+.storia-tappa-titolo { margin: var(--s-1) 0 var(--s-1); line-height: 1.15; overflow-wrap: anywhere; }
+.storia-tappa--evento .storia-tappa-titolo { font-family: var(--v-heading-font); font-size: var(--t-25); font-weight: 700; }
+.storia-tappa--brand .storia-tappa-titolo { font-family: var(--font-sans); font-stretch: 112%; font-size: var(--t-20); font-weight: 750; }
+.storia-meta { color: var(--v-text-muted); font-size: var(--t-14); font-variant-numeric: tabular-nums; margin-bottom: var(--s-3) !important; }
+.storia-testo { line-height: 1.6; }
+.storia-testo + .storia-testo { margin-top: var(--s-3) !important; }
+.storia-img { display: block; margin-top: var(--s-4); width: 100%; max-width: 520px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-panel); }
+.storia-tappa--brand .storia-img { max-width: 320px; }
+
+@media (min-width: 768px) {
+    .chisiamo-corpo { padding: var(--s-9) var(--s-7) var(--s-10); }
+    .chisiamo-titolo { font-size: clamp(3rem, 8vw, 5rem); }
+    .chisiamo-intro--immagine { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: var(--s-8); }
+}
+
+/* desktop: anni in una colonna sticky a sinistra della linea */
+@media (min-width: 1200px) {
+    .chisiamo-corpo { padding: var(--s-10) var(--s-9); }
+    .chisiamo-intro { margin-bottom: var(--s-10); }
+    .storia-linea::before { left: 179px; }
+    .storia-anno { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: 40px; padding-left: 0; margin-bottom: var(--s-9); }
+    .storia-anno-num {
+        margin: 0;
+        padding: 0;
+        background: none;
+        text-align: right;
+        font-size: var(--t-49);
+        align-self: start;
+        position: sticky;
+        top: calc(var(--nav-h) + var(--s-6));
+    }
+    .storia-tappa .storia-nodo { left: -28px; }
+}

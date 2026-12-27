@@ -25,7 +25,7 @@ import PendingOrdersNotice, { pendingOrderIds } from './PendingOrdersNotice';
 
 interface Props {
     eventId: number;
-    /** Dove tornare dopo login o registrazione (la home per l'evento in vetrina). */
+    /** Dove tornare dopo login o registrazione (di solito /biglietti). */
     returnPath?: string;
     /** Avvisa chi contiene il blocco quando l'offerta è caricata (es. il prezzo per la barra del telefono). */
     onOffer?: (offer: Offer) => void;
@@ -147,7 +147,7 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
 
     const goToAuth = (path: '/login' | '/register') => {
         saveDraft(eventId, sel, safeSessionStorage());
-        navigate(`${path}?redirect=${encodeURIComponent(returnPath ?? `/event/${eventId}`)}`);
+        navigate(`${path}?redirect=${encodeURIComponent(returnPath ?? '/biglietti')}`);
     };
 
     const submit = async (selection: Selection = sel) => {

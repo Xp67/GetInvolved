@@ -84,6 +84,8 @@ export async function mockBaseApi(page: Page) {
     await page.route('**/api/tickets/my/', (r) => json(r, 200, []));
     await page.route('**/api/biglietteria/orders/', (r) => json(r, 200, []));
     await page.route('**/api/events/**', (r) => json(r, 200, []));
+    // evento in vetrina: lo stesso evento, pubblicato, col tema predefinito
+    await page.route(/\/api\/vetrina\/(\?.*)?$/, (r) => json(r, 200, { event: { ...eventPublic, status: 'PUBLISHED' }, theme: null, preview: false }));
 }
 
 /** Stripe.js finto servito al posto di js.stripe.com. Esito di confirmPayment in window.__fakeStripeOutcome. */
