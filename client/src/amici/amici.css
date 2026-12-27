@@ -1,0 +1,59 @@
+/* Amici: sezione del profilo e pagina d'invito. Stesse variabili delle pagine account (--a-*, dai --v-* dell'evento).
+   Regole: docs/DESIGN.md (scala 1,25, raggi gerarchici, mobile-first 768/1200, bersagli da 44px). */
+
+.ami-griglia { display: grid; gap: var(--s-5); }
+.ami-colonna { display: grid; gap: var(--s-5); align-content: start; min-width: 0; }
+/* telefono: prima le richieste da gestire, poi come aggiungere, poi gli amici */
+@media (max-width: 1199px) {
+  .ami-griglia { display: flex; flex-direction: column; }
+  .ami-colonna { display: contents; }
+  .ami-ricevute { order: -2; }
+  .ami-colonna:last-child > * { order: -1; }
+}
+@media (min-width: 1200px) { .ami-griglia { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: start; } }
+
+.ami-lista { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
+.ami-riga {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: center;
+  padding: var(--s-3) 0; border-top: 1px solid var(--a-line);
+}
+.ami-lista > .ami-riga:first-child { border-top: 0; padding-top: 0; }
+.ami-riga__nome { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ami-riga__azioni { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ami-riga__azioni .acc-btn { flex: 1 1 auto; }
+@media (min-width: 768px) {
+  .ami-riga { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ami-riga__azioni { grid-column: auto; justify-content: flex-end; }
+  .ami-riga__azioni .acc-btn { flex: none; }
+}
+.ami-riga--inline { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ami-riga--inline .ami-riga__azioni { grid-column: auto; justify-content: flex-end; }
+.ami-riga--inline .ami-riga__azioni .acc-btn { flex: none; }
+.ami-riga--conferma { background: var(--a-bg); border-radius: var(--r-control); padding: var(--s-3); border-top-color: transparent; }
+
+.ami-avatar {
+  width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--a-primary); color: var(--a-on-primary);
+  font-weight: 700; font-size: var(--t-16); overflow: hidden;
+}
+.ami-avatar--grande { width: 80px; height: 80px; font-size: var(--t-31); }
+
+.ami-cerca { display: grid; gap: var(--s-2); }
+@media (min-width: 768px) { .ami-cerca { grid-template-columns: minmax(0, 1fr) auto; align-items: start; } .ami-cerca .acc-btn { margin-top: 29px; min-height: 52px; } }
+.ami-link { user-select: all; }
+.ami-rigenera { display: grid; gap: var(--s-1); justify-items: start; border-top: 1px solid var(--a-line); padding-top: var(--s-3); }
+.ami-rigenera .acc-btn--text { padding: 0; }
+.ami-pericolo { background: var(--a-danger); border-color: var(--a-danger); color: #fff; }
+.acc button:focus-visible, .acc a:focus-visible, .acc input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* pagina d'invito */
+.ami-invito { display: flex; justify-content: center; align-items: flex-start; padding: var(--s-7) var(--s-4) var(--s-9); }
+.ami-invito__box { width: 100%; max-width: 480px; display: grid; gap: var(--s-5); justify-items: start; align-content: start; }
+/* i link a forma di pulsante: ".acc a { color: inherit }" vincerebbe sul colore del pulsante */
+.ami-invito a.acc-btn { color: var(--a-on-primary); }
+.ami-invito a.acc-btn--ghost { color: var(--a-ink); }
+.ami-invito__chi { display: flex; align-items: center; gap: var(--s-4); }
+.ami-invito .acc-actions { width: 100%; }
+@media (max-width: 767px) { .ami-invito .acc-actions .acc-btn { flex: 1 1 100%; } }
+@media (min-width: 768px) { .ami-invito { padding-top: var(--s-10); } }

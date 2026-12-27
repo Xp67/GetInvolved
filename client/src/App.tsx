@@ -19,6 +19,8 @@ import { ROUTER_BASENAME } from '@shared/env';
 // La pagina dei giochi (classifiche, player) si carica solo quando serve.
 const GiochiPage = lazy(() => import('./giochi/GiochiPage'));
 const GiocaPage = lazy(() => import('./giochi/GiocaPage'));
+const ClassificaPage = lazy(() => import('./giochi/ClassificaPage'));
+const InvitoPage = lazy(() => import('./amici/InvitoPage'));
 
 function AppContent() {
     const location = useLocation();
@@ -49,6 +51,22 @@ function AppContent() {
                         element={
                             <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
                                 <GiochiPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route
+                        path="/giochi/:slug/classifica"
+                        element={
+                            <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
+                                <ClassificaPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route
+                        path="/amici/invito/:codice"
+                        element={
+                            <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
+                                <InvitoPage />
                             </Suspense>
                         }
                     />

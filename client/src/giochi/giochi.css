@@ -146,14 +146,6 @@
   border: 1px solid var(--g-line); border-radius: var(--r-panel);
 }
 .gch-classifica__testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-3); }
-.gch-periodi { display: inline-flex; border: 1px solid var(--g-line); border-radius: var(--r-control); overflow: hidden; }
-.gch-periodo {
-  min-height: 44px; padding: 0 var(--s-3);
-  font: inherit; font-size: var(--t-14); font-weight: 600;
-  color: var(--g-ink); background: transparent; border: 0; cursor: pointer;
-}
-.gch-periodo + .gch-periodo { border-left: 1px solid var(--g-line); }
-.gch-periodo[aria-pressed="true"] { background: var(--g-primary); color: var(--g-on-primary); }
 .gch-voci { list-style: none; margin: 0; padding: 0; display: grid; }
 .gch-voce {
   display: grid; grid-template-columns: 2.5em 1fr auto; gap: var(--s-3); align-items: center;
@@ -228,4 +220,45 @@ html.gch-bloccato, html.gch-bloccato body { overflow: hidden; overscroll-behavio
   }
   .gch-player__esteso, .gch-player__titolo { display: none; }
   .gch-player__esci { padding: 0 var(--s-3); }
+}
+
+/* schede Generale / Amici: due sole, sottolineate come la navigazione del profilo */
+.gch-schede { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--g-line); }
+.gch-scheda {
+  min-height: 44px; padding: 0 var(--s-3);
+  font: inherit; font-size: var(--t-14); font-weight: 650;
+  color: var(--g-muted); background: none; border: 0;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer;
+}
+.gch-scheda:hover { color: var(--g-ink); }
+.gch-scheda[aria-selected="true"] { color: var(--g-ink); border-bottom-color: var(--g-primary); }
+.gch-classifica__corpo { display: grid; gap: var(--s-3); align-content: start; }
+.gch-classifica__piede { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); }
+@media (max-width: 767px) { .gch-classifica__piede .gch-btn { width: 100%; } }
+.gch-amici-invito { display: grid; gap: var(--s-3); justify-items: start; }
+
+/* classifica completa */
+.gch-in--stretto { max-width: 760px; gap: var(--s-6); }
+.gch-indietro { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: var(--g-ink); text-underline-offset: 3px; }
+.gch-classifica--completa { padding: var(--s-4); }
+@media (min-width: 768px) { .gch-classifica--completa { padding: var(--s-6); } }
+.gch-classifica--completa .gch-voce { min-height: 48px; scroll-margin: 96px 0; }
+.gch-classifica--completa .gch-voce:focus { outline: none; box-shadow: var(--focus-ring); }
+.gch-carica { width: 100%; }
+.gch-nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* la propria posizione resta a portata di pollice in fondo allo schermo */
+.gch-mia {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  margin: 0 calc(-1 * var(--s-4));
+  background: var(--g-surface); color: var(--v-on-surface, var(--g-ink));
+  border-top: 1px solid var(--g-line);
+}
+.gch-mia .gch-btn { flex: 1 1 auto; }
+/* sul telefono sopra la barra delle sezioni del sito (fissa in basso, 64px) */
+.gi-shell--menu .gch-mia { bottom: calc(64px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .gch-mia, .gi-shell--menu .gch-mia { margin: 0; border: 1px solid var(--g-line); border-radius: var(--r-panel); bottom: var(--s-4); padding: var(--s-4) var(--s-5); }
+  .gch-mia .gch-btn { flex: none; }
 }

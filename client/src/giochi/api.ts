@@ -16,12 +16,22 @@ export interface VoceClassifica {
     punteggio: number;
 }
 
+/** Il sito mostra solo la classifica di sempre; il backend accetta ancora `periodo=settimana`. */
 export type Periodo = 'sempre' | 'settimana';
+
+/** Generale: tutti. Amici: tu e i tuoi amici, con le posizioni contate fra voi (serve l'accesso). */
+export type Ambito = 'generale' | 'amici';
 
 export interface Classifica {
     gioco: string;
-    periodo: Periodo;
+    periodo?: Periodo;
+    ambito?: Ambito;
+    /** Posizioni saltate prima di `voci` (la prima voce è la posizione offset + 1). */
+    offset?: number;
+    n?: number;
     partecipanti: number;
+    /** Ci sono altre posizioni dopo questa pagina. */
+    altri?: boolean;
     voci: VoceClassifica[];
     tua: VoceClassifica | null;
 }
@@ -73,8 +83,17 @@ export interface DatiGiochi {
 
 export const BASE = '/api/giochi';
 
-export async function leggiClassifica(api: ClientGiochi, slug: string, periodo: Periodo = 'sempre', n = 10): Promise<Classifica> {
-    const res = await api.get<Classifica>(`${BASE}/${slug}/classifica/`, { params: { n, periodo } });
+export interface PaginaClassifica {
+    ambito?: Ambito;
+    n?: number;
+    offset?: number;
+}
+
+/** Una pagina della classifica di sempre. `ambito: 'amici'` vuole l'accesso (401 senza). */
+export async function leggiClassifica(api: ClientGiochi, slug: string, { ambito = 'generale', n = 10, offset = 0 }: PaginaClassifica = {}): Promise<Classifica> {
+    const params: Record<string, unknown> = { n, ambito };
+    if (offset) params.offset = offset;
+    const res = await api.get<Classifica>(`${BASE}/${slug}/classifica/`, { params });
     return res.data;
 }
 

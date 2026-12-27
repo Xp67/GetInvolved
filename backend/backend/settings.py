@@ -71,6 +71,9 @@ INSTALLED_APPS = [
     # --- giochi ---
     'giochi',
     # --- fine giochi ---
+    # --- amici ---
+    'amici',
+    # --- fine amici ---
     # --- programma PR ---
     'pr',
     # --- fine programma PR ---

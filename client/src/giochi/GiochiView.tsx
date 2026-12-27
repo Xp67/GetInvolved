@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { Classifica, DatiGiochi, Metrica, Obiettivo, Periodo, SchedaGioco } from './api';
+import type { Ambito, Classifica, DatiGiochi, Metrica, Obiettivo, SchedaGioco, VoceClassifica } from './api';
 
 export type StatoGiochi =
     | { kind: 'loading' }
@@ -14,9 +14,11 @@ export interface GiochiViewProps {
     stato: StatoGiochi;
     loginHref: string;
     registerHref: string;
-    /** Il periodo mostrato da ogni classifica, per slug (predefinito: sempre). */
-    periodi?: Record<string, Periodo>;
-    onPeriodo?: (slug: string, periodo: Periodo) => void;
+    /** La scheda aperta di ogni classifica, per slug (predefinita: generale). */
+    ambiti?: Record<string, Ambito>;
+    /** La classifica degli amici di ogni gioco, per slug: undefined mentre si carica, null se non risponde. */
+    amici?: Record<string, Classifica | null | undefined>;
+    onAmbito?: (slug: string, ambito: Ambito) => void;
     onNickname?: (nickname: string) => Promise<string | null>;
     onRiprova?: () => void;
 }
@@ -163,57 +165,106 @@ function SchedaGiocoView({ g }: { g: SchedaGioco }) {
     );
 }
 
-function ClassificaView({ g, c, periodo, loggato, onPeriodo }: {
-    g: SchedaGioco; c: Classifica | null; periodo: Periodo; loggato: boolean;
-    onPeriodo?: (slug: string, periodo: Periodo) => void;
-}) {
-    const tuaInElenco = !!c?.tua && c.voci.some((v) => v.posizione === c.tua?.posizione);
+/** Il link alla classifica completa di un gioco, con la scheda aperta. */
+export const hrefClassifica = (slug: string, ambito: Ambito = 'generale') =>
+    `/giochi/${slug}/classifica${ambito === 'amici' ? '?ambito=amici' : ''}`;
+
+export const HREF_AMICI = '/profile?sezione=amici';
+
+/** Le due schede Generale / Amici di una classifica. */
+export function SchedeAmbito({ id, ambito, onAmbito }: { id: string; ambito: Ambito; onAmbito?: (a: Ambito) => void }) {
     return (
-        <section className="gch-classifica" aria-labelledby={`classifica-${g.slug}`}>
-            <div className="gch-classifica__testa">
-                <h3 id={`classifica-${g.slug}`} className="gch-h3">{g.titolo}</h3>
-                <div className="gch-periodi" role="group" aria-label="Periodo della classifica">
-                    {(['sempre', 'settimana'] as const).map((p) => (
-                        <button key={p} type="button" className="gch-periodo" aria-pressed={periodo === p}
-                            onClick={() => onPeriodo?.(g.slug, p)}>
-                            {p === 'sempre' ? 'Di sempre' : 'Questa settimana'}
-                        </button>
-                    ))}
-                </div>
-            </div>
-            {!c ? (
-                <p className="gch-muted">Classifica non raggiungibile, riprova tra poco.</p>
-            ) : c.voci.length === 0 ? (
-                <p className="gch-vuota">
-                    {periodo === 'settimana' ? 'Nessuno in classifica questa settimana.' : 'Nessuno in classifica per ora.'}{' '}
-                    La prima partita può essere la tua.
-                </p>
-            ) : (
-                <>
+        <div className="gch-schede" role="tablist" aria-label="Quale classifica">
+            {(['generale', 'amici'] as const).map((a) => (
+                <button key={a} type="button" role="tab" id={`${id}-scheda-${a}`} aria-controls={`${id}-pannello`}
+                    aria-selected={ambito === a} tabIndex={ambito === a ? 0 : -1} className="gch-scheda"
+                    onClick={() => onAmbito?.(a)}>
+                    {a === 'generale' ? 'Generale' : 'Amici'}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** Una riga di classifica; `tua` la evidenzia. */
+export function Voce({ v, tua, id, fuori = false }: { v: VoceClassifica; tua: boolean; id?: string; fuori?: boolean }) {
+    const Tag = fuori ? 'div' : 'li';
+    return (
+        <Tag id={id} className={`gch-voce${tua ? ' gch-voce--tua' : ''}${fuori ? ' gch-voce--fuori' : ''}`}
+            aria-current={tua ? 'true' : undefined}>
+            <span className="gch-voce__pos gch-num">{v.posizione}</span>
+            <span className="gch-voce__nome">{v.nickname}{tua && <span className="gch-voce__tu">Tu</span>}</span>
+            <span className="gch-voce__punti gch-num">{n(v.punteggio)}</span>
+        </Tag>
+    );
+}
+
+/** Senza accesso la scheda Amici invita ad accedere. */
+export function AmiciSenzaAccesso({ loginHref }: { loginHref: string }) {
+    return (
+        <div className="gch-vuota gch-amici-invito">
+            <p>Accedi per vedere come vanno i tuoi amici.</p>
+            <Link className="gch-btn gch-btn--ghost" to={loginHref}>Accedi</Link>
+        </div>
+    );
+}
+
+/** Nella classifica degli amici ci sei solo tu (o nessuno). */
+export function AmiciVuota({ c }: { c: Classifica }) {
+    return (
+        <div className="gch-vuota gch-amici-invito">
+            <p>{c.voci.length === 0 ? 'Nessuno dei tuoi amici ha ancora giocato.' : 'Per ora in questa classifica ci sei solo tu.'}{' '}
+                Aggiungi amici dal profilo per sfidarli.</p>
+            <Link className="gch-btn gch-btn--ghost" to={HREF_AMICI}>Aggiungi amici</Link>
+        </div>
+    );
+}
+
+function ClassificaView({ g, ambito, cAmici, loggato, loginHref, onAmbito }: {
+    g: SchedaGioco; ambito: Ambito; cAmici: Classifica | null | undefined; loggato: boolean; loginHref: string;
+    onAmbito?: (slug: string, ambito: Ambito) => void;
+}) {
+    const id = `classifica-${g.slug}`;
+    const c = ambito === 'amici' ? cAmici : g.classifica;
+    const tuaInElenco = !!c?.tua && c.voci.some((v) => v.posizione === c.tua?.posizione);
+    const pochiAmici = ambito === 'amici' && !!c && c.partecipanti <= 1;
+    let corpo;
+    if (ambito === 'amici' && !loggato) corpo = <AmiciSenzaAccesso loginHref={loginHref} />;
+    else if (c === undefined) corpo = <p className="gch-muted" role="status">Carico la classifica dei tuoi amici…</p>;
+    else if (!c) corpo = <p className="gch-muted">Classifica non raggiungibile, riprova tra poco.</p>;
+    else if (c.voci.length === 0 && !pochiAmici) corpo = <p className="gch-vuota">Nessuno in classifica per ora. La prima partita può essere la tua.</p>;
+    else {
+        corpo = (
+            <>
+                {c.voci.length > 0 && (
                     <ol className="gch-voci">
-                        {c.voci.map((v) => {
-                            const tua = c.tua?.posizione === v.posizione;
-                            return (
-                                <li key={v.posizione} className={`gch-voce${tua ? ' gch-voce--tua' : ''}`}
-                                    aria-current={tua ? 'true' : undefined}>
-                                    <span className="gch-voce__pos gch-num">{v.posizione}</span>
-                                    <span className="gch-voce__nome">{v.nickname}{tua && <span className="gch-voce__tu">Tu</span>}</span>
-                                    <span className="gch-voce__punti gch-num">{n(v.punteggio)}</span>
-                                </li>
-                            );
-                        })}
+                        {c.voci.map((v) => <Voce key={v.posizione} v={v} tua={c.tua?.posizione === v.posizione} />)}
                     </ol>
-                    <p className="gch-muted gch-small">{c.partecipanti === 1 ? '1 giocatore' : `${n(c.partecipanti)} giocatori`} in classifica.</p>
-                </>
-            )}
-            {c?.tua && !tuaInElenco && (
-                <div className="gch-voce gch-voce--tua gch-voce--fuori" aria-current="true">
-                    <span className="gch-voce__pos gch-num">{c.tua.posizione}</span>
-                    <span className="gch-voce__nome">{c.tua.nickname}<span className="gch-voce__tu">Tu</span></span>
-                    <span className="gch-voce__punti gch-num">{n(c.tua.punteggio)}</span>
-                </div>
-            )}
-            {c && !c.tua && loggato && <p className="gch-muted gch-small">Non sei ancora in classifica: gioca una partita.</p>}
+                )}
+                {c.tua && !tuaInElenco && <Voce v={c.tua} tua fuori />}
+                {pochiAmici && <AmiciVuota c={c} />}
+                {!pochiAmici && (
+                    <div className="gch-classifica__piede">
+                        <p className="gch-muted gch-small">
+                            {c.partecipanti === 1 ? '1 giocatore' : `${n(c.partecipanti)} giocatori`}
+                            {ambito === 'amici' ? ' fra te e i tuoi amici.' : ' in classifica.'}
+                        </p>
+                        <Link className="gch-btn gch-btn--ghost" to={hrefClassifica(g.slug, ambito)}>Vedi la classifica completa</Link>
+                    </div>
+                )}
+            </>
+        );
+    }
+    return (
+        <section className="gch-classifica" aria-labelledby={id}>
+            <div className="gch-classifica__testa">
+                <h3 id={id} className="gch-h3">{g.titolo}</h3>
+                <SchedeAmbito id={id} ambito={ambito} onAmbito={(a) => onAmbito?.(g.slug, a)} />
+            </div>
+            <div id={`${id}-pannello`} role="tabpanel" aria-labelledby={`${id}-scheda-${ambito}`} className="gch-classifica__corpo">
+                {corpo}
+                {ambito === 'generale' && c && !c.tua && loggato && <p className="gch-muted gch-small">Non sei ancora in classifica: gioca una partita.</p>}
+            </div>
         </section>
     );
 }
@@ -265,7 +316,7 @@ function Premi({ obiettivi }: { obiettivi: Obiettivo[] }) {
     );
 }
 
-export default function GiochiView({ stato, loginHref, registerHref, periodi = {}, onPeriodo, onNickname, onRiprova }: GiochiViewProps) {
+export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}, amici = {}, onAmbito, onNickname, onRiprova }: GiochiViewProps) {
     if (stato.kind === 'loading') {
         return <div className="gch-pagina"><div className="gch-in"><p className="gch-muted" role="status">Carico i giochi…</p></div></div>;
     }
@@ -310,8 +361,8 @@ export default function GiochiView({ stato, loginHref, registerHref, periodi = {
                         <h2 id="gch-classifiche" className="gch-h2">Classifiche</h2>
                         <div className="gch-classifiche">
                             {conClassifica.map((g) => (
-                                <ClassificaView key={g.slug} g={g} c={g.classifica} periodo={periodi[g.slug] ?? 'sempre'}
-                                    loggato={loggato} onPeriodo={onPeriodo} />
+                                <ClassificaView key={g.slug} g={g} ambito={ambiti[g.slug] ?? 'generale'} cAmici={amici[g.slug]}
+                                    loggato={loggato} loginHref={loginHref} onAmbito={onAmbito} />
                             ))}
                         </div>
                     </section>

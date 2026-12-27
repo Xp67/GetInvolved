@@ -31,7 +31,7 @@ function finto(risposte: Record<string, unknown>, errori: string[] = []) {
     const chiamate: string[] = [];
     const client: ClientGiochi = {
         get: async <T,>(url: string, config?: { params?: Record<string, unknown> }) => {
-            chiamate.push(config?.params ? `${url}?periodo=${config.params.periodo}` : url);
+            chiamate.push(config?.params ? `${url}?${new URLSearchParams(config.params as Record<string, string>)}` : url);
             if (errori.includes(url)) throw new Error('rete');
             if (!(url in risposte)) throw new Error(`URL inattesa ${url}`);
             return { data: risposte[url] as T };
