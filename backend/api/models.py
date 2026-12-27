@@ -81,6 +81,22 @@ class User(AbstractUser):
 
         return list(AppPermission.objects.filter(roles__users=self).values_list('codename', flat=True).distinct())
 
+    @property
+    def is_staff_member(self):
+        """Admin o addetto ai lavori: ha accesso al pannello staff (/gestione/).
+
+        I clienti hanno solo i permessi del ruolo Base (CUSTOMER_PERMISSIONS):
+        dopo il login vanno al loro profilo sul sito.
+        """
+        if self.is_super_admin:
+            return True
+        from api.permission_registry import CUSTOMER_PERMISSIONS
+        return (
+            AppPermission.objects.filter(roles__users=self)
+            .exclude(codename__in=CUSTOMER_PERMISSIONS)
+            .exists()
+        )
+
     def has_app_permission(self, codename):
         if self.is_super_admin:
             return True

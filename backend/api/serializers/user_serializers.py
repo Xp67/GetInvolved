@@ -27,6 +27,7 @@ class UserSerializer(serializers.ModelSerializer):
         required=False,
     )
     all_permissions = serializers.SerializerMethodField()
+    is_staff_member = serializers.BooleanField(read_only=True)
     affiliated_to_username = serializers.SerializerMethodField()
     affiliated_to_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
     organizer_profile = OrganizerProfileSerializer(read_only=True)
@@ -36,7 +37,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'phone_number', 'bio', 'avatar', 'password',
-            'roles_details', 'role_ids', 'all_permissions', 'is_super_admin',
+            'roles_details', 'role_ids', 'all_permissions', 'is_super_admin', 'is_staff_member',
             'affiliate_code', 'affiliated_to_username', 'affiliated_to_code', 'affiliation_date',
             'onboarding_completed', 'location', 'music_preferences',
             'organizer_profile',

@@ -9,6 +9,22 @@ ognuno con il suo carattere, che condividono il font e le regole di layout.
 | **Pannello** | `admin/` su `/gestione/` | Il "dietro le quinte": chiaro, freddo, denso, calmo. Non cambia con l'evento. |
 | **Scanner** | `/gestione/scanner/:id` | Al buio, all'ingresso, con una mano: schermo scuro, esiti a tutto schermo. |
 
+## Un solo accesso
+
+Chi visita il sito vede per prima cosa **la vetrina dell'evento impostato**. C'è un
+solo login, quello del sito (`/login`):
+
+- **Cliente** (solo i permessi del ruolo Base): dopo l'accesso va al suo profilo
+  (`/profile`) con biglietti, ordini, dati, area PR se è PR, giochi.
+- **Admin o addetto ai lavori** (`is_staff_member: true` nella risposta di
+  `/api/user/profile/`: Super Admin o almeno un permesso oltre a quelli da cliente):
+  dopo l'accesso va al pannello staff (`/gestione/`); dal sito ha sempre la voce
+  "Pannello staff".
+- Il pannello non ha login, registrazione o landing propri: senza sessione rimanda a
+  `/login?next=/gestione/`; un cliente che apre `/gestione/` vede "Questa area è per
+  lo staff" con il pulsante per il suo profilo. Il token è lo stesso per le due app
+  (stessa origine, `shared/src/authTokens.ts`).
+
 ## Token
 
 Tutti in [`shared/src/design/tokens.css`](../shared/src/design/tokens.css), importato
