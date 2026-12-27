@@ -1,0 +1,224 @@
+name: Build Android app (mobile shell)
+
+# Sforna un APK firmato dell'app GetInvolved per una specifica istanza
+# white-label. Lo shell è generico (mobile/): la build è parametrizzata da input
+# (per-istanza) + secret (google-services.json + keystore di firma).
+#
+# Trigger manuale: Actions → "Build Android app" → Run workflow.
+# In genere è ELEFIX a dispatcharlo dal pannello istanza (sezione "App Android"),
+# riempiendo tutti gli input automaticamente. Vedi ELEFIX
+# docs/PRODUCT_INTEGRATION_GUIDE.md §26.
+
+on:
+  workflow_dispatch:
+    inputs:
+      instance_slug:
+        description: "Slug dell'istanza ELEFIX (per scaricare il suo google-services.json)"
+        required: true
+      app_id:
+        description: "applicationId (es. it.elefix.getinvolved.<slug>) — deve coincidere col google-services.json"
+        required: true
+      app_name:
+        description: "Nome app mostrato sotto l'icona (branding del tenant)"
+        required: true
+      site_url:
+        description: "URL pubblica dell'istanza (server.url, = SITE_URL iniettata da ELEFIX)"
+        required: true
+      version_name:
+        description: "versionName (es. 1.0.0)"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "versionCode (intero crescente ad ogni release)"
+        required: true
+        default: "1"
+
+# Secret richiesti (Settings → Secrets and variables → Actions). TUTTI condivisi,
+# nessuno per-tenant (il google-services.json lo scarica da ELEFIX via slug):
+#   ELEFIX_BASE_URL            — URL base di ELEFIX (es. https://elefix.getinvolvd.com).
+#   ELEFIX_CI_TOKEN            — token CI condiviso (= settings.ELEFIX_CI_TOKEN lato ELEFIX).
+#   ANDROID_KEYSTORE_BASE64    — base64 del keystore .jks di firma (uno per tutte le app).
+#   ANDROID_KEYSTORE_PASSWORD  — password dello store.
+#   ANDROID_KEY_ALIAS          — alias della chiave.
+#   ANDROID_KEY_PASSWORD       — password della chiave.
+# ELEFIX scrive da solo ELEFIX_BASE_URL + ELEFIX_CI_TOKEN + i 4 keystore al primo
+# "Build APK" dal pannello (se il PAT ha lo scope Secrets: Read and write).
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      # Action bumpate a versioni native Node 24 (GitHub deprecates Node 20 runner
+      # da settembre 2025): evita il warning "actions target Node.js 20 but are
+      # being forced to run on Node.js 24" in ogni run del workflow.
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "20"   # versione Node nel container build, non del runner
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Android platform
+        env:
+          APP_ID: ${{ inputs.app_id }}
+          APP_NAME: ${{ inputs.app_name }}
+          SITE_URL: ${{ inputs.site_url }}
+          # Appeso alla User-Agent (ElefixApp/<code>) per il forced-update gate.
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        run: npx cap add android
+
+      - name: Download app icon from ELEFIX
+        # L'icona dell'app si imposta dal pannello ELEFIX (sezione "App Android",
+        # accanto ai pulsanti build). La scarichiamo qui col token CI, come il
+        # google-services.json. 404 = nessuna icona impostata → icona di default.
+        env:
+          ELEFIX_BASE_URL: ${{ secrets.ELEFIX_BASE_URL }}
+          ELEFIX_CI_TOKEN: ${{ secrets.ELEFIX_CI_TOKEN }}
+          INSTANCE_SLUG: ${{ inputs.instance_slug }}
+        run: |
+          mkdir -p assets
+          if curl -fsS -H "X-Elefix-CI-Token: $ELEFIX_CI_TOKEN" \
+            "${ELEFIX_BASE_URL%/}/api/v1/push/ci/instances/$INSTANCE_SLUG/app-icon" \
+            -o assets/icon-only.png; then
+            echo "Icona scaricata da ELEFIX per istanza $INSTANCE_SLUG."
+          else
+            rm -f assets/icon-only.png
+            echo "::warning::Nessuna icona impostata su ELEFIX per $INSTANCE_SLUG — uso l'icona di default."
+          fi
+
+      - name: Generate app icon + splash
+        # Genera icone (legacy + adaptive) e splash. Prepara i 3 sorgenti che
+        # @capacitor/assets si aspetta per l'icona: foreground (= il logo) e
+        # background (un quadrato bianco). Il background È OBBLIGATORIO: senza,
+        # l'XML adattivo referenzia @mipmap/ic_launcher_background e AAPT
+        # fallisce ("resource mipmap/ic_launcher_background not found"). `sharp`
+        # è già presente (dipendenza di @capacitor/assets). Niente sorgente
+        # icona → resta l'icona di default Capacitor, senza far fallire il build.
+        #
+        # Lo splash invece si genera SEMPRE (PIG §26.8): uno shell remote-URL
+        # senza splash mostra una schermata bianca a ogni avvio a freddo — o lo
+        # splash di default Capacitor col suo logo dentro un'app white-label.
+        run: |
+          # Splash di avvio: fondo scuro del pannello (#17171c), col logo centrato se l'icona è stata caricata su
+          # ELEFIX, altrimenti tinta unita. 2732×2732 è la misura sorgente che
+          # @capacitor/assets si aspetta (splash + splash-dark).
+          node -e "
+            const sharp = require('sharp');
+            const fs = require('fs');
+            const SIZE = 2732, LOGO = 1024;
+            const bg = { r: 0x00, g: 0x35, b: 0x80 };
+            (async () => {
+              let img = sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: bg } });
+              if (fs.existsSync('assets/icon-only.png')) {
+                const logo = await sharp('assets/icon-only.png').resize(LOGO, LOGO).png().toBuffer();
+                img = img.composite([{ input: logo, gravity: 'centre' }]);
+              }
+              const buf = await img.png().toBuffer();
+              fs.writeFileSync('assets/splash.png', buf);
+              fs.writeFileSync('assets/splash-dark.png', buf);
+              console.log('splash.png / splash-dark.png creati');
+            })().catch((e) => { console.error(e); process.exit(1); });
+          "
+          if [ -f assets/icon-only.png ]; then
+            cp assets/icon-only.png assets/icon-foreground.png
+            node -e "require('sharp')({create:{width:1024,height:1024,channels:3,background:{r:255,g:255,b:255}}}).png().toFile('assets/icon-background.png').then(()=>{console.log('icon-background.png creato');process.exit(0)}).catch(e=>{console.error(e);process.exit(1)})"
+          else
+            echo "::warning::Nessun sorgente icona in mobile/assets/ — icona di default, splash a tinta unita."
+          fi
+          npm run generate:assets
+
+      - name: Pull google-services.json from ELEFIX
+        env:
+          ELEFIX_BASE_URL: ${{ secrets.ELEFIX_BASE_URL }}
+          ELEFIX_CI_TOKEN: ${{ secrets.ELEFIX_CI_TOKEN }}
+          INSTANCE_SLUG: ${{ inputs.instance_slug }}
+        run: |
+          if [ -z "$ELEFIX_BASE_URL" ] || [ -z "$ELEFIX_CI_TOKEN" ]; then
+            echo "::error::Secret ELEFIX_BASE_URL / ELEFIX_CI_TOKEN mancanti."; exit 1
+          fi
+          # ELEFIX ha già registrato l'app su Firebase (Fase D) e custodisce il
+          # google-services.json generato: lo scarichiamo qui col token CI.
+          curl -fsS -H "X-Elefix-CI-Token: $ELEFIX_CI_TOKEN" \
+            "$ELEFIX_BASE_URL/api/v1/push/ci/instances/$INSTANCE_SLUG/google-services.json" \
+            -o android/app/google-services.json
+          echo "google-services.json scaricato da ELEFIX per istanza $INSTANCE_SLUG"
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 mancante."; exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Patch Gradle (plugin Firebase + signing + versioni + plugin locali)
+        # Oltre a Gradle, copia mobile/native/java (ApkUpdater, ShellDownloads,
+        # ShellCamera) nel progetto generato, li registra in MainActivity e
+        # dichiara permessi + FileProvider nel manifest (PIG §26.14-quinquies).
+        env:
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ inputs.version_name }}
+        run: node scripts/prepare-android.mjs
+
+      - name: Assemble signed release APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: getinvolved-${{ inputs.app_id }}-${{ inputs.version_name }}
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # Carica l'APK firmato su ELEFIX. ELEFIX lo salva su MinIO, popola
+      # `AndroidAppAddon.apk_url`/`apk_version`/`apk_version_code` e ricrea il
+      # container istanza per propagare `ANDROID_APP_APK_URL`. Da quel momento
+      # il pulsante "Scarica APK" nella sezione Impostazioni → App mobile del
+      # sito istanza punta automaticamente alla nuova versione.
+      # Anti-race: `version_code` qui DEVE coincidere con quello che ELEFIX ha
+      # passato al dispatch (counter monotono su `AndroidAppAddon`), altrimenti
+      # l'endpoint risponde 409 e l'upload viene rifiutato. Vedi §26 PIG.
+      - name: Upload signed APK to ELEFIX
+        working-directory: mobile/android/app/build/outputs/apk/release
+        env:
+          ELEFIX_BASE_URL: ${{ secrets.ELEFIX_BASE_URL }}
+          ELEFIX_CI_TOKEN: ${{ secrets.ELEFIX_CI_TOKEN }}
+          INSTANCE_SLUG: ${{ inputs.instance_slug }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          if [ -z "$ELEFIX_BASE_URL" ] || [ -z "$ELEFIX_CI_TOKEN" ]; then
+            echo "::error::Secret ELEFIX_BASE_URL / ELEFIX_CI_TOKEN mancanti."; exit 1
+          fi
+          APK=$(ls *.apk | head -1)
+          if [ -z "$APK" ]; then
+            echo "::error::Nessun APK trovato in mobile/android/app/build/outputs/apk/release/"; exit 1
+          fi
+          echo "Uploading $APK to ELEFIX (istanza=$INSTANCE_SLUG, version=$VERSION_NAME, code=$VERSION_CODE)…"
+          curl -fsS -X POST \
+            -H "X-Elefix-CI-Token: $ELEFIX_CI_TOKEN" \
+            -F "apk=@$APK;type=application/vnd.android.package-archive" \
+            -F "version_name=$VERSION_NAME" \
+            -F "version_code=$VERSION_CODE" \
+            "$ELEFIX_BASE_URL/api/v1/push/ci/instances/$INSTANCE_SLUG/apk-upload/"
+          echo
+          echo "APK pubblicato per istanza $INSTANCE_SLUG."

@@ -1,0 +1,47 @@
+[package]
+name = "elefix-desktop-shell"
+version = "0.1.0"
+description = "Guscio desktop ELEFIX (white-label per istanza): carica SITE_URL in WebView2"
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+# Avvio automatico all'accensione del PC (PIG §31.5): su Windows scrive la voce
+# `HKCU\...\CurrentVersion\Run` con il percorso di questo eseguibile. Si usa
+# dal Rust (`app.autolaunch()`) dietro i comandi `elefix_autostart_*` del ponte,
+# quindi in capability non serve nessuna permission `autostart:*`.
+tauri-plugin-autostart = "2"
+base64 = "0.22"
+# Non lo usa nessuna riga scritta a mano: lo pretende `tauri::generate_context!`,
+# che emette `serde_json::...` per deserializzare la sezione `plugins` della
+# config. Senza, il guscio compila finche' `prepare-windows.mjs` TOGLIE
+# `plugins.updater` (build senza chiave di aggiornamento) e fallisce con
+# `cannot find serde_json in the crate root` appena la chiave c'e'. Cioe'
+# esattamente sulle build che devono aggiornarsi da sole.
+serde_json = "1"
+
+# Cattura della pagina per il widget ELEFIX (`src/cattura_schermo.rs`). Sono
+# le **stesse** versioni che usa tauri (webview2-com 0.38, windows 0.61): con
+# versioni diverse il controller WebView2 restituito da `with_webview` e quello
+# atteso qui sarebbero due tipi distinti e il guscio non compilerebbe. Essendo
+# gia' nel grafo delle dipendenze, dichiararle non aggiunge nulla al binario.
+[target."cfg(windows)".dependencies]
+webview2-com = "0.38"
+windows = { version = "0.61", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+
+[profile.release]
+# Installer piccolo: è il motivo per cui il guscio desktop è Tauri e non
+# Electron. Ogni MB in più passa dallo streaming di ELEFIX a ogni download.
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

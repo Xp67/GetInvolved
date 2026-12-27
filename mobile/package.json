@@ -1,0 +1,26 @@
+{
+  "name": "elefix-mobile-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shell Capacitor generico ELEFIX (white-label per istanza): carica SITE_URL e gestisce push FCM, Crashlytics, splash e i plugin nativi locali (aggiornamento in-app, download, fotocamera). Nessun codice di prodotto.",
+  "scripts": {
+    "sync": "cap sync",
+    "open:android": "cap open android",
+    "build:android": "cap sync android && cap open android",
+    "prepare:android": "node scripts/prepare-android.mjs",
+    "generate:assets": "capacitor-assets generate --android"
+  },
+  "dependencies": {
+    "@capacitor-firebase/crashlytics": "^6.1.0",
+    "@capacitor-firebase/messaging": "^6.1.0",
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/splash-screen": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^6.1.0",
+    "typescript": "^5.5.0"
+  }
+}

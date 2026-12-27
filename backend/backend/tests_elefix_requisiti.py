@@ -111,8 +111,60 @@ class ManifestTests(SimpleTestCase):
         caps = self.manifest["capabilities"]
         self.assertTrue(all(isinstance(c, str) and c for c in caps))
         # push / desktop / social_login abilitano add-on o broker: si dichiarano
-        # solo quando il codice c'è (guida §26.8, §29, §31).
-        self.assertFalse({"push", "desktop"} & set(caps))
+        # solo quando il codice c'è (guida §26.8, §29, §31). ELEFIX controlla il
+        # manifest, non il repo: senza guscio "Build APK" finisce in 502.
+        gusci = {
+            "push": ("mobile/package.json", "mobile/scripts/prepare-android.mjs", ".github/workflows/mobile-android.yml"),
+            "desktop": ("desktop/package.json", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/icons/icon.ico",
+                        ".github/workflows/desktop-windows.yml"),
+            "social_login": ("backend/accesso_social/views.py",),
+        }
+        for cap, files in gusci.items():
+            if cap in caps:
+                for f in files:
+                    self.assertTrue((REPO / f).is_file(), f"capability {cap} senza {f}")
+        if "social_login" in caps:
+            self.assertIn(self.manifest.get("social_login_policy", "match"), ("match", "jit"))
+
+
+def _codice(name):
+    """Il sorgente TS senza le righe di commento (i commenti citano apposta ciò che è vietato)."""
+    righe = _read(name).splitlines()
+    return "\n".join(r for r in righe if not r.lstrip().startswith(("//", "*", "/*", "{/*")))
+
+
+class GusciTests(SimpleTestCase):
+    """Checklist §15 "App Android" e "App desktop Windows": le trappole che non danno errori."""
+
+    def test_android(self):
+        pkg = json.loads(_read("mobile/package.json"))
+        self.assertIn("typescript", pkg.get("devDependencies", {}))  # §26.6: senza, cap add android muore
+        self.assertIn("@capacitor/app", pkg.get("dependencies", {}))  # §29.12: rientro del login Google
+        cap = _read("mobile/capacitor.config.ts")
+        self.assertIn("ElefixApp/", cap)  # gate versione (§26.12)
+        self.assertIn("launchAutoHide: false", cap)  # splash (§26.8)
+        prep = _read("mobile/scripts/prepare-android.mjs")
+        self.assertIn('android:scheme="${applicationId}"', prep)  # intent-filter del rientro (§29.12)
+        self.assertNotIn("--iconBackgroundColor", _read(".github/workflows/mobile-android.yml"))
+        self.assertNotRegex(_codice("shared/src/elefixApp/GuscioGate.tsx"), r"window\.open\([^)]*_system")
+
+    def test_desktop(self):
+        prep = _read("desktop/scripts/prepare-windows.mjs")
+        self.assertIn("mainBinaryName", prep)
+        self.assertIn("createUpdaterArtifacts = true", prep)
+        build = _read("desktop/src-tauri/build.rs")
+        remote = _read("desktop/src-tauri/capabilities/remote.json")
+        for comando in ("elefix_notify", "elefix_save_file", "elefix_autostart_is_enabled"):
+            self.assertIn(comando, build)
+            self.assertIn("allow-" + comando.replace("_", "-"), remote)
+        self.assertIn("rerun-if-env-changed=UPDATER_PUBLIC_KEY", build)
+        main = _read("desktop/src-tauri/src/main.rs")
+        self.assertIn(".check()", main)  # l'updater va chiamato, non solo configurato (§31.5)
+
+    def test_dal_browser_solo_l_indirizzo_pubblico(self):
+        # Regola zero §26.0: il web non conosce ELEFIX_BASE_URL.
+        for f in ("shared/src/elefixApp/config.ts", "shared/src/elefixApp/GuscioGate.tsx", "client/src/auth/google.ts"):
+            self.assertNotIn("ELEFIX_BASE_URL", _codice(f))
 
 
 def _command_exists(name):

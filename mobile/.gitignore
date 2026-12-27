@@ -1,0 +1,7 @@
+node_modules/
+# La cartella nativa è generata da `cap add android` ed è SPECIFICA per istanza
+# (contiene google-services.json del tenant + config di firma). Si rigenera per
+# ogni build white-label, quindi non va versionata nel template.
+android/
+ios/
+.DS_Store
