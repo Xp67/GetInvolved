@@ -90,6 +90,12 @@ INSTALLED_APPS = [
     # --- luoghi ---
     'luoghi',
     # --- fine luoghi ---
+    # --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+    'fatture',
+    'bonifici',
+    'liberatorie',
+    'spese',
+    # --- fine add-on documenti ---
 ]
 
 MIDDLEWARE = [
@@ -617,3 +623,34 @@ GOOGLE_MAPS_PLACE_URL = _bigl_env('GOOGLE_MAPS_PLACE_URL', '')
 # Richieste per utente dello staff (formato DRF). Il campo aspetta 300 ms tra un tasto e l'altro.
 LUOGHI_RATE = _bigl_env('LUOGHI_RATE', '120/min')
 # --- fine luoghi ---
+
+# --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+# Env del layer core del contratto runtime: le inietta ELEFIX, non vanno in elefix.yaml.
+# Vuote o "0" = add-on spento: ogni funzione ha il suo percorso manuale (docs/ELEFIX.md,
+# "Add-on documenti"). Le chiavi dei provider (openapi.com, Enable Banking, Anthropic)
+# restano in ELEFIX: qui ci sono solo flag e URL dei broker.
+# Fatturazione elettronica SDI (guida §16, app fatture)
+INVOICING_ENABLED = _bigl_env('INVOICING_ENABLED', '0')
+INVOICING_BASE_URL = _bigl_env('INVOICING_BASE_URL', ELEFIX_BASE_URL).rstrip('/')
+# Aliquota IVA delle righe (prezzi dei biglietti IVA inclusa): la decide il commercialista
+FATTURE_ALIQUOTA_IVA = _bigl_env('FATTURE_ALIQUOTA_IVA', '22')
+# Chi emette, sul documento di cortesia (ragione sociale, P.IVA, sede; "\n" = a capo). Vuoto = SITE_NAME
+FATTURE_CEDENTE = _bigl_env('FATTURE_CEDENTE', '').replace('\\n', '\n')
+# Open Banking, bonifici in arrivo (guida §28, app bonifici)
+OPEN_BANKING_ENABLED = _bigl_env('OPEN_BANKING_ENABLED', '0')
+OPEN_BANKING_ENVIRONMENT = _bigl_env('OPEN_BANKING_ENVIRONMENT', 'sandbox')
+# Firma elettronica semplice (guida §27, app liberatorie)
+SIGNATURE_ENABLED = _bigl_env('SIGNATURE_ENABLED', '0')
+SIGNATURE_STATUS = _bigl_env('SIGNATURE_STATUS', '')
+SIGNATURE_ENVIRONMENT = _bigl_env('SIGNATURE_ENVIRONMENT', '')
+SIGNATURE_CREATE_URL = _bigl_env('SIGNATURE_CREATE_URL', '')
+SIGNATURE_SUBSCRIBE_URL = _bigl_env('SIGNATURE_SUBSCRIBE_URL', '')
+# AI, analisi documenti (guida §30, app spese)
+ELEFIX_AI_ENABLED = _bigl_env('ELEFIX_AI_ENABLED', '0')
+ELEFIX_AI_STATUS = _bigl_env('ELEFIX_AI_STATUS', '')
+ELEFIX_AI_SCONTRINO_URL = _bigl_env('ELEFIX_AI_SCONTRINO_URL', '')
+ELEFIX_AI_SUBSCRIBE_URL = _bigl_env('ELEFIX_AI_SUBSCRIBE_URL', '')
+# Limite per utente delle analisi scontrino (guida §30.3: il prodotto ne mette uno suo)
+SPESE_AI_RATE_MINUTO = _bigl_env('SPESE_AI_RATE_MINUTO', '3/min')
+SPESE_AI_RATE_GIORNO = _bigl_env('SPESE_AI_RATE_GIORNO', '30/day')
+# --- fine add-on documenti ---

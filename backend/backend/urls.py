@@ -28,6 +28,11 @@ from biglietteria.webhooks import elefix_payment_update
 from biglietteria.connect import legacy_payments_redirect
 # --- fine biglietteria ---
 from backend import elefix_analytics
+# --- add-on documenti ---
+from fatture import views as fatture_views
+from bonifici import views as bonifici_views
+from liberatorie import views as liberatorie_views
+# --- fine add-on documenti ---
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -75,6 +80,18 @@ urlpatterns = [
     # --- luoghi ---
     path('api/luoghi/', include('luoghi.urls')),
     # --- fine luoghi ---
+    # --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+    path('api/fatture/', include('fatture.urls')),
+    path('api/bonifici/', include('bonifici.urls')),
+    path('api/liberatorie/', include('liberatorie.urls')),
+    path('api/spese/', include('spese.urls')),
+    # Percorsi fissi del contratto ELEFIX (§16.5, §28.3, §27.3)
+    path('api/v1/invoicing/event/', fatture_views.evento_sdi, name='elefix-invoicing-event'),
+    path('api/v1/banking/internal/transactions/', bonifici_views.transazioni, name='elefix-banking-transactions'),
+    path('api/v1/core/signature/callback/', liberatorie_views.callback_firma, name='elefix-signature-callback'),
+    # Ritorno dalla banca dopo il consenso Open Banking (§28.2): sopra il catch-all del sito
+    re_path(r'^impostazioni/banca/?$', bonifici_views.ritorno_banca, name='bonifici-ritorno-banca'),
+    # --- fine add-on documenti ---
     # --- servizi ELEFIX ---
     path('api/elefix/analytics/', elefix_analytics.AnalyticsDashboardView.as_view(), name='elefix-analytics'),
     # --- fine servizi ELEFIX ---

@@ -66,7 +66,16 @@ class ConfigView(APIView):
             'wallet_available': wallet.is_active(),
             'titolo_fiscale_mode': fiscale.get_backend().mode,
             'reservation_minutes': settings.BIGLIETTERIA_RESERVATION_MINUTES,
+            # --- add-on documenti ---
+            **_config_documenti(),
+            # --- fine add-on documenti ---
         })
+
+
+def _config_documenti():
+    """Bonifico al checkout (app bonifici) e fattura (app fatture): cosa può offrire il sito."""
+    from bonifici.services import config_pubblica
+    return {**config_pubblica(), 'fattura_richiedibile': True}
 
 
 def _sale_start(entry):
@@ -116,11 +125,26 @@ class CheckoutView(APIView):
         data = s.validated_data
         items = [services.ItemRequest(category_id=i['category'], quantity=i['quantity'], holder_names=i['holder_names'])
                  for i in data['items']]
+        # --- add-on documenti ---
+        # Dati per la fattura chiesti al checkout (app fatture): controllati prima di
+        # riservare i posti, salvati con l'ordine.
+        dati_fattura = None
+        if request.data.get('fattura'):
+            from fatture.services import DatiFatturaSerializer
+            fs = DatiFatturaSerializer(data=request.data['fattura'])
+            if not fs.is_valid():
+                return Response({'code': 'fattura_non_valida', 'detail': 'Controlla i dati per la fattura.',
+                                 'fattura': fs.errors}, status=status.HTTP_400_BAD_REQUEST)
+            dati_fattura = fs.validated_data
+        # --- fine add-on documenti ---
         try:
             order, created = services.create_order(request.user, data['event'], items, data['idempotency_key'],
-                                                   codice_pr=data['codice_pr'])
+                                                   codice_pr=data['codice_pr'], metodo=data['metodo'])
         except services.CheckoutError as exc:
             return Response(exc.as_dict(), status=exc.status)
+        if dati_fattura and created:
+            from fatture.services import salva_dati
+            salva_dati(order, dati_fattura)
 
         try:
             payment = services.start_payment(order) if created else services.resume_payment(order)
