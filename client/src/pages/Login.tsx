@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
-import {
-    Box, Container, Paper, Typography, TextField, Button, Alert, Stack, Divider,
-} from '@mui/material';
+import Field from '../components/form/Field';
+import AuthShell from '../components/form/AuthShell';
+import { afterLoginTarget } from '../auth/redirect';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Login() {
     const navigate = useNavigate();
@@ -13,10 +15,18 @@ function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const fe: typeof fieldErrors = {};
+        if (!email.trim()) fe.email = 'Scrivi la tua email.';
+        else if (!EMAIL_RE.test(email.trim())) fe.email = 'Controlla l\'email: manca qualcosa.';
+        if (!password) fe.password = 'Scrivi la password.';
+        setFieldErrors(fe);
+        if (fe.email || fe.password) return;
+
         setLoading(true);
         setError('');
         try {
@@ -24,13 +34,11 @@ function Login() {
             localStorage.setItem(ACCESS_TOKEN, res.data.access);
             localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
 
-            // Check if onboarding is completed
+            // Un solo accesso: staff al pannello, clienti al profilo o alla pagina di provenienza.
             const profileRes = await api.get('/api/user/profile/');
-            if (!profileRes.data.onboarding_completed) {
-                navigate(`/onboarding?redirect=${encodeURIComponent(redirectTo)}`);
-            } else {
-                navigate(redirectTo);
-            }
+            const target = afterLoginTarget(profileRes.data, searchParams.get('redirect'));
+            if (target.kind === 'external') window.location.assign(target.url);
+            else navigate(target.path);
         } catch {
             setError('Email o password non validi.');
         } finally {
@@ -39,48 +47,19 @@ function Login() {
     };
 
     return (
-        <Container maxWidth="xs" sx={{ mt: { xs: 6, md: 12 } }}>
-            <Paper
-                elevation={0}
-                sx={{
-                    p: 5,
-                    borderRadius: 3,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    bgcolor: 'background.paper',
-                }}
-            >
-                <Typography variant="h4" fontWeight="bold" gutterBottom textAlign="center">
-                    Bentornato
-                </Typography>
-                <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ mb: 4 }}>
-                    Accedi al tuo account per scoprire gli eventi
-                </Typography>
-
-                {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>}
-
-                <Box component="form" onSubmit={handleSubmit} noValidate>
-                    <Stack spacing={2.5}>
-                        <TextField fullWidth label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-                        <TextField fullWidth label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                        <Button type="submit" fullWidth variant="contained" size="large" disabled={loading}
-                            sx={{ textTransform: 'none', borderRadius: 2, py: 1.5, fontWeight: 'bold', fontSize: '1rem' }}>
-                            {loading ? 'Accesso in corso...' : 'Accedi'}
-                        </Button>
-                    </Stack>
-                </Box>
-
-                <Divider sx={{ my: 3 }} />
-
-                <Typography variant="body2" textAlign="center" color="text.secondary">
-                    Non hai un account?{' '}
-                    <Typography component={Link} to={`/register${redirectTo !== '/' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`} variant="body2" color="primary" fontWeight="bold"
-                        sx={{ textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                        Registrati
-                    </Typography>
-                </Typography>
-            </Paper>
-        </Container>
+        <AuthShell mode="login" redirectTo={redirectTo} title="Accedi"
+            lead="Entra per vedere i tuoi biglietti e comprarne altri.">
+            <form onSubmit={handleSubmit} noValidate className="acc-stack">
+                {error && <div className="acc-note acc-note--error" role="alert">{error}</div>}
+                <Field label="Email" type="email" autoComplete="email" inputMode="email" autoFocus
+                    value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
+                <Field label="Password" type="password" autoComplete="current-password"
+                    value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} />
+                <button type="submit" className="acc-btn acc-btn--block" disabled={loading}>
+                    {loading ? 'Accesso in corso...' : 'Accedi'}
+                </button>
+            </form>
+        </AuthShell>
     );
 }
 

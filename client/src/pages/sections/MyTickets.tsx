@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Grid, Paper, Stack, Typography } from '@mui/material';
-import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
+import { CircularProgress } from '@mui/material';
 import TicketCard from '../../components/TicketCard';
 import { getMyOrders, getMyTickets } from '../../biglietteria/api';
 import { reservationOpen } from '../../biglietteria/clock';
@@ -39,41 +38,43 @@ export default function MyTickets() {
     const sorted = [...tickets].sort((a, b) => rank[ticketStatusOf(a)] - rank[ticketStatusOf(b)]);
 
     return (
-        <Box>
-            <Typography variant="h4" component="h1" fontWeight="bold" sx={{ mb: 3 }}>I miei biglietti</Typography>
+        <div>
+            <header className="acc-section-head">
+                <h1 className="acc-h1">I miei biglietti</h1>
+                <p className="acc-lead">All'ingresso mostra il QR dal telefono o dal PDF.</p>
+            </header>
 
             {pendingOrders.length > 0 && (
-                <Stack spacing={1.5} sx={{ mb: 3 }}>
+                <div className="acc-stack" style={{ marginBottom: 'var(--s-6)' }}>
                     {pendingOrders.map((o) => (
-                        <Alert key={o.id} severity="warning"
-                            action={<Button component={RouterLink} to={`/ordini/${o.id}`} color="inherit" sx={{ minHeight: 44 }}>Completa</Button>}>
-                            Ordine {o.reference} per {o.event.title} ({formatCents(o.total_cents, o.currency)}) in attesa di pagamento.
-                        </Alert>
+                        <div key={o.id} className="acc-note acc-note--warn acc-note__row">
+                            <span>Ordine {o.reference} per {o.event.title} ({formatCents(o.total_cents, o.currency)}) in attesa di pagamento.</span>
+                            <RouterLink to={`/ordini/${o.id}`} className="acc-btn acc-btn--small">Completa</RouterLink>
+                        </div>
                     ))}
-                </Stack>
+                </div>
             )}
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }} role="status" aria-label="Caricamento biglietti"><CircularProgress /></Box>
+                <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--s-9) 0' }} role="status" aria-label="Caricamento biglietti">
+                    <CircularProgress sx={{ color: 'var(--a-ink)' }} />
+                </div>
             ) : error ? (
-                <Alert severity="error" action={<Button color="inherit" onClick={load} sx={{ minHeight: 44 }}>Riprova</Button>}>
-                    Non riesco a caricare i tuoi biglietti. Controlla la connessione.
-                </Alert>
+                <div className="acc-note acc-note--error acc-note__row" role="alert">
+                    <span>Non riesco a caricare i tuoi biglietti. Controlla la connessione.</span>
+                    <button type="button" className="acc-btn acc-btn--ghost acc-btn--small" onClick={load}>Riprova</button>
+                </div>
             ) : sorted.length === 0 ? (
-                <Paper variant="outlined" sx={{ textAlign: 'center', py: 8, px: 2, borderRadius: 3 }}>
-                    <ConfirmationNumberIcon sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} aria-hidden />
-                    <Typography variant="h6" color="text.secondary">Non hai ancora biglietti.</Typography>
-                    <Button component={RouterLink} to="/" variant="contained" sx={{ mt: 2, minHeight: 44, textTransform: 'none' }}>Scopri gli eventi</Button>
-                </Paper>
+                <div className="acc-panel acc-stack">
+                    <h2 className="acc-h2">Non hai ancora biglietti.</h2>
+                    <p className="acc-muted">Quando ne compri uno lo trovi qui, con il QR per entrare.</p>
+                    <div><RouterLink to="/" className="acc-btn">Vai all'evento</RouterLink></div>
+                </div>
             ) : (
-                <Grid container spacing={2}>
-                    {sorted.map((ticket) => (
-                        <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={ticket.id}>
-                            <TicketCard ticket={ticket} />
-                        </Grid>
-                    ))}
-                </Grid>
+                <div className="acc-tickets">
+                    {sorted.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} />)}
+                </div>
             )}
-        </Box>
+        </div>
     );
 }

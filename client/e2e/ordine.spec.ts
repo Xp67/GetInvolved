@@ -133,10 +133,11 @@ test('i miei biglietti: stati, PDF, link all’ordine, ordini da completare', as
     await page.route('**/api/biglietteria/orders/', (r) => json(r, 200, [order({ id: 'aaaaaaaa-1111-4222-8333-444444444444', reference: 'PEND1234' })]));
     await page.route('**/api/biglietteria/tickets/*/wallet/', (r) => json(r, 503, { available: true, code: 'wallet_unavailable', detail: 'x' }));
     await page.goto('/profile');
-    await expect(page.getByRole('heading', { name: 'Informazioni Personali' })).toBeVisible();
-    const menu = page.getByRole('button', { name: 'Apri il menu del profilo' });
-    if (await menu.isVisible()) await menu.click(); // telefono: menu a scomparsa
-    await page.getByText(/I miei biglietti/i).filter({ visible: true }).first().click();
+    // il profilo si apre sui biglietti; le sezioni sono tab (telefono) o colonna (da tablet)
+    const nav = page.getByRole('navigation', { name: 'Il tuo profilo' });
+    await nav.getByRole('button', { name: 'Dati personali' }).click();
+    await expect(page.getByRole('heading', { name: 'Dati personali' })).toBeVisible();
+    await nav.getByRole('button', { name: 'I miei biglietti' }).click();
     await expect(page.getByRole('heading', { name: 'I miei biglietti' })).toBeVisible();
     await expect(page.getByText(/Ordine PEND1234 per Halloween 2027/)).toBeVisible();
     const cards = page.getByRole('article');
