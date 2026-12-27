@@ -1,12 +1,9 @@
 // Scanner all'ingresso a schermo intero, per telefono: una mano, poca luce, anche
 // senza rete. Rotta `/scanner/:eventId` (fuori dal layout con la barra in alto).
+// Stile in scanner.css (token --sc-*, vedi docs/DESIGN.md).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-    Alert, Badge, Box, Button, Chip, CircularProgress, IconButton, InputAdornment, List, ListItem, Snackbar, Stack,
-    TextField, Typography,
-} from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import SearchIcon from '@mui/icons-material/Search';
@@ -14,9 +11,19 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import TuneIcon from '@mui/icons-material/Tune';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
+import HistoryIcon from '@mui/icons-material/History';
+import MoneyOffIcon from '@mui/icons-material/MoneyOff';
+import BlockIcon from '@mui/icons-material/Block';
+import EventBusyIcon from '@mui/icons-material/EventBusy';
+import LockIcon from '@mui/icons-material/Lock';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import CloudDoneIcon from '@mui/icons-material/CloudDone';
+import ScheduleSendIcon from '@mui/icons-material/ScheduleSend';
+import CloseIcon from '@mui/icons-material/Close';
+import '@shared/design/tokens.css';
+import './scanner.css';
 import QrCamera from './QrCamera';
 import { registerScannerServiceWorker } from './registerScannerSw';
 import { useScanner, useWakeLock } from './useScanner';
@@ -25,14 +32,7 @@ import type { ScannerTicket } from '../types';
 import { formatDateTime, formatTime, TICKET_STATUS_LABELS } from '../format';
 
 type Tab = 'scan' | 'search' | 'alerts' | 'more';
-
-const GREEN = '#0f7b34';
-const RED = '#b3261e';
-const AMBER = '#b26a00';
-const BG = '#121212';
-const PANEL = '#1e1e1e';
-const TEXT = '#f2f2f2';
-const MUTED = '#a8a8a8';
+type Tone = 'ok' | 'ko' | 'warn';
 
 /** Stessa lettura ripetuta dalla fotocamera: ignorata per qualche secondo. */
 const SAME_CODE_MS = 3000;
@@ -41,23 +41,27 @@ function vibrate(pattern: number | number[]) {
     try { navigator.vibrate?.(pattern); } catch { /* non supportato */ }
 }
 
-function resultView(o: ScanOutcome): { color: string; title: string; subtitle: string } {
+/** Esito -> colore, parola grande, icona e dettaglio: il colore non è mai l'unico segnale. */
+function resultView(o: ScanOutcome): { tone: Tone; word: string; detail: string; icon: ReactNode } {
     const t = o.ticket;
+    const first = formatTime(o.first_checked_in_at || t?.checked_in_at);
     switch (o.result) {
-        case 'ok': return { color: GREEN, title: 'VALIDO', subtitle: 'Può entrare' };
+        case 'ok': return { tone: 'ok', word: 'VALIDO', detail: 'Può entrare', icon: <CheckCircleIcon /> };
         case 'already_used':
-            return { color: RED, title: 'GIÀ ENTRATO', subtitle: o.first_checked_in_at ? `Primo ingresso alle ${formatTime(o.first_checked_in_at)}` : 'Biglietto già usato' };
         case 'conflict':
-            return { color: RED, title: 'GIÀ ENTRATO', subtitle: `Primo ingresso alle ${formatTime(o.first_checked_in_at || t?.checked_in_at)}` };
-        case 'refunded': return { color: RED, title: 'RIMBORSATO', subtitle: 'Biglietto non valido' };
-        case 'void': return { color: RED, title: 'ANNULLATO', subtitle: 'Biglietto non valido' };
-        case 'wrong_event': return { color: RED, title: 'ALTRO EVENTO', subtitle: 'Il biglietto è di un altro evento' };
-        case 'forbidden': return { color: AMBER, title: 'PERMESSO NEGATO', subtitle: 'Il tuo account non può usare lo scanner per questo evento' };
-        case 'invalid': return { color: RED, title: 'QR NON VALIDO', subtitle: 'Codice non riconosciuto' };
+            return {
+                tone: 'ko', word: 'GIÀ ENTRATO', icon: <HistoryIcon />,
+                detail: first ? `Primo ingresso alle ${first}` : 'Biglietto già usato',
+            };
+        case 'refunded': return { tone: 'ko', word: 'RIMBORSATO', detail: 'Biglietto non valido: è stato rimborsato', icon: <MoneyOffIcon /> };
+        case 'void': return { tone: 'ko', word: 'ANNULLATO', detail: 'Biglietto non valido: è stato annullato', icon: <BlockIcon /> };
+        case 'wrong_event': return { tone: 'ko', word: 'ALTRO EVENTO', detail: 'Il biglietto è di un altro evento', icon: <EventBusyIcon /> };
+        case 'forbidden': return { tone: 'warn', word: 'PERMESSO NEGATO', detail: 'Il tuo account non può usare lo scanner per questo evento', icon: <LockIcon /> };
+        case 'invalid': return { tone: 'ko', word: 'QR NON VALIDO', detail: 'Codice non riconosciuto', icon: <HelpOutlineIcon /> };
         default:
             return {
-                color: RED, title: 'NON VALIDO',
-                subtitle: o.source === 'offline' ? 'Non è nell\'elenco scaricato su questo telefono' : 'QR non riconosciuto',
+                tone: 'ko', word: 'NON VALIDO', icon: <CancelIcon />,
+                detail: o.source === 'offline' ? 'Non è nell\'elenco scaricato su questo telefono' : 'QR non riconosciuto',
             };
     }
 }
@@ -166,51 +170,59 @@ export default function ScannerPage() {
         }
     }, [scanner.newAlerts]);
 
+    useEffect(() => {
+        if (!toast) return;
+        const h = window.setTimeout(() => setToast(''), 4000);
+        return () => window.clearTimeout(h);
+    }, [toast]);
+
     useEffect(() => () => window.clearTimeout(dismissTimer.current), []);
 
     if (!state.ready) {
         return (
-            <Box sx={{ minHeight: '100dvh', bgcolor: BG, color: TEXT, display: 'grid', placeItems: 'center' }}>
-                <Stack alignItems="center" spacing={2}>
-                    <CircularProgress color="inherit" />
-                    <Typography>Scarico l'elenco dei biglietti…</Typography>
-                </Stack>
-            </Box>
+            <div className="sc sc-loading" role="status">
+                <div className="sc-spinner" aria-hidden="true" />
+                <p>Scarico l'elenco dei biglietti…</p>
+            </div>
         );
     }
 
     const stats = state.stats;
 
     return (
-        <Box sx={{ height: '100dvh', bgcolor: BG, color: TEXT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} data-testid="scanner-page">
-            {/* Barra in alto: evento, rete, coda */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, bgcolor: PANEL }}>
-                <IconButton onClick={() => navigate(-1)} sx={{ color: TEXT }} aria-label="Indietro"><ArrowBackIcon /></IconButton>
-                <Typography noWrap sx={{ flex: 1, fontWeight: 600 }}>{state.eventTitle || 'Scanner'}</Typography>
-                {state.pending > 0 && <Chip size="small" label={`In coda ${state.pending}`} sx={{ bgcolor: AMBER, color: '#fff' }} data-testid="pending-chip" />}
-                <Chip size="small" data-testid="network-chip"
-                    icon={state.online ? <CloudDoneIcon sx={{ color: '#fff !important' }} /> : <CloudOffIcon sx={{ color: '#fff !important' }} />}
-                    label={state.online ? 'Online' : 'Offline'}
-                    sx={{ bgcolor: state.online ? GREEN : AMBER, color: '#fff' }} />
-            </Box>
+        <div className="sc" data-testid="scanner-page">
+            {/* Barra in alto: evento, rete, coda (sempre visibili) */}
+            <header className="sc-top">
+                <button type="button" className="sc-icon-btn" onClick={() => navigate(-1)} aria-label="Indietro"><ArrowBackIcon /></button>
+                <h1 className="sc-title">{state.eventTitle || 'Scanner'}</h1>
+                <div className="sc-pills" aria-live="polite">
+                    {state.pending > 0 && (
+                        <span className="sc-pill sc-pill--queue" data-testid="pending-chip"><ScheduleSendIcon aria-hidden="true" />{`In coda ${state.pending}`}</span>
+                    )}
+                    <span className={`sc-pill ${state.online ? 'sc-pill--online' : 'sc-pill--offline'}`} data-testid="network-chip">
+                        {state.online ? <CloudDoneIcon aria-hidden="true" /> : <CloudOffIcon aria-hidden="true" />}
+                        {state.online ? 'Online' : 'Offline'}
+                    </span>
+                </div>
+            </header>
 
             {/* Contatori (8.6) */}
-            <Box sx={{ display: 'flex', px: 1.5, py: 1, gap: 1.5, bgcolor: PANEL, borderTop: '1px solid #2c2c2c' }} data-testid="counters">
-                <Counter label="Entrati" value={stats ? `${stats.checked_in}` : '–'} extra={stats ? `/ ${stats.sold}` : ''} />
+            <div className="sc-counters" data-testid="counters">
+                <Counter label="Entrati" value={stats ? `${stats.checked_in}` : '–'} extra={stats ? `/ ${stats.sold}` : ''} main />
                 <Counter label="Da entrare" value={stats ? `${stats.not_checked_in}` : '–'} />
                 {registratore && (
                     <Counter label="Senza titolo" value={stats ? `${stats.checked_in_without_fiscal}` : '–'}
-                        color={stats && stats.checked_in_without_fiscal > 0 ? '#ffb74d' : undefined} testId="without-fiscal" />
+                        warn={!!stats && stats.checked_in_without_fiscal > 0} testId="without-fiscal" />
                 )}
-            </Box>
+            </div>
 
-            {state.loadError && <Alert severity="error" sx={{ borderRadius: 0 }}>{state.loadError}</Alert>}
+            {state.loadError && <div className="sc-banner sc-banner--ko" role="alert"><WarningAmberIcon aria-hidden="true" />{state.loadError}</div>}
             {!state.persistent && (
-                <Alert severity="warning" sx={{ borderRadius: 0 }}>Questo browser non salva l'elenco: senza rete non ricaricare la pagina.</Alert>
+                <div className="sc-banner sc-banner--warn"><WarningAmberIcon aria-hidden="true" />Questo browser non salva l'elenco: senza rete non ricaricare la pagina.</div>
             )}
 
             {/* Contenuto */}
-            <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+            <main className="sc-main">
                 {tab === 'scan' && (
                     <QrCamera onDecode={onDecode} paused={!!outcome || busy} />
                 )}
@@ -226,20 +238,18 @@ export default function ScannerPage() {
                         onSync={async () => { const r = await scanner.syncNow(); setToast(r && !r.error ? `Inviate ${r.sent} scansioni` : 'Rete non disponibile: la coda resta sul telefono'); }} />
                 )}
                 {busy && !outcome && (
-                    <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', bgcolor: 'rgba(0,0,0,0.4)' }}>
-                        <CircularProgress color="inherit" />
-                    </Box>
+                    <div className="sc-busy" role="status" aria-label="Verifica in corso"><div className="sc-spinner" /></div>
                 )}
-            </Box>
+            </main>
 
             {/* Barra in basso, a portata di pollice */}
-            <Box sx={{ display: 'flex', bgcolor: PANEL, borderTop: '1px solid #2c2c2c', pb: 'env(safe-area-inset-bottom)' }}>
+            <nav className="sc-nav" aria-label="Scanner">
                 <NavButton active={tab === 'scan'} onClick={() => setTab('scan')} icon={<QrCodeScannerIcon />} label="Scansiona" />
                 <NavButton active={tab === 'search'} onClick={() => setTab('search')} icon={<SearchIcon />} label="Cerca" />
                 <NavButton active={tab === 'alerts'} onClick={() => setTab('alerts')} label="Avvisi"
-                    icon={<Badge badgeContent={unseen} color="error" data-testid="alerts-badge"><WarningAmberIcon /></Badge>} />
+                    icon={<span className="sc-nav__icon"><WarningAmberIcon />{unseen > 0 && <span className="sc-badge" data-testid="alerts-badge">{unseen}</span>}</span>} />
                 <NavButton active={tab === 'more'} onClick={() => setTab('more')} icon={<TuneIcon />} label="Altro" />
-            </Box>
+            </nav>
 
             {/* Risposta grande */}
             {outcome && (
@@ -247,32 +257,28 @@ export default function ScannerPage() {
                     onFiscal={fiscalFromOverlay} onDismiss={dismiss} />
             )}
 
-            <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast('')} message={toast}
-                anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />
-        </Box>
+            {toast && <div className="sc-toast" role="status">{toast}</div>}
+        </div>
     );
 }
 
-function Counter({ label, value, extra, color, testId }: { label: string; value: string; extra?: string; color?: string; testId?: string }) {
+function Counter({ label, value, extra, main, warn, testId }: {
+    label: string; value: string; extra?: string; main?: boolean; warn?: boolean; testId?: string;
+}) {
     return (
-        <Box sx={{ flex: 1, minWidth: 0 }} data-testid={testId}>
-            <Typography sx={{ fontSize: 12, color: MUTED, lineHeight: 1.2 }}>{label}</Typography>
-            <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1, color: color || TEXT }}>
-                {value}<Typography component="span" sx={{ fontSize: 14, color: MUTED, ml: 0.5 }}>{extra}</Typography>
-            </Typography>
-        </Box>
+        <div className={`sc-counter${main ? ' sc-counter--main' : ''}${warn ? ' sc-counter--warn' : ''}`} data-testid={testId}>
+            <span className="sc-counter__label">{label}</span>
+            <span className="sc-counter__value">{value}{extra && <span className="sc-counter__extra">{extra}</span>}</span>
+        </div>
     );
 }
 
 function NavButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: ReactNode; label: string }) {
     return (
-        <Button onClick={onClick} sx={{
-            flex: 1, flexDirection: 'column', py: 1.2, minHeight: 64, borderRadius: 0, textTransform: 'none',
-            color: active ? '#fff' : MUTED, bgcolor: active ? '#2b2b2b' : 'transparent', fontSize: 13,
-        }}>
+        <button type="button" className="sc-nav__btn" onClick={onClick} aria-current={active ? 'page' : undefined}>
             {icon}
             <span>{label}</span>
-        </Button>
+        </button>
     );
 }
 
@@ -284,73 +290,76 @@ function ResultOverlay({ outcome, registratore, fiscalBusy, fiscalMsg, onFiscal,
     const t = outcome.ticket;
     const showFiscal = registratore && !!t && (t.status === 'used' || t.status === 'valid') && outcome.result === 'ok';
     const fiscalDone = !!t && !needsFiscal(t);
+    const nextRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { nextRef.current?.focus({ preventScroll: true }); }, []);
     return (
-        <Box role="alert" data-testid="scan-result" data-result={outcome.result} onClick={onDismiss}
-            sx={{
-                position: 'fixed', inset: 0, zIndex: 1400, bgcolor: view.color, color: '#fff',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                textAlign: 'center', px: 3, gap: 1.5,
-            }}>
-            {outcome.ok ? <CheckCircleIcon sx={{ fontSize: 120 }} /> : <CancelIcon sx={{ fontSize: 120 }} />}
-            <Typography sx={{ fontSize: 44, fontWeight: 900, letterSpacing: 1, lineHeight: 1 }}>{view.title}</Typography>
-            <Typography sx={{ fontSize: 22 }}>{view.subtitle}</Typography>
-            {t && (
-                <Box sx={{ mt: 1 }}>
-                    <Typography sx={{ fontSize: 30, fontWeight: 700 }} data-testid="result-holder">{t.holder_name}</Typography>
-                    <Typography sx={{ fontSize: 20, opacity: 0.9 }}>{t.category}{t.order_reference ? ` · ${t.order_reference}` : ''}</Typography>
-                </Box>
-            )}
-            {outcome.source === 'offline' && (
-                <Chip icon={<CloudOffIcon sx={{ color: '#fff !important' }} />} label="Deciso senza rete" sx={{ bgcolor: 'rgba(0,0,0,0.25)', color: '#fff', mt: 1 }} />
-            )}
-            {showFiscal && (
-                <Box sx={{ mt: 2, width: '100%', maxWidth: 420 }} onClick={e => e.stopPropagation()}>
-                    {fiscalDone ? (
-                        <Typography sx={{ fontSize: 20, fontWeight: 600 }}>Titolo battuto ✓</Typography>
-                    ) : (
-                        <Button fullWidth size="large" variant="contained" disabled={fiscalBusy} onClick={onFiscal}
-                            startIcon={<ReceiptLongIcon />} data-testid="fiscal-button"
-                            sx={{ background: '#fff', backgroundImage: 'none', boxShadow: 3, color: GREEN, fontSize: 22, fontWeight: 800, py: 2, border: 'none', '&:hover': { background: '#eee', backgroundImage: 'none' } }}>
-                            Titolo battuto
-                        </Button>
-                    )}
-                    {fiscalMsg && <Typography sx={{ mt: 1, fontSize: 16 }}>{fiscalMsg}</Typography>}
-                </Box>
-            )}
-            <Button size="large" variant="outlined" onClick={onDismiss} data-testid="result-next"
-                sx={{ mt: 3, color: '#fff', background: 'transparent', backgroundImage: 'none', borderColor: 'rgba(255,255,255,0.8)', borderWidth: 2, fontSize: 20, px: 6, py: 1.5, '&:hover': { background: 'rgba(255,255,255,0.12)', borderWidth: 2 } }}>
-                Avanti
-            </Button>
-        </Box>
+        <div role="alert" data-testid="scan-result" data-result={outcome.result} onClick={onDismiss}
+            className={`sc-result sc-result--${view.tone}`}>
+            <div className="sc-result__body">
+                <span className="sc-result__icon" aria-hidden="true">{view.icon}</span>
+                <p className="sc-result__word">{view.word}</p>
+                <p className="sc-result__detail">{view.detail}</p>
+                {t && (
+                    <div className="sc-result__who">
+                        <p className="sc-result__name" data-testid="result-holder">{t.holder_name}</p>
+                        <p className="sc-result__meta">{[t.category, t.order_reference].filter(Boolean).join(', ')}</p>
+                    </div>
+                )}
+                {outcome.source === 'offline' && (
+                    <span className="sc-result__offline"><CloudOffIcon aria-hidden="true" />Deciso senza rete</span>
+                )}
+            </div>
+            <div className="sc-result__actions" onClick={e => e.stopPropagation()}>
+                {showFiscal && (fiscalDone ? (
+                    <div className="sc-fiscal-done"><ReceiptLongIcon aria-hidden="true" />Titolo battuto ✓</div>
+                ) : (
+                    <button type="button" className="sc-btn sc-btn--block sc-fiscal" disabled={fiscalBusy} onClick={onFiscal} data-testid="fiscal-button">
+                        <ReceiptLongIcon aria-hidden="true" />Titolo battuto
+                    </button>
+                ))}
+                {fiscalMsg && <p className="sc-result__msg">{fiscalMsg}</p>}
+                <button type="button" ref={nextRef} className="sc-btn sc-btn--block sc-next" onClick={onDismiss} data-testid="result-next">
+                    Avanti
+                </button>
+            </div>
+        </div>
     );
+}
+
+function StatusPill({ status }: { status: ScannerTicket['status'] }) {
+    const cls = status === 'valid' ? 'valid' : status === 'used' ? 'used' : 'bad';
+    const icon = status === 'valid' ? <CheckCircleIcon /> : status === 'used' ? <HistoryIcon /> : <CloseIcon />;
+    return <span className={`sc-status sc-status--${cls}`}>{icon}{TICKET_STATUS_LABELS[status] || status}</span>;
 }
 
 function TicketRow({ t, registratore, onCheckIn, onFiscal }: {
     t: ScannerTicket; registratore: boolean; onCheckIn: (code: string) => void; onFiscal: (code: string) => void;
 }) {
-    const statusColor = t.status === 'valid' ? GREEN : t.status === 'used' ? '#555' : RED;
+    const meta = [t.category, t.order_reference, t.status === 'used' && t.checked_in_at ? `entrato alle ${formatTime(t.checked_in_at)}` : '']
+        .filter(Boolean).join(', ');
+    const fiscal = registratore && needsFiscal(t);
     return (
-        <ListItem sx={{ display: 'block', borderBottom: '1px solid #2c2c2c', py: 1.5 }} data-testid="search-result">
-            <Stack direction="row" alignItems="center" spacing={1}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: 19, fontWeight: 600 }}>{t.holder_name || '—'}</Typography>
-                    <Typography sx={{ fontSize: 14, color: MUTED }}>
-                        {t.category} · {t.order_reference}
-                        {t.status === 'used' && t.checked_in_at ? ` · entrato alle ${formatTime(t.checked_in_at)}` : ''}
-                    </Typography>
-                </Box>
-                <Chip size="small" label={TICKET_STATUS_LABELS[t.status] || t.status} sx={{ bgcolor: statusColor, color: '#fff' }} />
-            </Stack>
-            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                {t.status === 'valid' && (
-                    <Button variant="contained" onClick={() => onCheckIn(t.ticket_code)} sx={{ bgcolor: GREEN, flex: 1, py: 1.2 }}>Fai entrare</Button>
-                )}
-                {registratore && needsFiscal(t) && (
-                    <Button variant="outlined" onClick={() => onFiscal(t.ticket_code)} startIcon={<ReceiptLongIcon />}
-                        sx={{ color: TEXT, borderColor: '#777', flex: 1, py: 1.2 }}>Titolo battuto</Button>
-                )}
-            </Stack>
-        </ListItem>
+        <li className="sc-row" data-testid="search-result">
+            <div className="sc-row__top">
+                <div className="sc-row__who">
+                    <p className="sc-row__name">{t.holder_name || '—'}</p>
+                    <p className="sc-row__meta">{meta}</p>
+                </div>
+                <StatusPill status={t.status} />
+            </div>
+            {(t.status === 'valid' || fiscal) && (
+                <div className="sc-row__actions">
+                    {t.status === 'valid' && (
+                        <button type="button" className="sc-btn sc-btn--ok" onClick={() => onCheckIn(t.ticket_code)}>Fai entrare</button>
+                    )}
+                    {fiscal && (
+                        <button type="button" className="sc-btn sc-btn--line" onClick={() => onFiscal(t.ticket_code)}>
+                            <ReceiptLongIcon aria-hidden="true" />Titolo battuto
+                        </button>
+                    )}
+                </div>
+            )}
+        </li>
     );
 }
 
@@ -377,52 +386,65 @@ function SearchPanel({ scanner, registratore, onCheckIn, onFiscal }: {
     }, [q, run]);
 
     const code = parseTicketCode(q);
+    const searching = q.trim().length >= 2;
     return (
-        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ p: 1.5 }}>
-                <TextField fullWidth autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Nome, cognome, email o codice ordine"
-                    inputProps={{ 'data-testid': 'search-input', autoCapitalize: 'none', autoCorrect: 'off' }}
-                    InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon sx={{ color: MUTED }} /></InputAdornment> }}
-                    sx={{ '& .MuiInputBase-root': { bgcolor: '#2a2a2a', color: TEXT, fontSize: 18 } }} />
-                <Typography sx={{ mt: 0.5, fontSize: 12, color: MUTED }}>
-                    {q.trim().length >= 2 ? `${results.length} risultat${results.length === 1 ? 'o' : 'i'} · ${source === 'online' ? 'server e copia locale' : 'copia locale (senza rete)'}` : 'Almeno 2 lettere'}
-                </Typography>
+        <div className="sc-search">
+            <div className="sc-search__head">
+                <label className="sc-field">
+                    <SearchIcon aria-hidden="true" />
+                    <input type="search" autoFocus value={q} onChange={e => setQ(e.target.value)} aria-label="Cerca un biglietto"
+                        placeholder="Nome, cognome, email o codice ordine" data-testid="search-input"
+                        autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
+                </label>
+                <p className="sc-search__info" aria-live="polite">
+                    {searching
+                        ? <>{`${results.length} risultat${results.length === 1 ? 'o' : 'i'}, da `}<span>{source === 'online' ? 'server e copia locale' : 'copia locale (senza rete)'}</span></>
+                        : 'Scrivi almeno 2 lettere'}
+                </p>
                 {code && (
-                    <Button fullWidth variant="contained" sx={{ mt: 1, bgcolor: GREEN }} onClick={() => onCheckIn(code)}>Verifica il codice {code.slice(0, 8)}…</Button>
+                    <button type="button" className="sc-btn sc-btn--ok sc-btn--block" style={{ marginTop: 8 }} onClick={() => onCheckIn(code)}>
+                        Verifica il codice {code.slice(0, 8)}…
+                    </button>
                 )}
-                {msg && <Alert severity="info" sx={{ mt: 1 }} onClose={() => setMsg('')}>{msg}</Alert>}
-            </Box>
-            <List sx={{ flex: 1, overflowY: 'auto', py: 0 }}>
+                {msg && (
+                    <div className="sc-search__note" role="status">
+                        <span>{msg}</span>
+                        <button type="button" className="sc-icon-btn" aria-label="Chiudi il messaggio" onClick={() => setMsg('')}><CloseIcon /></button>
+                    </div>
+                )}
+            </div>
+            <ul className="sc-list">
                 {results.map(t => (
                     <TicketRow key={t.ticket_code} t={t} registratore={registratore}
                         onCheckIn={async c => { await onCheckIn(c); run(q); }}
                         onFiscal={async c => { const r = await onFiscal(c); if (r) { setMsg(r.msg); run(q); } }} />
                 ))}
-            </List>
-        </Box>
+            </ul>
+        </div>
     );
 }
 
 function AlertsPanel({ alerts, onSeen }: { alerts: ScanAlert[]; onSeen: () => void }) {
     return (
-        <Box sx={{ height: '100%', overflowY: 'auto', p: 1.5 }} data-testid="alerts-panel">
-            <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
-                <Typography sx={{ flex: 1, fontWeight: 700 }}>Avvisi della sincronizzazione</Typography>
-                {alerts.some(a => !a.seen) && <Button onClick={onSeen} sx={{ color: TEXT }}>Segna come visti</Button>}
-            </Stack>
-            {alerts.length === 0 && <Typography sx={{ color: MUTED }}>Nessun avviso. Qui compaiono gli ingressi fatti senza rete che il server ha respinto (es. stesso QR entrato da un altro telefono).</Typography>}
-            {alerts.map(a => {
-                const txt = alertText(a);
-                return (
-                    <Box key={a.id} data-testid="alert-item" data-result={a.result}
-                        sx={{ mb: 1, p: 1.5, borderRadius: 2, bgcolor: a.seen ? '#262626' : '#4a1512', borderLeft: `6px solid ${RED}` }}>
-                        <Typography sx={{ fontWeight: 700 }}>{txt.title}</Typography>
-                        <Typography sx={{ fontSize: 14, color: '#ddd' }}>{txt.body}</Typography>
-                        <Typography sx={{ fontSize: 12, color: MUTED }}>{a.category}{a.category ? ' · ' : ''}rilevato {formatDateTime(a.detected_at)}</Typography>
-                    </Box>
-                );
-            })}
-        </Box>
+        <div className="sc-scroll" data-testid="alerts-panel">
+            <div className="sc-pane">
+                <div className="sc-pane__head">
+                    <h2 className="sc-pane__title">Avvisi della sincronizzazione</h2>
+                    {alerts.some(a => !a.seen) && <button type="button" className="sc-btn sc-btn--line" onClick={onSeen}>Segna come visti</button>}
+                </div>
+                {alerts.length === 0 && <p className="sc-empty">Nessun avviso. Qui compaiono gli ingressi fatti senza rete che il server ha respinto (per esempio lo stesso QR entrato da un altro telefono).</p>}
+                {alerts.map(a => {
+                    const txt = alertText(a);
+                    return (
+                        <div key={a.id} data-testid="alert-item" data-result={a.result} className={`sc-alert${a.seen ? '' : ' sc-alert--new'}`}>
+                            <p className="sc-alert__title"><WarningAmberIcon aria-hidden="true" />{txt.title}</p>
+                            <p className="sc-alert__body">{txt.body}</p>
+                            <p className="sc-alert__meta">{a.category ? `${a.category}, ` : ''}rilevato {formatDateTime(a.detected_at)}</p>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
     );
 }
 
@@ -431,29 +453,30 @@ function MorePanel({ state, wakeLocked, wakeSupported, onRefresh, onSync }: {
     onRefresh: () => void; onSync: () => void;
 }) {
     const row = (k: string, v: string) => (
-        <Stack direction="row" sx={{ py: 0.75, borderBottom: '1px solid #2c2c2c' }}>
-            <Typography sx={{ flex: 1, color: MUTED }}>{k}</Typography>
-            <Typography sx={{ textAlign: 'right' }}>{v}</Typography>
-        </Stack>
+        <div className="sc-kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>
     );
     return (
-        <Box sx={{ height: '100%', overflowY: 'auto', p: 2 }}>
-            {row('Biglietti sul telefono', String(state.ticketCount))}
-            {row('Elenco aggiornato', state.lastRefreshAt ? formatDateTime(state.lastRefreshAt) : 'mai')}
-            {row('Ultima sincronizzazione', state.lastSyncAt ? formatDateTime(state.lastSyncAt) : '—')}
-            {row('Scansioni in coda', String(state.pending))}
-            {row('Contatori', state.statsSource === 'online' ? 'dal server (tutti i telefoni)' : 'da questo telefono')}
-            {row('Titolo fiscale', state.fiscalMode === 'registratore' ? 'registratore (piano B)' : state.fiscalMode || '—')}
-            {row('Schermo sempre acceso', wakeSupported ? (wakeLocked ? 'sì' : 'no') : 'non supportato')}
-            {row('Nome del telefono', state.deviceId)}
-            <Stack spacing={1.5} sx={{ mt: 3 }}>
-                <Button variant="contained" size="large" onClick={onSync} sx={{ py: 1.5 }}>Invia ora la coda</Button>
-                <Button variant="outlined" size="large" onClick={onRefresh} sx={{ py: 1.5, color: TEXT, borderColor: '#777' }}>Aggiorna l'elenco</Button>
-            </Stack>
-            <Typography sx={{ mt: 3, fontSize: 13, color: MUTED }}>
-                Senza rete lo scanner decide sulla copia scaricata e mette in coda gli ingressi; li invia da solo quando la rete torna.
-                Non ricaricare la pagina finché sei senza rete.
-            </Typography>
-        </Box>
+        <div className="sc-scroll">
+            <div className="sc-pane">
+                <dl className="sc-dl">
+                    {row('Biglietti sul telefono', String(state.ticketCount))}
+                    {row('Elenco aggiornato', state.lastRefreshAt ? formatDateTime(state.lastRefreshAt) : 'mai')}
+                    {row('Ultima sincronizzazione', state.lastSyncAt ? formatDateTime(state.lastSyncAt) : '—')}
+                    {row('Scansioni in coda', String(state.pending))}
+                    {row('Contatori', state.statsSource === 'online' ? 'dal server (tutti i telefoni)' : 'da questo telefono')}
+                    {row('Titolo fiscale', state.fiscalMode === 'registratore' ? 'registratore (piano B)' : state.fiscalMode || '—')}
+                    {row('Schermo sempre acceso', wakeSupported ? (wakeLocked ? 'sì' : 'no') : 'non supportato')}
+                    {row('Nome del telefono', state.deviceId)}
+                </dl>
+                <div className="sc-stack">
+                    <button type="button" className="sc-btn sc-btn--light sc-btn--block" onClick={onSync}>Invia ora la coda</button>
+                    <button type="button" className="sc-btn sc-btn--line sc-btn--block" onClick={onRefresh}>Aggiorna l'elenco</button>
+                </div>
+                <p className="sc-help">
+                    Senza rete lo scanner decide sulla copia scaricata e mette in coda gli ingressi; li invia da solo quando la rete torna.
+                    Non ricaricare la pagina finché sei senza rete.
+                </p>
+            </div>
+        </div>
     );
 }
