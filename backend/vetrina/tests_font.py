@@ -556,6 +556,16 @@ class UrlDownloadTests(VetrinaTestBase):
             codes = [self.post(f'https://cdn.esempio.it/{i}.woff2').status_code for i in range(3)]
         self.assertEqual(codes, [400, 400, 429])
 
+    def test_media_served_with_font_type(self):
+        with FakeNet({'https://cdn.esempio.it/x.woff2': WOFF2}):
+            font = self.post('https://cdn.esempio.it/x.woff2').json()['font']
+        from django.test import RequestFactory
+        from django.views.static import serve
+        path = FontCaricato.objects.get(pk=font['id']).files[0]['path']
+        response = serve(RequestFactory().get('/media/' + path), path, document_root=self.media)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'font/woff2')
+
     def test_role_with_showcase_permission_is_enough(self):
         from api.models import AppPermission, Role
         from api.permission_registry import Perms
