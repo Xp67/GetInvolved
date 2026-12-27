@@ -70,7 +70,12 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
         ],
         pagamenti: [
             'payments.manage'
-        ]
+        ],
         // --- fine biglietteria ---
+        // --- statistiche (visite del sito via ELEFIX) ---
+        statistiche: [
+            'site.stats_view'
+        ]
+        // --- fine statistiche ---
     }
 };

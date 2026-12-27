@@ -30,6 +30,10 @@ import VetrinaSection from "../../../vetrina/VetrinaSection";
 import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
 import ChiSiamoSection from "../../../chisiamo/ChiSiamoSection";
 // --- fine chi siamo ---
+// --- statistiche ---
+import InsightsIcon from "@mui/icons-material/Insights";
+import StatisticheSection from "../../../statistiche/StatisticheSection";
+// --- fine statistiche ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -122,4 +126,14 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'pagamenti')
     },
     // --- fine biglietteria ---
+    // --- statistiche ---
+    {
+        id: 'statistiche',
+        shortLabel: 'Statistiche',
+        label: 'Statistiche',
+        icon: <InsightsIcon />,
+        component: StatisticheSection,
+        show: canAccessSection(user, 'statistiche')
+    },
+    // --- fine statistiche ---
 ];
