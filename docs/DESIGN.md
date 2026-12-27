@@ -24,6 +24,12 @@ solo login, quello del sito (`/login`):
   `/login?next=/gestione/`; un cliente che apre `/gestione/` vede "Questa area è per
   lo staff" con il pulsante per il suo profilo. Il token è lo stesso per le due app
   (stessa origine, `shared/src/authTokens.ts`).
+- **Link monouso** con lo stesso riquadro dell'accesso ma senza la scelta Accedi /
+  Crea un account: "Password dimenticata?" (`/password-dimenticata`, link sotto il
+  campo password), nuova password dal link dell'email (`/reimposta-password`) e primo
+  accesso del proprietario dal magic-link di ELEFIX (`/setup-account`, poi il
+  pannello). L'email del link si vede in sola lettura; link scaduto o usato = una
+  pagina che dice cosa fare.
 
 ## Token
 
