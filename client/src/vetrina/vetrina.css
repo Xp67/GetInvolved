@@ -4,6 +4,7 @@
 
 .vetrina {
     --nav-h: 56px;
+    --tab-h: 0px;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -66,8 +67,8 @@
     position: relative;
     display: flex;
     align-items: flex-end;
-    min-height: calc(100svh - var(--nav-h));
-    padding: var(--s-9) 0 calc(var(--s-10) + var(--s-6));
+    min-height: calc(100svh - var(--nav-h) - var(--tab-h));
+    padding: var(--s-9) 0 var(--s-8);
     isolation: isolate;
 }
 .vetrina-hero-immagine {
@@ -139,7 +140,7 @@
 .vetrina-descrizione { margin: 0; white-space: pre-line; font-size: var(--t-16); line-height: 1.65; }
 .vetrina-locandina {
     width: 100%;
-    max-width: 320px;
+    max-width: min(320px, 72%);
     aspect-ratio: 2 / 3;
     object-fit: cover;
     border-radius: var(--r-panel);
@@ -167,32 +168,135 @@
 .vetrina-stub-meta { margin: 0; color: var(--v-text-muted); font-size: var(--t-14); font-variant-numeric: tabular-nums; }
 .vetrina-acquisto > p { margin: 0; }
 
-/* barra d'acquisto fissa del telefono */
-.vetrina-barra {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 20;
+/* biglietto della pagina Evento: riassunto della fascia in vendita */
+.vetrina-acquisto { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+.vetrina-stub-fascia { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.vetrina-stub-ultimi {
+    padding: 2px var(--s-2);
+    border-radius: var(--r-pill);
+    background: var(--v-accent);
+    color: var(--v-on-accent);
+    font-size: var(--t-12);
+    font-weight: 700;
+}
+.vetrina-stub-prezzo {
+    font-family: var(--v-heading-font);
+    font-size: var(--t-39);
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.vetrina-stub-prezzo span { font-family: var(--font-sans); font-size: var(--t-16); font-weight: 600; color: var(--v-text-muted); margin-right: var(--s-1); }
+.vetrina-stub-stato { color: var(--v-on-surface); }
+.vetrina-cta-larga { align-self: stretch; margin-top: var(--s-1); }
+/* link d'azione secondario: sottolineato spesso nel colore dell'evento */
+.vetrina-link-forte {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--v-primary);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+}
+.vetrina-link-forte:hover { text-decoration-thickness: 5px; }
+
+/* pulsante nella copertina: sul telefono e sul tablet il biglietto non si vede subito */
+.vetrina-hero-cta { min-height: 52px; padding: 0 var(--s-7); font-size: var(--t-16); }
+
+/* quando e dove */
+.vetrina-dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--s-3) var(--s-5);
+    margin: 0;
+}
+.vetrina-dl dt { font-weight: 700; color: var(--v-text-muted); }
+.vetrina-dl dd { margin: 0; }
+.vetrina-dl a { font-weight: 650; white-space: nowrap; }
+
+/* anteprima dei giochi: nomi grandi col font dell'evento, separati da filetti */
+.vetrina-giochi p { margin: 0 0 var(--s-3); color: var(--v-text-muted); }
+.vetrina-giochi-lista { list-style: none; margin: 0 0 var(--s-3); padding: 0; border-top: 1px solid var(--v-border); }
+.vetrina-giochi-lista li { border-bottom: 1px solid var(--v-border); }
+.vetrina-giochi-lista a {
     display: flex;
     align-items: center;
-    gap: var(--s-4);
-    padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom));
-    background: var(--v-surface);
-    color: var(--v-on-surface);
-    border-top: 1px solid var(--v-border);
-    transition: transform 200ms ease;
+    min-height: 56px;
+    font-family: var(--v-heading-font);
+    font-size: var(--t-25);
+    text-decoration: none;
 }
-.vetrina-barra-nascosta { transform: translateY(110%); }
-.vetrina-barra .vetrina-cta { flex: 1; }
-.vetrina-barra-prezzo { margin: 0; display: flex; flex-direction: column; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.vetrina-barra-prezzo span { font-size: var(--t-12); color: var(--v-text-muted); }
-.vetrina-barra-prezzo strong { font-size: var(--t-20); }
+.vetrina-giochi-lista a:hover { color: var(--v-primary); }
+
+/* pagina Biglietti */
+.biglietti-testa {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--s-7) var(--s-4) var(--s-5);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+}
+.biglietti-titolo { font-size: var(--t-49); line-height: 1; }
+.biglietti-testa p { margin: 0; }
+.biglietti-evento { font-size: var(--t-20); font-weight: 700; }
+.biglietti-evento a { text-decoration-color: var(--v-primary); text-decoration-thickness: 2px; }
+.biglietti-quando { color: var(--v-text-muted); font-variant-numeric: tabular-nums; }
+.biglietti-griglia {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--s-4) var(--s-4) var(--s-8);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-8);
+}
+.biglietti-stub { --stub-hole: var(--v-bg); min-width: 0; }
+.biglietti-stato { margin: 0; }
+.biglietti-come { min-width: 0; }
+.biglietti-passi { margin: 0; padding: 0; list-style: none; counter-reset: passo; display: flex; flex-direction: column; gap: var(--s-4); }
+.biglietti-passi li {
+    counter-increment: passo;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: var(--s-3);
+    line-height: 1.5;
+}
+.biglietti-passi li::before {
+    content: counter(passo);
+    grid-row: span 2;
+    font-family: var(--v-heading-font);
+    font-size: var(--t-31);
+    line-height: 1;
+    font-weight: 700;
+    color: var(--v-primary);
+}
+.biglietti-passi strong { display: block; }
+.biglietti-nota { margin: var(--s-5) 0 0; padding-top: var(--s-4); border-top: 1px solid var(--v-border); color: var(--v-text-muted); }
+/* il filetto in alto si allinea ai contenuti: larghezza meno i margini laterali */
+.biglietti-condizioni {
+    --gutter: var(--s-4);
+    width: calc(100% - 2 * var(--gutter));
+    max-width: calc(1280px - 2 * var(--gutter));
+    margin: 0 auto;
+    padding: var(--s-7) 0 var(--s-9);
+    box-sizing: border-box;
+    border-top: 1px solid var(--v-border);
+}
+.biglietti-condizioni p { max-width: 68ch; margin: 0 0 var(--s-3); color: var(--v-text-muted); font-size: var(--t-14); }
+.biglietti-condizioni .biglietti-clausole { white-space: pre-line; color: var(--v-text); font-size: var(--t-16); }
 
 .vetrina-footer {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--s-2) var(--s-6);
-    padding: var(--s-6) var(--s-4) calc(var(--s-10) + var(--s-4));
+    padding: var(--s-6) var(--s-4);
     border-top: 1px solid var(--v-border);
     color: var(--v-text-muted);
     font-size: var(--t-14);
@@ -214,7 +318,6 @@
 }
 .vetrina-neutra-corpo .vetrina-titolo { font-size: var(--t-39); line-height: 1.05; }
 .vetrina-neutra-corpo p { margin: 0; color: var(--v-text-muted); font-size: var(--t-16); }
-.vetrina-neutra .vetrina-footer { padding-bottom: var(--s-6); }
 .vetrina-attesa { opacity: 0.7; }
 
 /* tablet: copertina, poi due colonne (info | biglietto) */
@@ -228,8 +331,10 @@
         align-items: start;
     }
     .vetrina-biglietti { position: sticky; top: calc(var(--nav-h) + var(--s-4)); }
-    .vetrina-barra { display: none; }
-    .vetrina-footer { padding-bottom: var(--s-6); }
+    .biglietti-testa { padding: var(--s-9) var(--s-7) var(--s-6); }
+    .biglietti-titolo { font-size: clamp(3rem, 8vw, 5rem); }
+    .biglietti-griglia { padding: var(--s-4) var(--s-7) var(--s-9); max-width: calc(640px + 2 * var(--s-7)); margin: 0; }
+    .biglietti-condizioni { --gutter: var(--s-7); padding: var(--s-8) 0 var(--s-9); }
     .vetrina-neutra-corpo .vetrina-titolo { font-size: var(--t-49); }
 }
 
@@ -246,4 +351,18 @@
         gap: var(--s-10);
     }
     .vetrina-descrizione { font-size: var(--t-20); }
+    .vetrina-hero-cta { display: none; }
+
+    .biglietti-testa { padding: var(--s-10) var(--s-9) var(--s-7); }
+    .biglietti-griglia {
+        max-width: 1280px;
+        margin: 0 auto;
+        grid-template-columns: minmax(0, 640px) 360px;
+        justify-content: space-between;
+        align-items: start;
+        padding: 0 var(--s-9) var(--s-10);
+        gap: var(--s-10);
+    }
+    .biglietti-come { position: sticky; top: calc(var(--nav-h) + var(--s-6)); }
+    .biglietti-condizioni { --gutter: var(--s-9); padding: var(--s-9) 0; }
 }

@@ -1,11 +1,13 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Profile from './pages/Profile';
-import EventDetail from './pages/EventDetail';
+import Biglietti from './pages/Biglietti';
+import ChiSiamo from './pages/ChiSiamo';
+import { SiteEventProvider } from './vetrina/SiteEvent';
 import Onboarding from './pages/Onboarding';
 import ProtectedRoute from './components/ProtectedRoute';
 // --- biglietteria ---
@@ -13,6 +15,9 @@ import OrderPage from './pages/OrderPage';
 import RequireLogin from './components/biglietteria/RequireLogin';
 // --- fine biglietteria ---
 import { ROUTER_BASENAME } from '@shared/env';
+
+// La pagina dei giochi (classifiche, player) si carica solo quando serve.
+const GiochiPage = lazy(() => import('./giochi/GiochiPage'));
 
 function AppContent() {
     const location = useLocation();
@@ -30,14 +35,25 @@ function AppContent() {
     }, [location.search]);
 
     return (
-        <div className="gi-shell">
+        <div className={`gi-shell${hideNavbar ? '' : ' gi-shell--menu'}`}>
             {!hideNavbar && <Navbar />}
             <main>
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
-                    <Route path="/event/:id" element={<EventDetail />} />
+                    <Route path="/biglietti" element={<Biglietti />} />
+                    <Route
+                        path="/giochi/*"
+                        element={
+                            <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
+                                <GiochiPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route path="/chi-siamo" element={<ChiSiamo />} />
+                    {/* Un evento solo: i vecchi link /event/<id> portano alla pagina Evento */}
+                    <Route path="/event/*" element={<Navigate to="/" replace />} />
                     <Route
                         path="/onboarding"
                         element={
@@ -75,7 +91,9 @@ function AppContent() {
 function App() {
     return (
         <BrowserRouter basename={ROUTER_BASENAME}>
-            <AppContent />
+            <SiteEventProvider>
+                <AppContent />
+            </SiteEventProvider>
         </BrowserRouter>
     );
 }

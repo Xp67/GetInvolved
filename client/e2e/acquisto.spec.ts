@@ -6,8 +6,8 @@ import {
 test.describe('link dei PR', () => {
     test('?pr= si salva in gi_pr (maiuscolo) e sparisce dall’URL', async ({ page }) => {
         await mockBaseApi(page);
-        await page.goto(`/event/${EVENT_ID}?pr=mario10&utm=x`);
-        await expect(page).toHaveURL(new RegExp(`/event/${EVENT_ID}\\?utm=x$`));
+        await page.goto('/biglietti?pr=mario10&utm=x');
+        await expect(page).toHaveURL(/\/biglietti\?utm=x$/);
         const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gi_pr') || 'null'));
         expect(saved.code).toBe('MARIO10');
         expect(Math.abs(saved.ts - Date.now())).toBeLessThan(60_000);
@@ -22,7 +22,7 @@ test.describe('link dei PR', () => {
             bodies.push(r.request().postData() ?? '');
             return r.fulfill({ status: 204 });
         });
-        await page.goto(`/event/${EVENT_ID}?pr=mario10`);
+        await page.goto('/biglietti?pr=mario10');
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
         await expect.poll(() => bodies.length).toBe(1);
         expect(JSON.parse(bodies[0])).toEqual({ code: 'MARIO10' });
@@ -35,12 +35,12 @@ test.describe('link dei PR', () => {
     test('?pr= con il server dei click giù: la pagina funziona lo stesso', async ({ page }) => {
         await mockBaseApi(page);
         await page.route('**/api/pr/clicks/', (r) => r.abort('failed'));
-        await page.goto(`/event/${EVENT_ID}?pr=mario10`);
+        await page.goto('/biglietti?pr=mario10');
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('MARIO10');
     });
 });
 
-test.describe('pagina evento', () => {
+test.describe('pagina Biglietti', () => {
     test('fascia non ancora aperta: mostra la data di apertura', async ({ page }) => {
         await mockBaseApi(page);
         const o = offer();
@@ -49,13 +49,13 @@ test.describe('pagina evento', () => {
             on_sale: false, state: 'not_started', remaining: 5, sale_start: '2027-09-01T10:00:00+02:00',
         } as (typeof o.categories)[number]];
         await page.route(`**/api/biglietteria/events/${EVENT_ID}/offer/`, (r) => json(r, 200, o));
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await expect(page.getByText('In vendita dal 1 settembre 2027, 10:00')).toBeVisible();
     });
 
     test('fasce: esaurita barrata, successiva in attesa, limite dei posti rimasti', async ({ page }) => {
         await mockBaseApi(page);
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await expect(page.getByText('Super early')).toHaveCSS('text-decoration-line', 'line-through');
         await expect(page.getByText('Prossima fascia')).toBeVisible();
         const add = page.getByRole('button', { name: 'Aggiungi un biglietto Early bird' });
@@ -69,12 +69,12 @@ test.describe('pagina evento', () => {
     test('senza accesso: login e ritorno con la selezione intatta', async ({ page }) => {
         await mockBaseApi(page);
         await page.route('**/api/token/', (r) => json(r, 200, { access: 'x', refresh: 'y' }));
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByLabel(/Biglietto 1 · Privé/).fill('Lucia Verdi');
         await page.getByLabel('Codice PR (facoltativo)').fill('anna5');
         await page.getByRole('button', { name: 'Accedi per continuare' }).click();
-        await expect(page).toHaveURL(/\/login\?redirect=%2Fevent%2F3/);
+        await expect(page).toHaveURL(/\/login\?redirect=%2Fbiglietti/);
 
         // dopo il login (token finto valido) torna all'evento
         const { fakeJwt } = await import('./mocks');
@@ -84,7 +84,7 @@ test.describe('pagina evento', () => {
         await page.getByLabel('Email').fill('mario@example.com');
         await page.getByLabel('Password').fill('segreta');
         await page.getByRole('main').getByRole('button', { name: 'Accedi' }).click();
-        await expect(page).toHaveURL(new RegExp(`/event/${EVENT_ID}$`));
+        await expect(page).toHaveURL(/\/biglietti$/);
         await expect(page.getByText('Abbiamo ritrovato la tua selezione')).toBeVisible();
         await expect(page.getByLabel(/Biglietto 1 · Privé/)).toHaveValue('Lucia Verdi');
         await expect(page.getByLabel('Codice PR (facoltativo)')).toHaveValue('ANNA5');
@@ -96,7 +96,7 @@ test.describe('pagina evento', () => {
         await mockBaseApi(page);
         let calls = 0;
         await page.route('**/api/biglietteria/checkout/', (r) => { calls++; return json(r, 500, {}); });
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         // il primo nome è proposto dal profilo
@@ -135,7 +135,7 @@ test.describe('checkout', () => {
         await page.route('**/api/biglietteria/tickets/*/wallet/', (r) =>
             json(r, 200, { available: true, save_url: 'https://pay.google.com/gp/v/save/finto' }));
 
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         const add = page.getByRole('button', { name: 'Aggiungi un biglietto Early bird' });
         await add.click();
         await add.click();
@@ -186,7 +186,7 @@ test.describe('checkout', () => {
             cancelled.push(id);
             return json(r, 200, order({ id, status: 'cancelled', status_label: 'Annullato' }));
         });
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByRole('button', { name: 'Continua al pagamento' }).click();
         const box = page.getByTestId('pending-orders');
@@ -211,7 +211,7 @@ test.describe('checkout', () => {
             return json(r, 201, { order: order(), payment });
         });
         await mockStripe(page);
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByRole('button', { name: 'Continua al pagamento' }).click();
         await expect(page.getByRole('alert').filter({ hasText: 'Il carrello è cambiato' })).toBeVisible();
@@ -234,7 +234,7 @@ test.describe('checkout', () => {
             if (n === 1) return json(r, 400, { code: 'codice_pr_invalid', detail: 'Codice PR non valido.' });
             return json(r, 409, { code: 'not_enough_left', detail: 'Restano solo 1 biglietti Privé.', category: 13, available: 1 });
         });
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByRole('button', { name: 'Aggiungi un biglietto Privé' }).click();
         await page.getByLabel('Codice PR (facoltativo)').fill('SBAGLIATO');
         await page.getByRole('button', { name: 'Continua al pagamento' }).click();
@@ -256,7 +256,7 @@ test.describe('checkout', () => {
                 ? json(r, 200, { valid: true, discount: { type: 'percent', value: '10.00', label: '-10%' } })
                 : json(r, 200, { valid: false, reason: 'own_code' });
         });
-        await page.goto(`/event/${EVENT_ID}`);
+        await page.goto('/biglietti');
         await page.getByLabel('Codice PR (facoltativo)').fill('mario10');
         await expect(page.getByText('Codice valido: sconto -10%.')).toBeVisible();
         await page.getByLabel('Codice PR (facoltativo)').fill('MIO');
