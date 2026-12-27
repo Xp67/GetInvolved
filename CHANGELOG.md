@@ -3,6 +3,40 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [v0.3.1] - 2026-12-27
+
+### Riepilogo
+- La home si apre molto più in fretta col telefono: i colori dell'evento ci
+  sono da subito, titolo, data e conto alla rovescia compaiono senza
+  "Caricamento…" e il font dell'evento arriva insieme alla pagina.
+
+### Changed
+- `client_spa` (`backend/spa.py`) mette in `<head>` di ogni pagina del sito,
+  con `backend/vetrina/head.py`: la risposta pubblica di `GET /api/vetrina/`
+  in `<script type="application/json" id="vetrina-iniziale">` (stessa cache e
+  invalidazione, escape di `json_script`), le variabili `--v-*` del tema su
+  `:root` più lo sfondo su `html` (`<style id="vetrina-tema">`), il preload dei
+  `.woff2` latin dei due font del tema e le loro regole `@font-face` in linea.
+  Niente di tutto questo con `?anteprima=<id>`; un errore non ferma la pagina.
+- Build del sito: il plugin `client/vetrinaFontMap.js` scrive
+  `dist/.vite/vetrina-font.json` (famiglia, `@font-face` con gli URL con hash e
+  `.woff2` da precaricare per ogni chiave di font, letti dai caricatori di
+  `client/src/vetrina/fonts.ts`). Senza la mappa niente font in `<head>`.
+- Sito: `SiteEventProvider` parte dai dati della pagina
+  (`client/src/vetrina/iniziale.ts`), applica il tema sulla radice prima del
+  primo render, rifà la richiesta in background e cambia la pagina solo se i
+  dati sono diversi; poi toglie lo stile del server.
+- Sito: solo la pagina Evento nel bundle principale (682 → 399 kB, gzip 220 →
+  134 kB); accesso, profilo, Biglietti, Chi siamo, ordine, onboarding e
+  `ProtectedRoute` (Material UI, Stripe, QR) si caricano con `React.lazy`.
+- `backend/wsgi.py` importa le URL all'avvio del worker di gunicorn, non alla
+  prima richiesta di un visitatore.
+- Test: `vetrina/tests_head.py` (escape, nessun evento, bozza, invalidazione
+  della cache, anteprima, mappa dei font assente o rotta), Vitest
+  `vetrina/iniziale.test.ts` (dati della pagina, variabili uguali al server su
+  `shared/fixtures/vetrina-tema.json`, mappa dei font), e2e della home coi dati
+  nella pagina e dell'anteprima.
+
 ## [v0.3.0] - 2026-12-27
 
 ### Riepilogo

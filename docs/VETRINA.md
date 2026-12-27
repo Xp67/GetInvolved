@@ -206,6 +206,39 @@ e giù, elimina, "Salva il programma" (attivo solo con modifiche).
 - `/event/<id>` resta per i link diretti (email, ordini), ma non è più il
   percorso principale.
 
+### Primo disegno veloce (v0.3.1)
+
+Senza aiuto i colori, i testi e i font dell'evento arrivavano dopo una catena:
+JavaScript → render → `/api/vetrina/` → tema → CSS del font → `.woff2`. Ora
+`client_spa` (`backend/spa.py`) mette in `<head>` di ogni pagina del sito, con
+`backend/vetrina/head.py`:
+
+- `<script type="application/json" id="vetrina-iniziale">`: la risposta pubblica
+  di `/api/vetrina/` (`public_payload`, stessa cache e stessa invalidazione),
+  scritta con `json_script` (`<`, `>` e `&` in `\u00XX`). Il sito la legge al
+  primo render (`client/src/vetrina/iniziale.ts`, `SiteEventProvider`): niente
+  "Caricamento…"; la richiesta parte lo stesso in background e cambia la pagina
+  solo se i dati sono diversi (un suo errore non toglie la pagina).
+- `<style id="vetrina-tema">`: le variabili `--v-*` su `:root` (gli stessi valori
+  di `themeToCssVars`; li controllano Vitest e il backend su
+  `shared/fixtures/vetrina-tema.json`) e lo sfondo dell'evento su `html`, così
+  prima del JavaScript la pagina non è bianca. Quando il sito ha i dati applica
+  il tema da sé e toglie questo blocco.
+- I font del tema: `<link rel="preload" as="font">` dei `.woff2` latin e le
+  regole `@font-face` in linea, da un descrittore per titoli e testo
+  (`{family, name, files: [{url, weight, style, format, unicode_range, preload}],
+  css, preload}`, vedi `head.py`): se il tema porta `fonts.heading`/`fonts.body`
+  vince quello (font ospitati nei media), altrimenti la chiave in bundle.
+  Gli URL con hash dei font in bundle li scrive la build del sito in
+  `dist/.vite/vetrina-font.json` (plugin `client/vetrinaFontMap.js`, che legge i
+  caricatori di `fonts.ts`); senza la mappa (sviluppo, test) niente font in
+  `<head>` e il sito li carica come prima.
+- Con `?anteprima=<id>` non si mette niente: l'anteprima la chiede il sito con
+  le credenziali dell'admin. Il pannello non cambia.
+
+Nel bundle principale c'è solo la pagina Evento: le altre pagine (accesso,
+profilo, Biglietti, Chi siamo, ordine, giochi) si caricano quando servono.
+
 ## Anteprima in popup (pannello)
 
 `admin/src/utils/anteprimaPopup.ts` + `admin/src/components/AnteprimaButtons.tsx`,
