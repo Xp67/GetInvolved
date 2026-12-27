@@ -1,5 +1,5 @@
-import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -10,31 +10,30 @@ import EventDetail from "./pages/EventDetail";
 import EventEdit from "./pages/EventEdit";
 import Profile from "./pages/Profile";
 import AdminOnboarding from "./pages/AdminOnboarding";
-import Navbar from "./components/Navbar";
+import PanelShell from "./components/shell/PanelShell";
+import { resetPanelSession } from "./components/shell/usePanelSession";
+import { goToSite } from "./components/shell/siteLinks";
 // --- biglietteria ---
 import ScannerPage from "./biglietteria/scanner/ScannerPage";
 // --- fine biglietteria ---
 import { ROUTER_BASENAME } from "@shared/env";
-import '@fontsource/roboto/300.css';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
-import '@fontsource/roboto/700.css';
 
+// Un solo accesso, quello del sito: uscire chiude la sessione di entrambe le app
+// (stessi token in localStorage, shared/src/authTokens.ts) e torna alla home del sito.
 function Logout() {
-    localStorage.clear();
-    return <Navigate to="/" />;
+    useEffect(() => {
+        localStorage.clear();
+        resetPanelSession();
+        goToSite("/");
+    }, []);
+    return null;
 }
 
 function AppContent() {
-    const location = useLocation();
-    // Lo scanner è a schermo intero (telefono all'ingresso)
-    const hideNavbar = location.pathname === '/onboarding' || location.pathname.startsWith('/scanner/');
-
     return (
         <>
-            {!hideNavbar && <Navbar />}
             <Routes>
-                {/* Public Routes */}
+                {/* Login, registrazione e landing sono del sito: qui solo rimandi */}
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
@@ -63,7 +62,9 @@ function AppContent() {
                     path="/dashboard/eventi/:id/edit"
                     element={
                         <ProtectedRoute>
-                            <EventEdit />
+                            <PanelShell>
+                                <EventEdit />
+                            </PanelShell>
                         </ProtectedRoute>
                     }
                 />
@@ -71,7 +72,9 @@ function AppContent() {
                     path="/dashboard/eventi/:id"
                     element={
                         <ProtectedRoute>
-                            <EventDetail />
+                            <PanelShell>
+                                <EventDetail />
+                            </PanelShell>
                         </ProtectedRoute>
                     }
                 />
@@ -79,7 +82,9 @@ function AppContent() {
                     path="/profile"
                     element={
                         <ProtectedRoute>
-                            <Profile />
+                            <PanelShell>
+                                <Profile />
+                            </PanelShell>
                         </ProtectedRoute>
                     }
                 />

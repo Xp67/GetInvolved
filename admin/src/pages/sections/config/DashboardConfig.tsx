@@ -27,9 +27,11 @@ import StorefrontIcon from "@mui/icons-material/Storefront";
 import VetrinaSection from "../../../vetrina/VetrinaSection";
 // --- fine vetrina ---
 
+// shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
     {
         id: 'eventi',
+        shortLabel: 'Eventi',
         label: 'Eventi',
         icon: <EventIcon />,
         component: EventsSection,
@@ -38,6 +40,7 @@ export const DashboardConfig = (user: any) => [
     // --- vetrina ---
     {
         id: 'vetrina',
+        shortLabel: 'Vetrina',
         label: 'Vetrina del sito',
         icon: <StorefrontIcon />,
         component: VetrinaSection,
@@ -46,6 +49,7 @@ export const DashboardConfig = (user: any) => [
     // --- fine vetrina ---
     {
         id: 'utenti',
+        shortLabel: 'Utenti',
         label: 'Utenti',
         icon: <PeopleIcon />,
         component: UsersSection,
@@ -53,7 +57,8 @@ export const DashboardConfig = (user: any) => [
     },
     {
         id: 'ruoli',
-        label: 'Ruoli e Permessi',
+        shortLabel: 'Ruoli',
+        label: 'Ruoli e permessi',
         icon: <SecurityIcon />,
         component: RolesSection,
         show: canAccessSection(user, 'ruoli')
@@ -61,6 +66,7 @@ export const DashboardConfig = (user: any) => [
     // --- programma PR ---
     {
         id: 'pr',
+        shortLabel: 'PR',
         label: 'Programma PR',
         icon: <CampaignIcon />,
         component: PrProgram,
@@ -71,6 +77,7 @@ export const DashboardConfig = (user: any) => [
     // Permessi in permissionsConfig.ts (scanner, ordini, vendite, pagamenti).
     {
         id: 'scanner',
+        shortLabel: 'Scanner',
         label: 'Scanner ingresso',
         icon: <QrCodeScannerIcon />,
         component: CheckIn,
@@ -78,6 +85,7 @@ export const DashboardConfig = (user: any) => [
     },
     {
         id: 'ordini',
+        shortLabel: 'Ordini',
         label: 'Ordini e rimborsi',
         icon: <ReceiptLongIcon />,
         component: OrdersSection,
@@ -85,6 +93,7 @@ export const DashboardConfig = (user: any) => [
     },
     {
         id: 'vendite',
+        shortLabel: 'Vendite',
         label: 'Vendite',
         icon: <BarChartIcon />,
         component: SalesSection,
@@ -92,6 +101,7 @@ export const DashboardConfig = (user: any) => [
     },
     {
         id: 'pagamenti',
+        shortLabel: 'Pagamenti',
         label: 'Pagamenti',
         icon: <PaymentsIcon />,
         component: PaymentsSection,

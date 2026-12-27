@@ -1,79 +1,27 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import api from '../api';
-import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
-import {
-    Box, Container, Paper, Typography, TextField, Button, Alert, Stack, Divider,
-} from '@mui/material';
+// Il pannello non ha un accesso suo: si entra dal login del sito, che poi riporta
+// qui (`/login?next=/gestione/`). La rotta resta come rimando.
+import { useEffect } from 'react';
+import { Box, CircularProgress, Typography } from '@mui/material';
+import { siteLoginUrl } from '../components/shell/siteLinks';
+import { resetPanelSession } from '../components/shell/usePanelSession';
+
+export function SiteRedirect({ to, label }: { to: string; label: string }) {
+    useEffect(() => {
+        resetPanelSession();
+        window.location.replace(to);
+    }, [to]);
+    return (
+        <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', bgcolor: 'background.default' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
+                <CircularProgress size={20} />
+                <Typography>{label} <a href={to}>Continua</a></Typography>
+            </Box>
+        </Box>
+    );
+}
 
 function Login() {
-    const navigate = useNavigate();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setLoading(true);
-        setError('');
-        try {
-            const res = await api.post('/api/token/', { email, password });
-            localStorage.setItem(ACCESS_TOKEN, res.data.access);
-            localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
-
-            // Check if admin onboarding is completed
-            const profileRes = await api.get('/api/user/profile/');
-            if (!profileRes.data.organizer_profile?.admin_onboarding_completed) {
-                navigate('/onboarding');
-            } else {
-                navigate('/dashboard');
-            }
-        } catch {
-            setError('Email o password non validi.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <Container maxWidth="xs" sx={{ mt: { xs: 6, md: 12 } }}>
-            <Paper
-                elevation={0}
-                sx={{ p: 5, borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}
-            >
-                <Typography variant="h4" fontWeight="bold" gutterBottom textAlign="center">
-                    Bentornato
-                </Typography>
-                <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ mb: 4 }}>
-                    Accedi al pannello organizzatore
-                </Typography>
-
-                {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>}
-
-                <Box component="form" onSubmit={handleSubmit} noValidate>
-                    <Stack spacing={2.5}>
-                        <TextField fullWidth label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-                        <TextField fullWidth label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                        <Button type="submit" fullWidth variant="contained" size="large" disabled={loading}
-                            sx={{ textTransform: 'none', borderRadius: 2, py: 1.5, fontWeight: 'bold', fontSize: '1rem' }}>
-                            {loading ? 'Accesso in corso...' : 'Accedi'}
-                        </Button>
-                    </Stack>
-                </Box>
-
-                <Divider sx={{ my: 3 }} />
-
-                <Typography variant="body2" textAlign="center" color="text.secondary">
-                    Non hai un account?{' '}
-                    <Typography component={Link} to="/register" variant="body2" color="primary" fontWeight="bold"
-                        sx={{ textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                        Registrati
-                    </Typography>
-                </Typography>
-            </Paper>
-        </Container>
-    );
+    return <SiteRedirect to={siteLoginUrl()} label="Ti porto all'accesso del sito." />;
 }
 
 export default Login;
