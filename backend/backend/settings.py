@@ -77,6 +77,9 @@ INSTALLED_APPS = [
     # --- vetrina ---
     'vetrina',
     # --- fine vetrina ---
+    # --- luoghi ---
+    'luoghi',
+    # --- fine luoghi ---
 ]
 
 MIDDLEWARE = [
@@ -547,3 +550,15 @@ GIOCHI = {
 # quello che si vuole cambiare. Vedi docs/PROGRAMMA_PR.md.
 PR = {}
 # --- fine programma PR ---
+
+# --- luoghi ---
+# Autocomplete degli indirizzi con l'add-on Google Maps di ELEFIX (guida §25, app luoghi,
+# docs/ELEFIX.md). ELEFIX inietta le GOOGLE_MAPS_* nel layer core; vuote = non configurato.
+# La chiave Google resta in ELEFIX: qui ci sono solo gli URL del broker.
+GOOGLE_MAPS_ENABLED = _bigl_env('GOOGLE_MAPS_ENABLED', '0')
+GOOGLE_MAPS_STATUS = _bigl_env('GOOGLE_MAPS_STATUS', '')
+GOOGLE_MAPS_AUTOCOMPLETE_URL = _bigl_env('GOOGLE_MAPS_AUTOCOMPLETE_URL', '')
+GOOGLE_MAPS_PLACE_URL = _bigl_env('GOOGLE_MAPS_PLACE_URL', '')
+# Richieste per utente dello staff (formato DRF). Il campo aspetta 300 ms tra un tasto e l'altro.
+LUOGHI_RATE = _bigl_env('LUOGHI_RATE', '120/min')
+# --- fine luoghi ---

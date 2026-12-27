@@ -3,6 +3,20 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [v0.2.0] - 2026-12-27
+
+### Riepilogo
+- Nel pannello gli indirizzi si cercano con Google Maps (add-on di ELEFIX):
+  si scrive la via, si sceglie il suggerimento e il luogo arriva completo di
+  coordinate. Senza l'add-on il campo resta di testo libero.
+
+### Changed
+- Autocomplete degli indirizzi: via l'OpenStreetMap Nominatim chiamato dal
+  browser, al suo posto l'add-on Google Maps di ELEFIX tramite il backend
+  (`/api/luoghi/stato/`, `/api/luoghi/suggerimenti/`, `/api/luoghi/dettaglio/`,
+  app `luoghi`). Un solo componente in `shared/`, con session token per
+  contenere i costi e "Powered by Google" sotto i suggerimenti.
+
 ## [v0.1.0] - 2026-12-26
 
 ### Riepilogo
