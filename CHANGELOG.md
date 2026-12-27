@@ -3,6 +3,24 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [Non rilasciato]
+
+### Riepilogo
+- "Collega Stripe" non dà più «Il servizio pagamenti non risponde» quando
+  Stripe è lento; se l'errore capita lo stesso, la pagina mostra subito
+  "Completa il collegamento" con l'account già creato.
+- Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
+  lo dice e non chiede più di collegare un account.
+
+### Fixed
+- `biglietteria/connect.py`: attesa delle chiamate a ELEFIX da 10 a 30 secondi.
+- `PaymentsSection.tsx`: dopo un errore di "Collega Stripe" lo stato si ricarica.
+
+### Added
+- `platform_account` nello stato dei pagamenti (`is_platform` di ELEFIX, guida §8.1.2):
+  il pannello mostra "Pagamenti attivi sull'account Stripe di ELEFIX" senza
+  componenti di onboarding o gestione.
+
 ## [v0.3.1] - 2026-12-27
 
 ### Riepilogo

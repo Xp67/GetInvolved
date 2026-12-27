@@ -74,6 +74,15 @@ class ConnectProxyTests(TestCase):
         self.assertEqual(kwargs['headers'], {'X-Elefix-Auth-Token': ELEFIX_TOKEN})
         self.assertTrue(kwargs['timeout'])
 
+    def test_status_platform_account(self):
+        platform = {**ACCOUNT, 'is_platform': True, 'stripe_account_id': 'platform:busthorror:live'}
+        with mock.patch('biglietteria.connect.requests.request', return_value=fake_response(200, platform)):
+            r = self.api.get(f'{BASE}/status/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['state'], 'connected')
+        self.assertTrue(r.data['platform_account'])
+        self.assertIsNone(r.data['stripe_account_id'])
+
     def test_status_incomplete_and_not_connected(self):
         incomplete = {**ACCOUNT, 'charges_enabled': False, 'details_submitted': False, 'is_ready_for_payments': False,
                       'requirements_json': {'currently_due': ['external_account'], 'past_due': []}}

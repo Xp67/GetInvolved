@@ -32,7 +32,10 @@ from api.permission_registry import Perms
 
 logger = logging.getLogger(__name__)
 
-ELEFIX_TIMEOUT = 10
+# ELEFIX chiama Stripe dentro la stessa richiesta (crea l'account, aggiorna lo stato,
+# apre la sessione dei componenti): 10 secondi a volte non bastavano e il pannello
+# diceva "Il servizio pagamenti non risponde" anche se l'account era stato creato.
+ELEFIX_TIMEOUT = 30
 
 # Components the panel may ask a session for (ELEFIX's allowlist, minus `documents`).
 ALLOWED_COMPONENTS = (
@@ -116,7 +119,10 @@ def status_payload(data):
         'available': True,
         'state': account_state(data),
         'connected': bool(data.get('connected')),
-        'stripe_account_id': data.get('stripe_account_id') or None,
+        # Istanza di ELEFIX stesso: incassa sull'account Stripe della piattaforma,
+        # senza connected account da collegare né commissione.
+        'platform_account': bool(data.get('is_platform')),
+        'stripe_account_id': None if data.get('is_platform') else (data.get('stripe_account_id') or None),
         'charges_enabled': bool(data.get('charges_enabled')),
         'payouts_enabled': bool(data.get('payouts_enabled')),
         'details_submitted': bool(data.get('details_submitted')),
