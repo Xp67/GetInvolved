@@ -1,6 +1,6 @@
 // Tema MUI del pannello (/gestione/) e dei componenti MUI rimasti nel sito.
 // Valori allineati a shared/src/design/tokens.css; regole in docs/DESIGN.md.
-import { createTheme } from "@mui/material/styles";
+import { createTheme } from "@mui/material";
 
 export const panelColors = {
   paper: "#eef1f5",
