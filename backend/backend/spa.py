@@ -13,6 +13,9 @@ SPA giusta, così ricaricare una qualsiasi route funziona.
 I crawler dei social non eseguono JavaScript: titolo, description e tag Open
 Graph/Twitter vanno scritti nell'HTML servito. ``page_meta`` li calcola per la
 home (l'evento in vetrina), la pagina evento (``/event/<id>``), ``/giochi/`` e un default per il resto.
+
+Ogni pagina del sito ha anche tema, dati e font dell'evento in vetrina già in
+``<head>`` (``showcase_head``, vetrina/head.py): niente attesa del JavaScript per i colori.
 """
 from __future__ import annotations
 
@@ -291,7 +294,29 @@ def client_spa(request, *args, **kwargs):
     html = _read_index(_client_index_path())
     if html is None:
         return _missing_build("client")
-    return _html_response(inject_head(html, head_start=meta_tags(page_meta(request))))
+    head = meta_tags(page_meta(request))
+    vetrina = showcase_head(request)
+    if vetrina:
+        head = f"{head}\n  {vetrina}"
+    return _html_response(inject_head(html, head_start=head))
+
+
+def showcase_head(request) -> str:
+    """Tema, dati e font dell'evento in vetrina già nell'HTML (vetrina/head.py).
+
+    Su ogni pagina del sito: tutte prendono i colori dall'evento in vetrina.
+    Non con ``?anteprima=<id>``: lì il sito chiede l'evento da vedere con le
+    credenziali dell'admin. Un errore non ferma la pagina: il sito fa la richiesta.
+    """
+    if request.GET.get("anteprima"):
+        return ""
+    from vetrina.head import head_tags
+
+    try:
+        return head_tags()
+    except Exception:  # noqa: BLE001
+        log.exception("vetrina: dati iniziali non inseriti nell'HTML")
+        return ""
 
 
 def admin_spa(request, *args, **kwargs):

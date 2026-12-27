@@ -2,7 +2,7 @@
 // Permesso `site.showcase_manage`.
 
 import api from '../api';
-import type { EventTheme, ShowcaseSettings, ThemeUpdate } from './types';
+import type { EventTheme, FontKind, FontSummary, GoogleFontsPage, ShowcaseSettings, ThemeUpdate } from './types';
 
 const BASE = '/api/vetrina';
 
@@ -25,4 +25,24 @@ export async function saveEventTheme(eventId: number, update: ThemeUpdate): Prom
         form.append(key, value instanceof File ? value : String(value));
     }
     return (await api.patch<EventTheme>(`${BASE}/eventi/${eventId}/tema/`, form)).data;
+}
+
+// Font da Google Fonts o da un indirizzo: il server li scarica nei media
+// (docs/VETRINA.md). Il catalogo è in cache sul server.
+
+export async function searchGoogleFonts(
+    params: { q?: string; categoria?: string; pagina?: number; per_pagina?: number },
+    signal?: AbortSignal,
+): Promise<GoogleFontsPage> {
+    return (await api.get<GoogleFontsPage>(`${BASE}/font/google/`, { params, signal })).data;
+}
+
+export async function downloadGoogleFont(family: string, kind: FontKind): Promise<FontSummary> {
+    return (await api.post<{ font: FontSummary }>(`${BASE}/font/google/`, { family, kind })).data.font;
+}
+
+export async function fontFromUrl(url: string, kind: FontKind, family?: string): Promise<FontSummary> {
+    const body: Record<string, string> = { url, kind };
+    if (family) body.family = family;
+    return (await api.post<{ font: FontSummary }>(`${BASE}/font/indirizzo/`, body)).data.font;
 }

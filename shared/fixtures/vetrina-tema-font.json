@@ -1,0 +1,64 @@
+{
+  "theme": {
+    "background_color": "#0B0B0F",
+    "surface_color": "#17171F",
+    "text_color": "#F5F5F5",
+    "primary_color": "#E11D48",
+    "accent_color": "#F59E0B",
+    "heading_font": "creepster",
+    "body_font": "archivo",
+    "fonts": {
+      "heading": {
+        "family": "\"Rubik Glitch GI1a2b3c\", Impact, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+        "name": "Rubik Glitch GI1a2b3c",
+        "label": "Rubik Glitch",
+        "source": "google",
+        "license": "Open source (Google Fonts: SIL OFL 1.1 o Apache 2.0)",
+        "files": [
+          {"url": "/media/vetrina/font/1a2b3c/00-latin-400-normal.woff2", "weight": "400", "style": "normal", "format": "woff2", "unicode_range": "U+0000-00FF, U+0131", "preload": true},
+          {"url": "/media/vetrina/font/1a2b3c/01-latin-ext-400-normal.woff2", "weight": "400", "style": "normal", "format": "woff2", "unicode_range": "U+0100-02BA", "preload": false}
+        ]
+      },
+      "body": {
+        "family": "\"Strega GI4d5e6f\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+        "name": "Strega GI4d5e6f",
+        "label": "Strega",
+        "source": "indirizzo",
+        "license": "",
+        "files": [
+          {"url": "/media/vetrina/font/4d5e6f/00-font-400-700-normal.woff2", "weight": "400 700", "style": "normal", "format": "woff2", "unicode_range": "", "preload": true}
+        ]
+      }
+    },
+    "background_image": null,
+    "hero_image": null,
+    "poster_image": null,
+    "logo": null,
+    "og_image": null
+  },
+  "vars": {
+    "--v-bg": "#0B0B0F",
+    "--v-surface": "#17171F",
+    "--v-text": "#F5F5F5",
+    "--v-text-muted": "rgba(245, 245, 245, 0.72)",
+    "--v-border": "rgba(245, 245, 245, 0.16)",
+    "--v-primary": "#E11D48",
+    "--v-on-primary": "#FFFFFF",
+    "--v-accent": "#F59E0B",
+    "--v-on-accent": "#000000",
+    "--v-on-surface": "#F5F5F5",
+    "--v-heading-font": "\"Rubik Glitch GI1a2b3c\", Impact, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--v-body-font": "\"Strega GI4d5e6f\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--v-body-numeric": "normal",
+    "--v-bg-image": "none",
+    "--v-hero-image": "none"
+  },
+  "font_face_css": {
+    "heading": "@font-face { font-family: 'Rubik Glitch GI1a2b3c'; font-style: normal; font-display: swap; font-weight: 400; src: url(/media/vetrina/font/1a2b3c/00-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131; }\n@font-face { font-family: 'Rubik Glitch GI1a2b3c'; font-style: normal; font-display: swap; font-weight: 400; src: url(/media/vetrina/font/1a2b3c/01-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA; }",
+    "body": "@font-face { font-family: 'Strega GI4d5e6f'; font-style: normal; font-display: swap; font-weight: 400 700; src: url(/media/vetrina/font/4d5e6f/00-font-400-700-normal.woff2) format('woff2'); }"
+  },
+  "preload": [
+    "/media/vetrina/font/1a2b3c/00-latin-400-normal.woff2",
+    "/media/vetrina/font/4d5e6f/00-font-400-700-normal.woff2"
+  ]
+}

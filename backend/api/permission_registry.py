@@ -47,6 +47,8 @@ class Perms:
     SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
     # Chi siamo: intro e tappe della storia (chisiamo)
     SITE_ABOUT_MANAGE = 'site.about_manage'
+    # Statistiche: visite del sito (GA4 tramite ELEFIX) nel pannello
+    SITE_STATS_VIEW = 'site.stats_view'
     # --- fine Sito ---
 
     # --- Giochi (app giochi): giochi e obiettivi di comunità di un evento ---
@@ -99,6 +101,7 @@ PERMISSION_SEED = [
     ('Sito', [
         ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
         ('Chi siamo: intro e tappe della storia', Perms.SITE_ABOUT_MANAGE),
+        ('Statistiche: visite del sito', Perms.SITE_STATS_VIEW),
     ]),
     # --- fine Sito ---
     # --- Giochi: giochi dell'evento e obiettivi di comunità. Solo Super Admin. ---

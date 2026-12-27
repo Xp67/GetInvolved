@@ -70,6 +70,14 @@ class EventTheme(models.Model):
     surface_color = models.CharField(max_length=7, default='#FFFFFF', validators=[validate_hex_color])
     heading_font = models.CharField(max_length=20, choices=HEADING_FONT_CHOICES, default=FONT_SISTEMA)
     body_font = models.CharField(max_length=20, choices=BODY_FONT_CHOICES, default=BODY_FONT_ARCHIVO)
+    # Font scaricati dall'admin (Google Fonts o un indirizzo) e ospitati nei
+    # media: se ci sono vincono sulla chiave in bundle qui sopra.
+    heading_font_custom = models.ForeignKey(
+        'vetrina.FontCaricato', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    body_font_custom = models.ForeignKey(
+        'vetrina.FontCaricato', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
     background_image = models.ImageField(upload_to='vetrina/sfondi/', null=True, blank=True)
     og_image = models.ImageField(upload_to='vetrina/social/', null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -80,6 +88,44 @@ class EventTheme(models.Model):
 
     def __str__(self):
         return f'Allestimento di {self.event}'
+
+
+class FontCaricato(models.Model):
+    """Un font scelto dall'admin da Google Fonts o da un indirizzo, scaricato una
+    volta dal server e ospitato in ``MEDIA_ROOT/vetrina/font/<cartella>/``.
+
+    I visitatori lo scaricano dai media del sito, mai da Google o dall'indirizzo
+    di partenza. ``files`` ha solo dati controllati (vedi font_caricati.py):
+    ``[{"path", "weight", "style", "format", "unicode_range", "subset"}]``; il
+    CSS di partenza non si salva mai.
+    """
+
+    SOURCE_GOOGLE = 'google'
+    SOURCE_URL = 'indirizzo'
+    SOURCE_CHOICES = [(SOURCE_GOOGLE, 'Google Fonts'), (SOURCE_URL, 'Da indirizzo')]
+    KIND_CHOICES = [('heading', 'Titoli'), ('body', 'Testo')]
+
+    source = models.CharField(max_length=12, choices=SOURCE_CHOICES)
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES)
+    family = models.CharField(max_length=100)
+    css_name = models.CharField(max_length=120)
+    category = models.CharField(max_length=20, blank=True, default='')
+    license = models.CharField(max_length=120, blank=True, default='')
+    source_url = models.URLField(max_length=2048)
+    files = models.JSONField(default=list)
+    size = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+
+    class Meta:
+        verbose_name = 'font caricato'
+        verbose_name_plural = 'font caricati'
+        indexes = [models.Index(fields=['source_url', 'kind'])]
+
+    def __str__(self):
+        return f'{self.family} ({self.get_source_display()}, {self.get_kind_display().lower()})'
 
 
 class SiteSettings(models.Model):

@@ -196,7 +196,11 @@ dichiarata, anche senza valore, e il codice usa il suo default.
 `NUM_PROXIES` (vedi "IP del visitatore"), `AUTH_RATE_LOGIN_IP` (30/min),
 `AUTH_RATE_LOGIN_TARGET` (10/min per email), `AUTH_RATE_REGISTER_IP`
 (20/ora), `AUTH_RATE_REFRESH_IP` (120/min), `LUOGHI_RATE` (richieste di
-indirizzi per utente dello staff, 120/min). Elenco completo con commenti:
+indirizzi per utente dello staff, 120/min), `GOOGLE_FONTS_API_KEY` (facoltativa:
+catalogo dei font della vetrina dalla Google Fonts Developer API invece che dai
+metadati pubblici), `GOOGLE_FONTS_CACHE_SECONDS` (86400), `VETRINA_FONT_CATALOG_RATE`
+(120/min) e `VETRINA_FONT_DOWNLOAD_RATE` (20/ora), vedi
+[`VETRINA.md`](VETRINA.md). Elenco completo con commenti:
 `.env.example`.
 
 ### Perché `ASSUME_HTTPS`

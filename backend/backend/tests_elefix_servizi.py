@@ -21,7 +21,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.management.commands.elefix_anonymize import COVERED
-from api.models import Role, User
+from api.models import AppPermission, Role, User
+from api.permission_registry import Perms
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -196,6 +197,31 @@ class AnalyticsDashboardTests(TestCase):
         client.force_authenticate(cliente)
         self.assertEqual(client.get(self.url).status_code, 403)
         self.assertIn(APIClient().get(self.url).status_code, (401, 403))
+
+    def _staff_with(self, *codenames):
+        ruolo = Role.objects.create(name=f"Ruolo {'-'.join(codenames)}")
+        ruolo.permissions.add(*AppPermission.objects.filter(codename__in=codenames))
+        utente = User.objects.create_user(username=f"s{ruolo.pk}", email=f"s{ruolo.pk}@example.test", password="x")
+        utente.roles.add(ruolo)
+        client = APIClient()
+        client.force_authenticate(utente)
+        return client
+
+    def test_staff_without_stats_permission_cannot_read(self):
+        # Staff (entra nel pannello) ma senza site.stats_view: niente numeri del sito.
+        client = self._staff_with(Perms.TICKETS_SCAN)
+        self.assertEqual(client.get(self.url).status_code, 403)
+
+    def test_stats_permission_reads(self):
+        client = self._staff_with(Perms.SITE_STATS_VIEW)
+        with mock.patch("backend.elefix_analytics.requests.get", return_value=_resp(200, {"available": False, "reason": "ga4_setup_pending"})):
+            self.assertEqual(client.get(self.url).status_code, 200)
+
+    def test_super_admin_has_stats_permission(self):
+        perm = AppPermission.objects.get(codename=Perms.SITE_STATS_VIEW)
+        self.assertEqual(perm.category.name, "Sito")
+        self.assertTrue(Role.objects.get(name="Super Admin").permissions.filter(pk=perm.pk).exists())
+        self.assertFalse(Role.objects.get(name="Base").permissions.filter(pk=perm.pk).exists())
 
 
 class WidgetPlacementTests(TestCase):

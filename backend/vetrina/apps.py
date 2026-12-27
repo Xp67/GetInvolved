@@ -35,6 +35,11 @@ class VetrinaConfig(AppConfig):
     verbose_name = 'Vetrina del sito'
 
     def ready(self):
+        # I font scaricati (vetrina/font_caricati.py) si servono dai media: tipi
+        # giusti anche dove il sistema non li conosce (python:slim, Windows).
+        import mimetypes
+        for mime, ext in (('font/woff2', '.woff2'), ('font/woff', '.woff'), ('font/ttf', '.ttf'), ('font/otf', '.otf')):
+            mimetypes.add_type(mime, ext)
         post_migrate.connect(seed_site_permissions, sender=self)
         # La risposta pubblica è in cache: qualsiasi modifica all'evento, alle sue
         # fasce, al programma, all'allestimento o all'evento in vetrina la svuota.
