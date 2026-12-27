@@ -21,6 +21,7 @@ urlpatterns = [
     path('links/wallet/<str:token>/', views.SignedWalletView.as_view(), name='bigl-signed-wallet'),
 
     # Organizer
+    path('organizer/booking/', views.BookingStatusView.as_view(), name='bigl-booking-status'),
     path('organizer/events/<int:event_id>/orders/', views.EventOrdersView.as_view(), name='bigl-event-orders'),
     path('organizer/events/<int:event_id>/stats/', views.EventStatsView.as_view(), name='bigl-event-stats'),
     path('organizer/events/<int:event_id>/payment-issues/', views.EventPaymentIssuesView.as_view(),

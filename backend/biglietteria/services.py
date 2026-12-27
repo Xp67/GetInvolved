@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from api.models import Event, Ticket
 
-from . import availability, fiscale, outbox, pr, wallet
+from . import availability, booking, fiscale, outbox, pr, wallet
 from .models import Order, OrderLine, PaymentRecord
 from .utils import to_cents
 
@@ -190,6 +190,7 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 category = categories[item.category_id]
                 names = _clean_names(item.holder_names, item.quantity, category)
                 lines.append((category, item.quantity, names))
+            door = _payment_mode(buyer, event, lines) == 'door'
 
             subtotal = sum(to_cents(c.price) * q for c, q, _ in lines)
             discount, pr_reference, codice_pr = 0, '', (codice_pr or '').strip()
@@ -216,6 +217,11 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 order.save(update_fields=['payment_provider'])
                 _issue(order, payment_intent_id=f'free:{order.public_id}', amount_cents=0,
                        provider=Order.PROVIDER_FREE)
+            elif door:
+                # Abbonamento Booking: biglietti subito, si paga all'ingresso (booking.py)
+                order.payment_provider = Order.PROVIDER_DOOR
+                order.save(update_fields=['payment_provider'])
+                _issue(order, payment_intent_id='', amount_cents=0, provider=Order.PROVIDER_DOOR, booked=True)
     except IntegrityError:
         # Same idempotency key sent twice at the same moment
         existing = Order.objects.filter(buyer=buyer, idempotency_key=idempotency_key).first()
@@ -223,6 +229,24 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
             return _same_request_or_error(existing, event_id, items, codice_pr), False
         raise
     return order, True
+
+
+def _payment_mode(buyer, event, lines):
+    """'door' (si paga all'ingresso) o 'online' per tutto l'ordine. Under the event lock."""
+    modes = {booking.modalita_effettiva(c) for c, _, _ in lines}
+    if len(modes) > 1:
+        raise CheckoutError('mixed_payment_modes',
+                            'I biglietti da pagare all\'ingresso si prenotano in un ordine a parte.')
+    if modes != {'door'}:
+        return 'online'
+    asked = sum(q for _, q, _ in lines)
+    already = booking.booked_tickets_count(buyer, event)
+    if already + asked > event.max_tickets_per_order:
+        raise CheckoutError(
+            'too_many_bookings',
+            f'Puoi tenere prenotati al massimo {event.max_tickets_per_order} biglietti da pagare all\'ingresso.',
+            status=409, booked=already, max_booked=event.max_tickets_per_order)
+    return 'door'
 
 
 def _lock(order_id):
@@ -241,8 +265,11 @@ def _seats_still_free(order):
     return left is None or left >= sum(l.quantity for l in lines)
 
 
-def _issue(order, payment_intent_id, amount_cents, provider):
-    """Issue the tickets of a locked order. Caller holds the locks."""
+def _issue(order, payment_intent_id, amount_cents, provider, booked=False):
+    """Issue the tickets of a locked order. Caller holds the locks.
+
+    booked=True: prenotazione da pagare all'ingresso, nessun pagamento registrato.
+    """
     lines = list(order.lines.select_related('category').order_by('id'))
     prices, slots = [], []
     for line in lines:
@@ -260,10 +287,13 @@ def _issue(order, payment_intent_id, amount_cents, provider):
                               unit_price_cents=price)
         for (line, name), price in zip(slots, paid_prices)
     ]
-    PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
-                                 amount_cents=amount_cents)
-    order.status = Order.STATUS_PAID
-    order.paid_at = timezone.now()
+    if booked:
+        order.status = Order.STATUS_BOOKED
+    else:
+        PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
+                                     amount_cents=amount_cents)
+        order.status = Order.STATUS_PAID
+        order.paid_at = timezone.now()
     order.last_payment_error = ''
     order.save()
     fiscale.get_backend().on_tickets_issued(tickets)

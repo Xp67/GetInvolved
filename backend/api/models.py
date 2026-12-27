@@ -203,6 +203,12 @@ class TicketCategory(models.Model):
     # that still has stock and is inside its sale window is on sale.
     tier_group = models.CharField(max_length=50, blank=True, default='')
     sort_order = models.PositiveIntegerField(default=0)
+    # Abbonamento Booking ELEFIX (biglietteria/booking.py): 'door' = prenota ora, paga
+    # all'ingresso. Senza abbonamento attivo vale come 'online' (guida ELEFIX §17).
+    PAYMENT_ONLINE = 'online'
+    PAYMENT_DOOR = 'door'
+    payment_mode = models.CharField(max_length=10, default=PAYMENT_ONLINE, choices=[
+        (PAYMENT_ONLINE, 'Pagamento online'), (PAYMENT_DOOR, 'Prenotazione, si paga all\'ingresso')])
     # --- fine biglietteria ---
 
     class Meta:
