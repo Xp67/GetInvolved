@@ -65,6 +65,18 @@ INSTALLED_APPS = [
     'corsheaders',
     'whitenoise.runserver_nostatic',
     'django_apscheduler',
+    # --- biglietteria ---
+    'biglietteria',
+    # --- fine biglietteria ---
+    # --- giochi ---
+    'giochi',
+    # --- fine giochi ---
+    # --- programma PR ---
+    'pr',
+    # --- fine programma PR ---
+    # --- vetrina ---
+    'vetrina',
+    # --- fine vetrina ---
 ]
 
 MIDDLEWARE = [
@@ -158,7 +170,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Ora italiana: date degli eventi, "oggi" dei job (timezone.localdate()),
+# orari dello scheduler. Nel database le date e ore restano in UTC (USE_TZ).
+TIME_ZONE = 'Europe/Rome'
 
 USE_I18N = True
 
@@ -182,3 +196,354 @@ AUTH_USER_MODEL = 'api.User'
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+# --- produzione ELEFIX ---
+# Valori dal contratto runtime ELEFIX (docs/ELEFIX.md). In sviluppo locale
+# niente di questo è obbligatorio: senza variabili d'ambiente si resta su
+# SQLite, chiave di sviluppo e host locali. Questo blocco sovrascrive i valori
+# di sviluppo definiti sopra: va lasciato in fondo al file.
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+
+
+def _env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_list(name, default=""):
+    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+
+
+# ELEFIX inietta DJANGO_ENV=prod in ogni istanza.
+DJANGO_ENV = (os.getenv("DJANGO_ENV") or "dev").strip().lower()
+IS_PRODUCTION = DJANGO_ENV in ("prod", "production")
+
+# Falso se manca: in sviluppo si mette DEBUG=1 nel .env.
+DEBUG = _env_bool("DEBUG", default=False)
+
+_DEV_SECRET_KEY = SECRET_KEY
+SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY") or ""
+if not SECRET_KEY:
+    if IS_PRODUCTION:
+        raise ImproperlyConfigured("SECRET_KEY è obbligatoria in produzione (DJANGO_ENV=prod).")
+    SECRET_KEY = _DEV_SECRET_KEY
+
+# ELEFIX passa subdominio, dominio personalizzato, localhost e 127.0.0.1.
+ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS") or (["*"] if DEBUG else ["localhost", "127.0.0.1"])
+
+# URL pubblica canonica (dominio personalizzato se attivo, altrimenti il
+# subdominio ELEFIX). Serve per canonical, og:url e link assoluti.
+SITE_URL = os.getenv("SITE_URL", "").strip().rstrip("/")
+SITE_URL_MODE = os.getenv("SITE_URL_MODE") or "subdomain"
+SITE_URL_STATUS = os.getenv("SITE_URL_STATUS") or "active"
+
+# ELEFIX non inietta CSRF_TRUSTED_ORIGINS: se manca la si ricava da SITE_URL,
+# CORS_ALLOWED_ORIGINS e dagli host pubblici di ALLOWED_HOSTS.
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "*", ""}
+CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS")
+if not CSRF_TRUSTED_ORIGINS:
+    _origins = [SITE_URL] if SITE_URL else []
+    _origins += _env_list("CORS_ALLOWED_ORIGINS")
+    _origins += [f"https://{h.lstrip('.')}" for h in ALLOWED_HOSTS if h not in _LOCAL_HOSTS]
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(o.rstrip("/") for o in _origins if o))
+
+# CORS: sito, pannello e API stanno sulla stessa origine, quindi in produzione
+# CORS resta chiuso (ELEFIX passa comunque in CORS_ALLOWED_ORIGINS l'URL
+# dell'istanza, che è la stessa origine). In sviluppo i server Vite stanno su
+# altre porte e serve aperto.
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOW_CREDENTIALS = DEBUG
+CORS_ALLOWED_ORIGINS = [] if DEBUG else _env_list("CORS_ALLOWED_ORIGINS")
+
+# TLS lo chiude Cloudflare. Il Caddy di ELEFIX inoltra alle istanze in http e
+# scrive X-Forwarded-Proto: http, quindi con ASSUME_HTTPS (acceso quando
+# SITE_URL è https) il middleware ForwardedProtoMiddleware riscrive l'header a
+# https: request.is_secure() vero e link assoluti in https, senza contenuto misto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+ASSUME_HTTPS = _env_bool("ASSUME_HTTPS", default=SITE_URL.startswith("https://"))
+if ASSUME_HTTPS:
+    MIDDLEWARE = ["backend.middleware.ForwardedProtoMiddleware", *MIDDLEWARE]
+
+# IP vero del visitatore (limiti di DRF, giochi, log). Catena su ELEFIX:
+# Cloudflare → cloudflared → Caddy → gunicorn; Caddy non aggiunge l'IP del
+# visitatore a X-Forwarded-For, Cloudflare lo scrive in CF-Connecting-IP.
+# RealClientIpMiddleware (primo della lista) lo copia in REMOTE_ADDR solo se la
+# richiesta arriva da TRUSTED_PROXY_NETWORKS. REAL_IP_HEADER=off lo spegne.
+# NUM_PROXIES=0: DRF usa REMOTE_ADDR e non si fida di X-Forwarded-For mandato
+# dal client. Dettagli in docs/ELEFIX.md, "IP del visitatore".
+REAL_IP_HEADER = (os.getenv("REAL_IP_HEADER") or "").strip() or "CF-Connecting-IP"
+if REAL_IP_HEADER.lower() in ("off", "0", "none", "no"):
+    REAL_IP_HEADER = ""
+TRUSTED_PROXY_NETWORKS = _env_list(
+    "TRUSTED_PROXY_NETWORKS", "127.0.0.0/8,::1/128,172.16.0.0/12"
+)
+MIDDLEWARE = ["backend.middleware.RealClientIpMiddleware", *MIDDLEWARE]
+_num_proxies = (os.getenv("NUM_PROXIES") or "").strip()
+REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies) if _num_proxies else 0
+
+# Limiti di login, registrazione e rinnovo token (backend/auth_throttles.py).
+# Formato DRF "N/periodo". Il rinnovo è largo: lo scanner lo chiama spesso.
+AUTH_RATES = {
+    "login_ip": os.getenv("AUTH_RATE_LOGIN_IP") or "30/min",
+    "login_target": os.getenv("AUTH_RATE_LOGIN_TARGET") or "10/min",
+    "register_ip": os.getenv("AUTH_RATE_REGISTER_IP") or "20/hour",
+    "refresh_ip": os.getenv("AUTH_RATE_REFRESH_IP") or "120/min",
+}
+SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)
+# Il redirect a https lo fa Cloudflare: qui resta spento, altrimenti dietro un
+# proxy che dice "http" andrebbe in loop.
+SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=False)
+# HSTS breve di default (si torna indietro in un'ora); da alzare quando il
+# dominio è stabile.
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS") or ("0" if DEBUG else "3600"))
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# Il pannello mostra l'anteprima della pagina evento in un iframe della stessa origine.
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
+if DB_NAME:
+    DATABASES["default"]["PORT"] = DB_PORT or "5432"
+    DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE") or "60")
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+    DATABASES["default"].setdefault("OPTIONS", {})["connect_timeout"] = 5
+
+# Cache condivisa: i limiti di richieste di DRF (giochi, login) contano nella
+# cache di Django. Con la cache in memoria ogni worker gunicorn conterebbe per
+# sé (limiti moltiplicati per WEB_CONCURRENCY e azzerati a ogni riavvio), quindi
+# in produzione Redis è obbligatorio: ELEFIX inietta sempre CACHE_URL
+# (resources.cache in elefix.yaml).
+CACHE_URL = os.getenv("CACHE_URL", "").strip()
+if IS_PRODUCTION and not CACHE_URL:
+    raise ImproperlyConfigured("CACHE_URL (Redis) è obbligatoria in produzione (DJANGO_ENV=prod).")
+if CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CACHE_URL,
+        }
+    }
+
+# Media: ELEFIX monta il volume persistente su services.app.media_path
+# (elefix.yaml: /app/backend/media, che è BASE_DIR/media nel container).
+MEDIA_ROOT = os.getenv("MEDIA_ROOT") or MEDIA_ROOT
+STATIC_URL = "/static/"
+
+# Build Vite servite da Django: client in FRONTEND_DIST_DIR, pannello in
+# FRONTEND_DIST_DIR/gestione. WhiteNoise serve i file, le view in
+# backend/spa.py servono index.html (fallback delle SPA e meta per i social).
+FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR") or (BASE_DIR / "frontend_dist"))
+ADMIN_SPA_PREFIX = "gestione"
+if FRONTEND_DIST_DIR.is_dir():
+    WHITENOISE_ROOT = str(FRONTEND_DIST_DIR)
+WHITENOISE_MAX_AGE = 0 if DEBUG else 300
+
+
+def _whitenoise_immutable(path, url):
+    # File con hash di Vite (assets/nome-HASH.ext): cache di un anno.
+    import re
+    return bool(re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url))
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
+
+# Testi per titolo e anteprime social (backend/spa.py). Variabili dichiarate in
+# elefix.yaml, valori per busthorror.com in extra_env dell'istanza.
+SITE_NAME = os.getenv("SITE_NAME") or os.getenv("ELEFIX_INSTANCE_DISPLAY_NAME") or "GetInvolved"
+SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Biglietti e informazioni del prossimo evento."
+SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
+# Secondi di cache della risposta pubblica GET /api/vetrina/ (docs/VETRINA.md).
+VETRINA_CACHE_SECONDS = int(os.getenv("VETRINA_CACHE_SECONDS") or "30")
+
+# Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
+ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")
+ELEFIX_PUBLIC_BASE_URL = os.getenv("ELEFIX_PUBLIC_BASE_URL", "").rstrip("/") or ELEFIX_BASE_URL
+ELEFIX_INSTANCE_SLUG = os.getenv("ELEFIX_INSTANCE_SLUG", "")
+ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv("ELEFIX_INSTANCE_AUTH_TOKEN", "")
+ELEFIX_ENVIRONMENT = os.getenv("ELEFIX_ENVIRONMENT") or "production"
+APP_VERSION = os.getenv("APP_VERSION") or "dev"
+WIDGET_SRC = os.getenv("WIDGET_SRC", "")
+WIDGET_ENDPOINT = os.getenv("WIDGET_ENDPOINT", "")
+WIDGET_TOKEN = os.getenv("WIDGET_TOKEN", "")
+STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
+
+# Email: broker ELEFIX se disponibile, altrimenti SMTP se configurato,
+# altrimenti console (sviluppo). EMAIL_BACKEND nell'env vince sempre.
+ELEFIX_EMAIL_ENABLED = os.getenv("ELEFIX_EMAIL_ENABLED", "0") == "1"
+EMAIL_NOTIFICATIONS_ENABLED = os.getenv("EMAIL_NOTIFICATIONS_ENABLED", "0") == "1"
+EMAIL_NOTIFICATIONS_SUBSCRIBE_URL = os.getenv("EMAIL_NOTIFICATIONS_SUBSCRIBE_URL", "")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT") or "587")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
+if os.getenv("EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
+elif ELEFIX_EMAIL_ENABLED and ELEFIX_BASE_URL and ELEFIX_INSTANCE_SLUG and ELEFIX_INSTANCE_AUTH_TOKEN:
+    EMAIL_BACKEND = "backend.elefix_email.ElefixEmailBackend"
+elif EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = (
+    os.getenv("DEFAULT_FROM_EMAIL")
+    or os.getenv("ELEFIX_EMAIL_FROM_DEFAULT")
+    or f"{SITE_NAME} <noreply@localhost>"
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# Job pianificati: in produzione girano in un processo a parte
+# (python manage.py run_scheduler, lanciato da docker-entrypoint.sh), mai dentro
+# i worker gunicorn. SCHEDULER_IN_PROCESS=1 li riaccende nel processo web
+# (solo per comodità in sviluppo, con un solo processo).
+SCHEDULER_IN_PROCESS = _env_bool("SCHEDULER_IN_PROCESS", default=False)
+
+# Log su stdout: ELEFIX li mostra con `docker logs inst_<slug>_app` e nel
+# portale. Senza questo, con DEBUG spento gli errori 500 non finiscono nei log.
+LOG_LEVEL = (os.getenv("LOG_LEVEL") or "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "apscheduler": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+    },
+}
+
+# Errori dell'applicazione: ELEFIX raccoglie log ed eventi del ciclo di vita,
+# non le eccezioni. Sentry è facoltativo: spento se SENTRY_DSN manca.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.getenv("SENTRY_ENVIRONMENT", ELEFIX_ENVIRONMENT),
+        release=APP_VERSION,
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE") or "0"),
+        send_default_pii=False,
+    )
+# --- fine produzione ELEFIX ---
+
+# --- biglietteria ---
+# Ticketing: payments, tickets, outbox email, scanner, refunds. See docs/API_BIGLIETTERIA.md.
+# Names follow the ELEFIX runtime contract where one exists. Values another block of this
+# file already set (ELEFIX product settings) are kept: `_bigl_default` never overrides them.
+def _bigl_default(name, value):
+    return globals()[name] if name in globals() else value
+
+
+def _bigl_env(name, default=''):
+    # ELEFIX injects every variable declared in elefix.yaml, as "" when it has no
+    # value: an empty value means "not set", so the code default applies.
+    value = (os.getenv(name) or '').strip()
+    return value if value else default
+
+
+def _bigl_bool(name, default=False):
+    return _bigl_env(name, '1' if default else '0').lower() in ('1', 'true', 'yes', 'on')
+
+
+# Public site (email links). SITE_URL is injected by ELEFIX.
+SITE_URL = _bigl_default('SITE_URL', _bigl_env('SITE_URL', '').rstrip('/'))
+FRONTEND_URL = _bigl_default('FRONTEND_URL', _bigl_env('FRONTEND_URL', SITE_URL or 'http://localhost:3001').rstrip('/'))
+# Public base of this backend, for the signed PDF / Wallet links in the email
+BACKEND_PUBLIC_URL = _bigl_env('BACKEND_PUBLIC_URL', SITE_URL or 'http://localhost:8000').rstrip('/')
+
+# ELEFIX contract (core layer): server-to-server calls to the broker and add-ons
+ELEFIX_BASE_URL = _bigl_default('ELEFIX_BASE_URL', _bigl_env('ELEFIX_BASE_URL', '').rstrip('/'))
+ELEFIX_INSTANCE_AUTH_TOKEN = _bigl_default('ELEFIX_INSTANCE_AUTH_TOKEN', _bigl_env('ELEFIX_INSTANCE_AUTH_TOKEN', ''))
+ELEFIX_INSTANCE_SLUG = _bigl_default('ELEFIX_INSTANCE_SLUG', _bigl_env('ELEFIX_INSTANCE_SLUG', ''))
+ELEFIX_INSTANCE_DISPLAY_NAME = _bigl_default('ELEFIX_INSTANCE_DISPLAY_NAME', _bigl_env('ELEFIX_INSTANCE_DISPLAY_NAME', ''))
+ELEFIX_ENVIRONMENT = _bigl_default('ELEFIX_ENVIRONMENT', _bigl_env('ELEFIX_ENVIRONMENT', 'production'))
+
+# Payments: 'elefix' = Stripe Connect through the ELEFIX broker (production),
+# 'stripe' = our own Stripe keys (local development), 'auto' = elefix when the ELEFIX
+# credentials are injected and no STRIPE_SECRET_KEY is set, otherwise stripe.
+BIGLIETTERIA_PAYMENT_PROVIDER = _bigl_env('BIGLIETTERIA_PAYMENT_PROVIDER', 'auto')
+STRIPE_PUBLISHABLE_KEY = _bigl_default('STRIPE_PUBLISHABLE_KEY', _bigl_env('STRIPE_PUBLISHABLE_KEY', ''))
+STRIPE_SECRET_KEY = _bigl_env('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = _bigl_env('STRIPE_WEBHOOK_SECRET', '')
+BIGLIETTERIA_CURRENCY = _bigl_env('BIGLIETTERIA_CURRENCY', 'eur')
+# Event dates/times and sale windows are entered as local times of this zone
+BIGLIETTERIA_EVENT_TIMEZONE = _bigl_env('BIGLIETTERIA_EVENT_TIMEZONE', 'Europe/Rome')
+# Seats stay reserved this long after an order is created
+BIGLIETTERIA_RESERVATION_MINUTES = int(_bigl_env('BIGLIETTERIA_RESERVATION_MINUTES', '30'))
+# Unpaid orders one account can hold at once for the same event (0 = no limit)
+BIGLIETTERIA_MAX_PENDING_ORDERS = int(_bigl_env('BIGLIETTERIA_MAX_PENDING_ORDERS', '2'))
+# Signed links in the email (PDF, Wallet) stay valid this many days
+BIGLIETTERIA_LINK_MAX_AGE_DAYS = int(_bigl_env('BIGLIETTERIA_LINK_MAX_AGE_DAYS', '400'))
+
+# Google Wallet add-on (injected by ELEFIX, docs/ADDON_GOOGLE_WALLET.md)
+GOOGLE_WALLET_ENABLED = _bigl_env('GOOGLE_WALLET_ENABLED', '0')
+GOOGLE_WALLET_STATUS_URL = _bigl_env('GOOGLE_WALLET_STATUS_URL', '')
+GOOGLE_WALLET_PASSES_URL = _bigl_env('GOOGLE_WALLET_PASSES_URL', '')
+BIGLIETTERIA_WALLET_ISSUER_NAME = _bigl_env('BIGLIETTERIA_WALLET_ISSUER_NAME', ELEFIX_INSTANCE_DISPLAY_NAME)
+
+# Fiscal title: 'registratore' (plan B, receipt printed at the door) or 'provider' (plan A)
+TITOLO_FISCALE_MODE = _bigl_env('TITOLO_FISCALE_MODE', 'registratore')
+TITOLO_FISCALE_PROVIDER_URL = _bigl_env('TITOLO_FISCALE_PROVIDER_URL', '')
+TITOLO_FISCALE_PROVIDER_API_KEY = _bigl_env('TITOLO_FISCALE_PROVIDER_API_KEY', '')
+
+# Email. The tickets email is category "account" (always allowed by ELEFIX).
+# ELEFIX allows 30 emails/minute and 1000/day per instance: the outbox stays under both.
+ELEFIX_EMAIL_ENABLED = _bigl_default('ELEFIX_EMAIL_ENABLED', _bigl_env('ELEFIX_EMAIL_ENABLED', '0') == '1')
+BIGLIETTERIA_EMAIL_CATEGORY = _bigl_env('BIGLIETTERIA_EMAIL_CATEGORY', 'account')
+BIGLIETTERIA_EMAIL_FROM_NAME = _bigl_env('BIGLIETTERIA_EMAIL_FROM_NAME', ELEFIX_INSTANCE_DISPLAY_NAME)
+BIGLIETTERIA_EMAIL_REPLY_TO = _bigl_env('BIGLIETTERIA_EMAIL_REPLY_TO', '')
+BIGLIETTERIA_EMAIL_MAX_ATTEMPTS = int(_bigl_env('BIGLIETTERIA_EMAIL_MAX_ATTEMPTS', '10'))
+BIGLIETTERIA_EMAIL_PER_MINUTE = int(_bigl_env('BIGLIETTERIA_EMAIL_PER_MINUTE', '25'))
+BIGLIETTERIA_EMAIL_PER_DAY = int(_bigl_env('BIGLIETTERIA_EMAIL_PER_DAY', '950'))
+STAGING_EMAIL_ALLOWLIST = [a.strip().lower() for a in _bigl_env('STAGING_EMAIL_ALLOWLIST', '').split(',') if a.strip()]
+DEFAULT_FROM_EMAIL = _bigl_default('DEFAULT_FROM_EMAIL', _bigl_env('DEFAULT_FROM_EMAIL', 'biglietti@busthorror.com'))
+if 'EMAIL_BACKEND' not in globals():
+    EMAIL_HOST = _bigl_env('EMAIL_HOST', '')
+    if EMAIL_HOST:
+        EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+        EMAIL_PORT = int(_bigl_env('EMAIL_PORT', '587'))
+        EMAIL_HOST_USER = _bigl_env('EMAIL_HOST_USER', '')
+        EMAIL_HOST_PASSWORD = _bigl_env('EMAIL_HOST_PASSWORD', '')
+        EMAIL_USE_TLS = _bigl_bool('EMAIL_USE_TLS', True)
+    else:
+        EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Periodic jobs (outbox every 30 s, order expiry + Wallet + fiscal retries every minute).
+# On ELEFIX they run in `manage.py run_scheduler` (api/scheduler.py register_jobs).
+BIGLIETTERIA_SCHEDULER_ENABLED = _bigl_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
+
+# Concurrency tests on SQLite (biglietteria/tests/test_concurrency.py): a file test
+# database where every transaction takes the write lock at BEGIN. Off by default.
+if _bigl_env('BIGLIETTERIA_CONCURRENCY_TESTS') == '1' and DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    DATABASES['default'].setdefault('TEST', {})['NAME'] = str(BASE_DIR / 'test_concurrency.sqlite3')
+    DATABASES['default'].setdefault('OPTIONS', {}).update({'transaction_mode': 'IMMEDIATE', 'timeout': 30})
+# --- fine biglietteria ---
+
+# --- giochi ---
+# Classifiche e obiettivo di comunità dei giochi (app giochi). Valori predefiniti e
+# spiegazioni in giochi/conf.py; qui solo quello che si vuole cambiare.
+GIOCHI = {
+    "LIMITI": {
+        "avvio_utente": "20/min",
+        "avvio_ip": "60/min",
+        "risultato_utente": "20/min",
+        "risultato_ip": "60/min",
+    },
+    "FUSO_SETTIMANA": "Europe/Rome",
+}
+# --- fine giochi ---
+
+# --- programma PR ---
+# Programma PR (app pr). Valori predefiniti e spiegazioni in pr/conf.py; qui solo
+# quello che si vuole cambiare. Vedi docs/PROGRAMMA_PR.md.
+PR = {}
+# --- fine programma PR ---

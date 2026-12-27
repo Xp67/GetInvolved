@@ -11,6 +11,10 @@ import EventEdit from "./pages/EventEdit";
 import Profile from "./pages/Profile";
 import AdminOnboarding from "./pages/AdminOnboarding";
 import Navbar from "./components/Navbar";
+// --- biglietteria ---
+import ScannerPage from "./biglietteria/scanner/ScannerPage";
+// --- fine biglietteria ---
+import { ROUTER_BASENAME } from "@shared/env";
 import '@fontsource/roboto/300.css';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
@@ -23,7 +27,8 @@ function Logout() {
 
 function AppContent() {
     const location = useLocation();
-    const hideNavbar = location.pathname === '/onboarding';
+    // Lo scanner è a schermo intero (telefono all'ingresso)
+    const hideNavbar = location.pathname === '/onboarding' || location.pathname.startsWith('/scanner/');
 
     return (
         <>
@@ -79,6 +84,17 @@ function AppContent() {
                     }
                 />
 
+                {/* --- biglietteria --- */}
+                <Route
+                    path="/scanner/:eventId"
+                    element={
+                        <ProtectedRoute>
+                            <ScannerPage />
+                        </ProtectedRoute>
+                    }
+                />
+                {/* --- fine biglietteria --- */}
+
                 {/* Catch-all */}
                 <Route path="*" element={<NotFound />} />
             </Routes>
@@ -88,7 +104,7 @@ function AppContent() {
 
 function App() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={ROUTER_BASENAME}>
             <AppContent />
         </BrowserRouter>
     );

@@ -277,7 +277,7 @@ function Onboarding({ embedded = false, onComplete }: OnboardingProps = {}) {
                                             Dove vivi?
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary" textAlign="center">
-                                            Ci aiuterà a consigliarti eventi vicino a te
+                                            Facoltativo: ci aiuta a capire da dove arriva chi viene alle nostre feste
                                         </Typography>
                                         <Box sx={{ width: '100%', maxWidth: 400 }}>
                                             <AddressAutocomplete

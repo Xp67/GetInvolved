@@ -16,6 +16,8 @@ class EventSerializer(serializers.ModelSerializer):
             'poster_image', 'hero_image', 'organizer_logo',
             'background_color', 'google_wallet_class_id', 'ticket_clauses',
             'status', 'organizer', 'organizer_name', 'created_at', 'ticket_categories',
+            # --- biglietteria ---
+            'legal_capacity', 'max_tickets_per_order',
         ]
         read_only_fields = ['organizer', 'created_at', 'google_wallet_class_id']
 

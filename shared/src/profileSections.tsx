@@ -38,7 +38,8 @@ export function buildProfileConfig(
         },
         {
             id: "affiliated_users",
-            label: variant === "admin" ? "Utenti Affiliati" : "Affiliazioni",
+            // --- programma PR --- (nel sito la sezione è la pagina del PR)
+            label: variant === "admin" ? "Utenti Affiliati" : "Programma PR",
             icon: <PeopleIcon />,
             component: sections.Affiliations,
         },

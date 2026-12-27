@@ -20,8 +20,12 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.static import serve
 from api.views import CreateUserView
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from backend.auth_throttles import ThrottledTokenObtainPairView, ThrottledTokenRefreshView
 from django.http import HttpResponse
+# --- biglietteria ---
+from biglietteria.webhooks import elefix_payment_update
+from biglietteria.connect import legacy_payments_redirect
+# --- fine biglietteria ---
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -29,14 +33,49 @@ def health(request):
 
 urlpatterns = [
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    path("", health, name="health"),
     path('admin/', admin.site.urls),
     path('api/user/register/', CreateUserView.as_view(), name='register'),
-    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # Login e rinnovo con limiti di frequenza (backend/auth_throttles.py)
+    path('api/token/', ThrottledTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', ThrottledTokenRefreshView.as_view(), name='token_refresh'),
     path('api-auth/', include('rest_framework.urls')),
+    # --- biglietteria ---
+    path('api/biglietteria/', include('biglietteria.urls')),
+    # Fixed path of the ELEFIX contract (payment confirmations from the Stripe Connect broker)
+    path('api/v1/payments/internal/payment-update/', elefix_payment_update, name='elefix-payment-update'),
+    # Fixed link in ELEFIX/Stripe emails (Airlance's path) -> panel payments page.
+    # Must stay above the SPA catch-all at the bottom.
+    re_path(r'^admin-panel/impostazioni/pagamenti/?$', legacy_payments_redirect, name='legacy-payments-redirect'),
+    # --- fine biglietteria ---
+    # --- giochi ---
+    path('api/giochi/', include('giochi.urls')),
+    # --- fine giochi ---
+    # --- programma PR ---
+    path('api/biglietteria/pr-codes/', include('pr.urls_validate')),
+    path('api/pr/', include('pr.urls')),
+    # --- fine programma PR ---
+    # --- vetrina ---
+    path('api/vetrina/', include('vetrina.urls')),
+    # --- fine vetrina ---
     path('api/', include('api.urls')),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+# --- produzione ELEFIX ---
+# Healthcheck, robots.txt e le due SPA (backend/spa.py). Il catch-all del sito
+# deve restare l'ultima rotta: le rotte nuove vanno aggiunte sopra questo blocco.
+from django.views.generic import RedirectView  # noqa: E402
+from backend import spa  # noqa: E402
+
+urlpatterns += [
+    path("api/health", spa.health, name="health"),
+    path("api/health/", spa.health),
+    path("robots.txt", spa.robots_txt, name="robots-txt"),
+    re_path(r"^gestione$", RedirectView.as_view(url="/gestione/", permanent=False)),
+    re_path(r"^gestione/.*$", spa.admin_spa, name="admin-spa"),
+    re_path(r"^(?!(?:api|api-auth|admin|media|static)(?:/|$)).*$", spa.client_spa, name="client-spa"),
+]
+# --- fine produzione ELEFIX ---

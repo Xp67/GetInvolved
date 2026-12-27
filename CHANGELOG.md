@@ -1,0 +1,85 @@
+# Changelog
+
+Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
+versione, con `### Riepilogo` per le note mostrate nel catalogo.
+
+## [v0.1.0] - 2026-12-26
+
+### Riepilogo
+- Prima versione di GetInvolved come prodotto a catalogo ELEFIX.
+- Sito, pannello organizzatori (`/gestione/`) e API sullo stesso dominio.
+- Un sito vende i biglietti di un solo evento: gli eventi li crea solo
+  l'admin, chi si registra può comprare ma non creare eventi.
+- Biglietti in vendita sul sito: scegli la fascia, paghi con carta e ricevi
+  i biglietti con QR per email, in PDF e su Google Wallet.
+- Fasce di prezzo in sequenza (early bird, prevendite), posti tenuti per
+  30 minuti durante il pagamento, capienza dell'evento sempre rispettata.
+- Scanner all'ingresso dal telefono: legge i QR anche senza rete e si
+  riapre offline; i biglietti già entrati o rimborsati si vedono subito.
+- Nel pannello: ordini e rimborsi, vendite, collegamento dei pagamenti.
+- Programma PR: ogni PR ha il suo codice e link, sconto per chi compra,
+  provvigioni, classifica e richiesta di pagamento.
+- Giochi sul sito con classifiche e obiettivo di comunità; le partite di
+  Zucco vengono ricontrollate dal server.
+- Anteprime corrette quando si condivide la home o un evento sui social.
+- La home del sito è la pagina dell'evento in vetrina, con i suoi colori e le
+  sue immagini; l'admin prepara il look del prossimo evento, lo guarda in
+  anteprima e sceglie quando metterlo in vetrina.
+
+### Added
+- `elefix.yaml`, `Dockerfile` unico e `docker-entrypoint.sh`: build Vite di
+  `client` e `admin`, gunicorn + WhiteNoise, healthcheck `/api/health`,
+  volume media su `/app/backend/media`, migrate one-shot compatibile.
+- Impostazioni di produzione dal contratto runtime ELEFIX (`DEBUG` spento di
+  default, host e origini CSRF dall'env, cookie `Secure`, CORS chiuso, Redis,
+  log su stdout, Sentry facoltativo).
+- `backend/spa.py`: fallback delle due SPA, meta Open Graph/Twitter per home,
+  pagina evento e `/giochi/`, widget feedback ELEFIX nel pannello.
+- Backend email `backend.elefix_email.ElefixEmailBackend` verso il broker ELEFIX.
+- `manage.py run_scheduler`: job pianificati in un processo dedicato.
+- Biglietteria (`backend/biglietteria/`, `docs/API_BIGLIETTERIA.md`): ordini
+  con prenotazione dei posti, fasce in sequenza, capienza legale, pagamento
+  con il broker Stripe Connect di ELEFIX (Stripe diretto in locale), biglietti
+  emessi solo sull'esito firmato, PDF, coda email entro i limiti del broker,
+  Google Wallet tramite l'add-on, titolo fiscale, rimborsi, pagamenti doppi o
+  tardivi da rimborsare, statistiche, permessi `tickets.scan`,
+  `tickets.refund`, `tickets.sales_view`, `payments.manage`.
+- Sito: acquisto nella pagina evento, pagina dell'ordine `/ordini/<id>` con
+  Payment Element, conto alla rovescia sull'orologio del server, "In vendita
+  dal …" per le fasce non ancora aperte, i miei biglietti.
+- Pannello: scanner a schermo intero `/gestione/scanner/<id>` con elenco e
+  coda in IndexedDB e service worker per riaprirlo senza rete; sezioni
+  Ordini e rimborsi, Vendite, Pagamenti (onboarding Stripe Connect); campi
+  di capienza, limite per ordine e fasce negli editor.
+- Programma PR (`backend/pr/`, `docs/PROGRAMMA_PR.md`): codici e link `?pr=`,
+  sconto calcolato dal server, provvigioni stornate sui rimborsi, classifica
+  per nickname, richiesta di pagamento, pannello `pr.manage` con export CSV.
+- Giochi (`backend/giochi/`, `docs/API_GIOCHI.md`): partite firmate,
+  classifiche, obiettivo di comunità, SDK `/static/giochi/giochi-sdk.js`,
+  rigioco delle partite di Zucco con Node nel container.
+- Vetrina (`backend/vetrina/`, `docs/VETRINA.md`): allestimento per evento
+  (`EventTheme`: colori validati, font dei titoli da lista chiusa, sfondo,
+  immagine social), evento in vetrina (`SiteSettings`, solo eventi
+  pubblicati), `GET /api/vetrina/` con cache breve e `?anteprima=<id>` per
+  gli admin, permesso `site.showcase_manage`, sezione "Vetrina del sito" nel
+  pannello, meta Open Graph della home dall'evento in vetrina.
+- Redirect `/admin-panel/impostazioni/pagamenti` → pagina Pagamenti del pannello.
+
+### Changed
+- La home non elenca più gli eventi pubblici (`EventCard` rimosso): mostra
+  l'evento in vetrina o "prossimo evento in arrivo". Testo dell'onboarding e
+  `SITE_DESCRIPTION` di default adattati al sito di un solo evento.
+- Il pannello organizzatori si apre su `/gestione/` (base di Vite e del router).
+- I job pianificati non partono più dentro i processi web.
+- Date degli eventi e "oggi" dei job in ora italiana (`TIME_ZONE = Europe/Rome`).
+- Se il rinnovo del token fallisce per la rete, la sessione resta aperta.
+
+### Security
+- IP vero del visitatore da `CF-Connecting-IP` solo dal proxy ELEFIX, per
+  limiti e log; Redis obbligatorio in produzione per i limiti condivisi.
+- Limiti di frequenza su login (per IP e per email), registrazione e rinnovo
+  del token.
+- Un pagamento confermato per meno del totale non emette biglietti.
+- Al massimo 2 ordini non pagati per account ed evento (posti non bloccabili).
+- Export CSV dei pagamenti PR protetto dalle formule; classifica PR solo per
+  eventi pubblici.

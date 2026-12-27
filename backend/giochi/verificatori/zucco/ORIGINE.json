@@ -1,0 +1,11 @@
+{
+  "origine": "halloween-2027 (Xp67): 14_Giochi_e_Community/giochi/zucco/src/",
+  "commit": "77408fb73288ee2b884fdbdee994107e134f2f97",
+  "versione": 6,
+  "file": {
+    "boss.js": "732816f3a4f9d040aa02d9b837af959d4fb6779223f8f8ed9bdaf0e4740c3f44",
+    "costanti.js": "e583a9e36314c60f509ed790b243d2bbb165d6171080b1686d5a5e90d885ecef",
+    "punti.js": "ee399f57b61b94e5483df1fd1716230be09e2ff14ded5a76cd7336b7d2a99757",
+    "sim.js": "ba51b7deaa9a33c80c94e11561ed3720087a002b42028d4b5549ec7fd31d8fb0"
+  }
+}

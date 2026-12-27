@@ -1,0 +1,479 @@
+# GetInvolved su ELEFIX
+
+GetInvolved è un **prodotto a catalogo ELEFIX**. Ogni sito (per primo
+`busthorror.com`) è un'**istanza** ELEFIX: un container con l'immagine di
+GetInvolved, un Postgres e un Redis dedicati, un volume per gli upload, e il
+dominio personalizzato collegato da ELEFIX.
+
+Riferimenti ELEFIX (repo `Xp67/ELEFIX`): `docs/PRODUCT_INTEGRATION_GUIDE.md`
+(qui citata come "guida §N") e `docs/RUNTIME_CONTRACT.md`.
+
+## Come è fatto il container
+
+Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
+
+| Percorso | Cosa | Chi lo serve |
+|---|---|---|
+| `/` e ogni route del sito | sito pubblico `client` | `backend/spa.py` → `index.html` con i meta della pagina |
+| `/assets/*` | JS/CSS con hash del sito | WhiteNoise, `Cache-Control: immutable` (1 anno) |
+| `/gestione/`, `/gestione/*` | pannello organizzatore `admin` (Vite `base: '/gestione/'`, router con `basename`) | `backend/spa.py` → `index.html` del pannello + widget ELEFIX |
+| `/gestione/assets/*` | JS/CSS con hash del pannello | WhiteNoise, immutable |
+| `/api/` | API Django REST | Django |
+| `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
+| `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
+| `/api/vetrina/` | evento in vetrina e tema per la home ([`VETRINA.md`](VETRINA.md)) | Django |
+| `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
+| `/api/pr/`, `/api/biglietteria/pr-codes/validate/` | programma PR ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
+| `/admin-panel/impostazioni/pagamenti` | link fisso delle email Stripe di ELEFIX → `/gestione/dashboard?section=pagamenti` | Django (redirect) |
+| `/gestione/scanner-sw.js` | service worker dello scanner (scope `/gestione/scanner/`) | WhiteNoise |
+| `/api/pr/` | programma PR: area del PR e gestione nel pannello ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
+| `/static/giochi/giochi-sdk.js` | SDK JS dei giochi | WhiteNoise (dopo `collectstatic`, fatto nel build) |
+| `/api/health` | healthcheck (DB raggiungibile, build presenti) | Django |
+| `/admin/` | admin Django | Django (statici da WhiteNoise su `/static/`) |
+| `/media/` | upload, sul volume persistente | Django |
+| `/robots.txt` | esclude `/gestione/`, `/admin/`, `/api/` | Django |
+
+- Ricaricare qualsiasi route delle due SPA funziona: tutto ciò che non è
+  `api/`, `admin/`, `media/`, `static/` cade sull'`index.html` giusto. Un
+  file mancante (`/assets/x.js`) dà 404, non HTML.
+- Processi: `gunicorn` (`WEB_CONCURRENCY` worker × `GUNICORN_THREADS` thread,
+  default 3 × 4) e **un** processo `python manage.py run_scheduler` per i job
+  pianificati. Su SIGTERM l'entrypoint li ferma entrambi (lo standby di ELEFIX
+  dà 10 secondi).
+- `WORKDIR /app/backend`, dove sta `manage.py`: ELEFIX esegue lì
+  `python manage.py migrate --noinput` (hook `migrate`). L'entrypoint con
+  argomenti fa solo `exec "$@"`, così il migrate one-shot degli aggiornamenti
+  esce. Le migrazioni **non** partono dall'entrypoint (guida §3.1).
+- L'entrypoint passa da `dos2unix` nel build: si può modificare da Windows.
+- Node nel runtime: solo il binario `node` (da `node:22.23.2-bookworm-slim`,
+  senza npm) per rigiocare le partite di Zucco sul server
+  (`backend/giochi/verificatori/zucco/`, vedi `API_GIOCHI.md`). L'immagine
+  cresce di circa 40 MB compressi (115-120 MB su disco). Se `node` mancasse le
+  partite restano valide ma non verificate, con un WARNING nel log.
+- Volume media: ELEFIX monta `inst_<slug>_media` su `/app/backend/media`
+  (`services.app.media_path`) = `MEDIA_ROOT`. `.dockerignore` esclude
+  `backend/media/`, così il volume nuovo nasce vuoto.
+
+### Anteprime social
+
+I crawler non eseguono JavaScript, quindi `backend/spa.py` riscrive `<title>`,
+description, canonical e i tag Open Graph/Twitter nell'`index.html` prima di
+servirlo:
+
+| Pagina | Titolo | Description | Immagine |
+|---|---|---|---|
+| `/` con evento in vetrina ([`VETRINA.md`](VETRINA.md)) | `<titolo evento> · SITE_NAME` | data · luogo. descrizione (200 caratteri) | immagine social del tema, poi hero, poi locandina, poi `SITE_OG_IMAGE` |
+| `/` senza evento in vetrina | `SITE_NAME` | `SITE_DESCRIPTION` | `SITE_OG_IMAGE` |
+| `/event/<id>` (pubblicato o concluso) | `<titolo evento> · SITE_NAME` | data · luogo. descrizione (200 caratteri) | immagine social del tema, poi hero, poi locandina, poi `SITE_OG_IMAGE` |
+| `/giochi/` e sotto | `Giochi · SITE_NAME` | testo fisso sui giochi | `SITE_OG_IMAGE` |
+| tutto il resto | default | default | default |
+
+URL assoluti da `SITE_URL`. `/login`, `/register`, `/profile`, `/onboarding` e
+le anteprime `?preview=true` e `/?anteprima=<id>` hanno `noindex`. Eventi in bozza: meta di default
+(niente fuga di bozze). Per aggiungere una pagina: `page_meta()` in
+`backend/spa.py`.
+
+### Job pianificati
+
+`django-apscheduler` partiva dentro `AppConfig.ready()`: con più worker
+gunicorn ogni job girava una volta per worker (e anche in `migrate`, nei test,
+nella shell). Ora:
+
+- i job si registrano in `api/scheduler.py` → `register_jobs()`;
+- li esegue solo `python manage.py run_scheduler`, uno per container, avviato
+  dall'entrypoint (`SCHEDULER_ENABLED=0` per spegnerlo);
+- all'avvio fa subito un giro di tutti i job (recupera quello perso mentre il
+  container era fermo), tranne se mancano migrazioni (primo avvio di
+  un'istanza: ELEFIX migra dopo l'healthcheck);
+- `run_scheduler --once` esegue un giro ed esce;
+- in sviluppo: `run_scheduler` in un secondo terminale, oppure
+  `SCHEDULER_IN_PROCESS=1` (con `runserver` partono due scheduler per via
+  dell'autoreload: va bene solo per prove).
+
+Job attuali, tutti tolleranti al ritardo (guida §35.2, standby):
+
+| Job | Ogni | Cosa fa |
+|---|---|---|
+| `conclude_past_events` | 30 min | eventi `PUBLISHED` con data passata (ora italiana) → `CONCLUDED` |
+| `biglietteria_send_outbox` | 30 s | coda email dei biglietti (`OutboxEmail`), entro i limiti del broker |
+| `biglietteria_maintenance` | 1 min | scadenza degli ordini non pagati, sincronizzazione Wallet, ritentativi del titolo fiscale |
+
+I job della biglietteria si spengono con `BIGLIETTERIA_SCHEDULER_ENABLED=0`.
+Fuso orario: `TIME_ZONE = 'Europe/Rome'` con `USE_TZ` acceso. Nel database le
+ore restano in UTC; "oggi" è `timezone.localdate()`, cioè la data italiana,
+e le API restituiscono le date con l'offset italiano (`+01:00`/`+02:00`).
+
+Un job nuovo deve essere idempotente. Se deve partire a un'ora precisa anche
+con l'istanza addormentata (es. email programmate), lo standby va spento per
+l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
+
+## Servizi ELEFIX usati
+
+| Servizio | Stato in GetInvolved | Senza il servizio |
+|---|---|---|
+| Provisioning, Postgres, Redis, volume media, migrate, aggiornamenti | usato | — |
+| Dominio personalizzato (`busthorror.com`) | usato, niente codice: host da `ALLOWED_HOSTS`, URL canonica da `SITE_URL` | resta il subdominio ELEFIX |
+| Backup | `pg_dump` notturno del DB fatto da ELEFIX | — |
+| Widget feedback | montato solo nel pannello `/gestione/` se `WIDGET_SRC` e `WIDGET_TOKEN` ci sono; mai sul sito pubblico (pagine d'acquisto) | nessun pulsante, una riga nei log |
+| Log ed eventi | log su stdout (`docker logs inst_<slug>_app`, portale ELEFIX) | — |
+| Broker email | backend Django `backend.elefix_email.ElefixEmailBackend` | SMTP se `EMAIL_HOST`, altrimenti console |
+| Stripe Connect | usato dalla biglietteria (`biglietteria/payments.py`), vedi sotto | `409`: "vendite online non ancora attive"; il biglietto con QR resta valido |
+| GA4 | **non** caricato: serve prima un banner cookie (Garante privacy) | nessuna analytics |
+| Onboarding magic-link | **non** implementato: hook `issue_magic_link: ""` | primo admin creato a mano |
+| Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
+
+Regola ELEFIX "fallback obbligatorio senza add-on": ogni funzione legata a un
+add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
+GetInvolved: email di cortesia (`notification`) solo con l'add-on "Servizio
+email", altrimenti niente email ma tutto visibile nell'area utente; il
+biglietto con QR univoco vale sempre da solo; SIAE è un passaggio in più che
+non blocca la vendita.
+
+**Errori dell'applicazione**: ELEFIX raccoglie log ed eventi del ciclo di vita
+dell'istanza, non le eccezioni. Per questo c'è Sentry facoltativo
+(`SENTRY_DSN`, spento se vuota; `send_default_pii=False`). Senza Sentry gli
+errori 500 finiscono comunque nei log con traceback.
+
+## Variabili d'ambiente
+
+### Iniettate da ELEFIX (contratto runtime, layer 1)
+
+| Variabile | Uso in GetInvolved |
+|---|---|
+| `DJANGO_ENV=prod` | rende obbligatoria `SECRET_KEY` |
+| `SECRET_KEY` | chiave Django |
+| `DEBUG` | `0` in produzione (se manca: spento) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato (senza `DB_NAME`: SQLite) |
+| `CACHE_URL` | cache Redis di Django, condivisa dai worker gunicorn: ci contano i limiti di richieste di DRF (giochi). Obbligatoria con `DJANGO_ENV=prod` (senza, il container non parte) |
+| `ALLOWED_HOSTS` | subdominio ELEFIX, dominio personalizzato, `localhost`, `127.0.0.1` |
+| `CORS_ALLOWED_ORIGINS` | URL dell'istanza (stessa origine: CORS resta chiuso) |
+| `SITE_URL`, `SITE_URL_MODE`, `SITE_URL_STATUS` | URL canonica, og:url, origini CSRF; https → `ASSUME_HTTPS` |
+| `ELEFIX_BASE_URL` | chiamate server-to-server verso ELEFIX (mai dal browser) |
+| `ELEFIX_PUBLIC_BASE_URL` | chiamate dal browser verso ELEFIX |
+| `ELEFIX_INSTANCE_SLUG`, `ELEFIX_INSTANCE_AUTH_TOKEN` | identità e token (`X-Elefix-Auth-Token`) per broker e callback |
+| `ELEFIX_INSTANCE_DISPLAY_NAME` | fallback di `SITE_NAME` |
+| `ELEFIX_ENVIRONMENT` | `production` / `staging` (ambiente Sentry) |
+| `WIDGET_SRC`, `WIDGET_ENDPOINT`, `WIDGET_TOKEN`, `WIDGET_PROJECT` | widget feedback nel pannello |
+| `ELEFIX_EMAIL_ENABLED`, `ELEFIX_EMAIL_FROM_DEFAULT`, `EMAIL_NOTIFICATIONS_*` | broker email |
+| `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
+| `APP_VERSION` | versione installata (health, Sentry) |
+| `GA4_*` | ignorate per ora |
+
+### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
+
+| Variabile | Default | Per busthorror.com |
+|---|---|---|
+| `SITE_NAME` | nome dell'istanza | `Bus Thorror` (da confermare) |
+| `SITE_DESCRIPTION` | "Biglietti e informazioni del prossimo evento." | testo della festa |
+| `SITE_OG_IMAGE` | nessuna | es. `/media/og/busthorror.jpg` caricata nel volume, 1200×630 |
+| `WEB_CONCURRENCY` | `3` | alzare per il picco dell'early bird se la VM regge |
+| `SCHEDULER_ENABLED` | `1` | |
+| `LOG_LEVEL` | `INFO` | |
+| `SENTRY_DSN` | vuota (spento) | facoltativo |
+| `BIGLIETTERIA_*`, `TITOLO_FISCALE_*`, `STAGING_EMAIL_ALLOWLIST`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | vedi `elefix.yaml` e [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md) §12 | `TITOLO_FISCALE_PROVIDER_API_KEY` solo in `extra_env` |
+
+Un valore vuoto vale come "non impostata": ELEFIX inietta ogni variabile
+dichiarata, anche senza valore, e il codice usa il suo default.
+
+### Solo del prodotto (non serve impostarle su ELEFIX)
+
+`ASSUME_HTTPS` (default: vero se `SITE_URL` è https), `CSRF_TRUSTED_ORIGINS`
+(default: `SITE_URL` + `CORS_ALLOWED_ORIGINS` + `https://<host>` di
+`ALLOWED_HOSTS`), `SECURE_HSTS_SECONDS` (default 3600), `SECURE_SSL_REDIRECT`
+(default spento: il redirect lo fa Cloudflare), `GUNICORN_THREADS`,
+`GUNICORN_TIMEOUT`, `EMAIL_BACKEND`, `EMAIL_HOST`…, `DEFAULT_FROM_EMAIL`,
+`SENTRY_TRACES_SAMPLE_RATE`, `FRONTEND_DIST_DIR`, `MEDIA_ROOT`,
+`SCHEDULER_IN_PROCESS`, `REAL_IP_HEADER`, `TRUSTED_PROXY_NETWORKS`,
+`NUM_PROXIES` (vedi "IP del visitatore"), `AUTH_RATE_LOGIN_IP` (30/min),
+`AUTH_RATE_LOGIN_TARGET` (10/min per email), `AUTH_RATE_REGISTER_IP`
+(20/ora), `AUTH_RATE_REFRESH_IP` (120/min). Elenco completo con commenti:
+`.env.example`.
+
+### Perché `ASSUME_HTTPS`
+
+Su ELEFIX il TLS lo chiude Cloudflare; il Caddy delle istanze inoltra in http
+e scrive `X-Forwarded-Proto: http`. Con solo `SECURE_PROXY_SSL_HEADER`, Django
+crederebbe ogni richiesta in chiaro: link assoluti `http://` (contenuto misto),
+niente HSTS. `backend.middleware.ForwardedProtoMiddleware` riscrive l'header a
+`https` (il container è raggiungibile solo dal proxy). Per lo stesso motivo
+`SECURE_SSL_REDIRECT` resta spento: dietro un proxy che dice "http" andrebbe in
+loop, e il redirect a https lo fa già Cloudflare. `manage.py check --deploy`
+segnala quindi W008 (redirect), W005/W021 (HSTS senza sottodomini né preload)
+e W019 (`X_FRAME_OPTIONS = SAMEORIGIN`, serve all'anteprima evento nel
+pannello): sono scelte volute.
+
+### IP del visitatore
+
+I limiti per IP (DRF, giochi) e i log devono vedere l'IP di chi naviga, non
+quello del proxy. La catena su ELEFIX (codice ELEFIX: `infra/Caddyfile.prod`,
+`infra/docker-compose.prod.yml`, `apps/instances/docker_runtime.py`
+`_caddy_labels`, `apps/common/real_ip.py`):
+
+    visitatore → Cloudflare (TLS) → cloudflared sull'host → Caddy (caddy-docker-proxy, 127.0.0.1:80) → container, gunicorn :8000
+
+- Il blocco Caddy dell'istanza è generato dalle label del container: solo
+  `reverse_proxy {{upstreams 8000}}`, niente `header_up` né `trusted_proxies`
+  (lo snippet con `X-Real-IP` vale solo per il Django di ELEFIX).
+- Quindi `REMOTE_ADDR` è l'IP di Caddy sulla rete Docker (172.x) e
+  `X-Forwarded-For` ha **un solo** indirizzo, il gateway Docker visto da Caddy:
+  uguale per tutti. `NUM_PROXIES=1` di DRF darebbe quello: un limite per IP
+  diventerebbe un limite globale.
+- L'IP vero è in `CF-Connecting-IP`: Cloudflare lo scrive sovrascrivendo quello
+  del client, Caddy lo inoltra com'è, e Caddy è legato a 127.0.0.1 (solo
+  cloudflared lo raggiunge). È lo schema della guida §24.9.
+
+`backend.middleware.RealClientIpMiddleware`, primo di `MIDDLEWARE`, copia
+`REAL_IP_HEADER` (default `CF-Connecting-IP`; `off` per spegnerlo) in
+`REMOTE_ADDR` e `X-Forwarded-For` **solo** se la connessione arriva da
+`TRUSTED_PROXY_NETWORKS` (default `127.0.0.0/8,::1/128,172.16.0.0/12`, come
+ELEFIX) e il valore è un IP valido. `REST_FRAMEWORK["NUM_PROXIES"]` vale 0
+(`NUM_PROXIES` da env): DRF usa `REMOTE_ADDR` e ignora un `X-Forwarded-For`
+mandato dal client. Il log di accesso di gunicorn scrive per primo l'IP di
+`REAL_IP_HEADER`, poi `via <IP del proxy>`.
+
+Limiti noti: un altro container sulla stessa rete Docker potrebbe chiamare
+l'istanza con un `CF-Connecting-IP` inventato (l'IP serve per limiti e log, mai
+per i permessi). Se ELEFIX cambierà le label Caddy delle istanze (per esempio
+aggiungendo `X-Real-IP`), basta `REAL_IP_HEADER=X-Real-IP` in `extra_env`.
+
+## Biglietteria e giochi
+
+- **Biglietteria** (`backend/biglietteria/`): ordini con posti prenotati,
+  pagamento tramite il broker ELEFIX (sotto), biglietti con QR emessi solo
+  sul webhook, PDF, email in coda (`OutboxEmail`, 25 al minuto), Google
+  Wallet, titolo fiscale, scanner con modalità offline, rimborsi, statistiche.
+  Permessi `tickets.scan`, `tickets.refund`, `tickets.sales_view`.
+  Riferimento per il frontend: [`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md).
+- **Scanner all'ingresso** (`/gestione/scanner/<id>`): elenco dei biglietti e
+  coda degli ingressi in IndexedDB; un service worker registrato solo dalla
+  pagina scanner, con scope `/gestione/scanner/`, tiene in cache l'index del
+  pannello e gli asset con hash (mai `/api/`), così un telefono senza rete
+  che ricarica riapre lo scanner. Versionato a ogni build: all'attivazione
+  cancella le cache vecchie. Dopo un deploy il primo caricamento può
+  mostrare ancora la versione precedente; il ricarico successivo prende la
+  nuova. Se il rinnovo del token fallisce per la rete la sessione resta.
+- **Programma PR** (`backend/pr/`, [`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)):
+  codici e link `?pr=`, sconti calcolati dal server, provvigioni, pannello
+  con permesso `pr.manage`.
+- **Giochi** (`backend/giochi/`): partite firmate, classifiche, obiettivo di
+  comunità, SDK `/static/giochi/giochi-sdk.js`; i giochi si creano con
+  `manage.py crea_giochi`. Limiti per utente e per IP nella cache Redis (vedi
+  "IP del visitatore"). Riferimento: [`API_GIOCHI.md`](API_GIOCHI.md).
+
+## Pagamenti: Stripe Connect tramite ELEFIX (per la biglietteria)
+
+ELEFIX è la *platform* Stripe Connect; ogni istanza ha il suo account
+collegato (uno per modalità `live`/`test`, scelta dal team ELEFIX). **Nel
+container non arriva nessuna secret key né l'id dell'account**: solo
+`STRIPE_PUBLISHABLE_KEY`. Ogni operazione passa dal broker ELEFIX,
+server-to-server, con `X-Elefix-Auth-Token: ELEFIX_INSTANCE_AUTH_TOKEN`
+(guida §8; codice ELEFIX `backend/apps/payments/views.py`). Base:
+`{ELEFIX_BASE_URL}/api/v1/payments/instances/{ELEFIX_INSTANCE_SLUG}/`.
+
+| Chiamata | A cosa serve |
+|---|---|
+| `GET connect/` | `{connected: false}` o lo stato dell'account (`charges_enabled`, `payouts_enabled`, `requirements`…) |
+| `POST connect/` | crea l'account collegato (idempotente) |
+| `POST connect/account-session/` | sessione per i Connect Embedded Components (onboarding/KYC dell'organizzatore nel pannello) |
+| `POST intents/` | crea il PaymentIntent sull'account collegato |
+| `GET intents/<pi>/` · `POST intents/<pi>/refund/` · `…/cancel/` · `…/capture/` | dettaglio, rimborso, annullo, cattura |
+| `GET alerts/` | avvisi KYC, dispute, payout falliti (`?include_resolved=1`) |
+
+`POST intents/` (body): `booking_id` (intero ≥ 1: usare l'id dell'ordine),
+`booking_serial` (≤ 32 caratteri), `amount_cents`, `intent_type: "full"`,
+`currency: "eur"`, `customer_email`, `customer_name`, `metadata` (stringhe),
+opzionale `apply_stripe_fee_gross_up`, `capture_method`. La commissione della
+platform la calcola ELEFIX. La chiave di idempotenza è
+`inst:<id>:booking:<booking_id>:<intent_type>`: lo stesso ordine riottiene lo
+stesso intent, quindi un nuovo tentativo di pagamento con importo diverso va
+fatto con un nuovo ordine. Risposta: `client_secret`, `payment_intent_id`,
+`connected_account_id`, `publishable_key`, importi e commissioni. `409` se
+l'istanza non è collegata o l'account non può ancora incassare: trattarlo come
+stato ("vendite online non ancora attive"), non come errore.
+
+Nel browser: `loadStripe(publishable_key, { stripeAccount: connected_account_id })`
+e Payment Element con il `client_secret`.
+
+Esito del pagamento: ELEFIX riceve i webhook Stripe e li inoltra all'istanza:
+
+    POST https://<subdominio istanza>/api/v1/payments/internal/payment-update/
+    X-Elefix-Auth-Token: <token istanza>
+    X-Elefix-Signature: sha256=<HMAC-SHA256 del body col token, hex>
+
+Body JSON (chiavi ordinate): `kind` (`payment_succeeded`, `payment_failed`,
+`payment_canceled`, `charge_refunded`, `dispute_funds_withdrawn`, …),
+`payment_intent_id`, `external_booking_id` (= `booking_id`),
+`external_booking_serial`, `amount_cents`, `refunded_amount_cents`, `status`,
+`currency`, `ts`. Il percorso è fisso lato ELEFIX: la biglietteria deve
+registrare quella rotta (sta sotto `/api/`, quindi non la copre il catch-all),
+verificare token **e** firma con `hmac.compare_digest` (con un limite su
+`Content-Length` prima di leggere il body), essere idempotente su
+`(payment_intent_id, kind)` e rispondere 2xx solo a elaborazione riuscita
+(ELEFIX ritenta su errore). Il biglietto si emette su `payment_succeeded`.
+
+Da sapere:
+
+- Il link "site-link" delle email Stripe (relay ELEFIX) porta a
+  `/admin-panel/impostazioni/pagamenti` (percorso di Airlance, costante
+  `_INSTANCE_PAYMENTS_PATH` in ELEFIX): GetInvolved lo reindirizza a
+  `/gestione/dashboard?section=pagamenti`.
+- Dopo un cambio `live`/`test` il team ELEFIX deve ricreare il container (la
+  publishable key cambia) e l'organizzatore rifà l'onboarding di quella
+  modalità.
+- In sviluppo locale non c'è ELEFIX: il broker non è raggiungibile e le
+  chiamate falliscono. Per provare davvero serve un'istanza locale ELEFIX
+  (`.env.elefix`, guida §33), che però non riceve i webhook (il cloud non
+  raggiunge il PC).
+
+## Email tramite ELEFIX (per la biglietteria)
+
+Con `ELEFIX_EMAIL_ENABLED=1` (e `ELEFIX_BASE_URL`, `ELEFIX_INSTANCE_SLUG`,
+`ELEFIX_INSTANCE_AUTH_TOKEN` presenti) `EMAIL_BACKEND` diventa
+`backend.elefix_email.ElefixEmailBackend`: ogni `send_mail` /
+`EmailMultiAlternatives` di Django va a
+
+    POST {ELEFIX_BASE_URL}/api/v1/mailer/instances/{slug}/send/
+
+ELEFIX spedisce dal suo dominio verificato; l'app sceglie solo il nome del
+mittente (display name di `from_email`, es. `Bus Thorror <noreply@…>`: conta
+solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
+`(nome, bytes, mimetype)`: massimo 10 MB l'uno, 25 MB in tutto.
+
+- Biglietti, conferme d'ordine, reset password = `category: account`
+  (default): sempre consentite, gratuite. Il biglietto senza cui non si entra
+  è un'email `account`.
+- Promemoria e cortesie = `notification`: header
+  `X-Elefix-Email-Category: notification` sull'`EmailMessage`. Servono l'add-on
+  "Servizio email" (`EMAIL_NOTIFICATIONS_ENABLED=1`); senza, ELEFIX risponde 403
+  `addon_required` (eccezione `ElefixEmailError` con `.code`): non è un errore,
+  è il fallback (niente email, l'informazione resta nell'area utente).
+- Limiti: 30/min e 1000/giorno per istanza (429 con `retry_after_seconds`):
+  per l'invio massivo dei biglietti serve una coda con ritmo controllato.
+- Mittente di default: `DEFAULT_FROM_EMAIL`, altrimenti
+  `ELEFIX_EMAIL_FROM_DEFAULT`.
+- Con `ELEFIX_ENVIRONMENT=staging` le email vanno mandate solo a indirizzi di
+  prova (guida §36.4): la coda della biglietteria manda solo a
+  `STAGING_EMAIL_ALLOWLIST`; le altre email di Django (reset password) no.
+
+## Pubblicare una nuova versione a catalogo
+
+Una tantum (team ELEFIX): `/catalog/new` con slug `getinvolved`, repo
+`Xp67/GetInvolved`, PAT GitHub fine-grained (Contents e Metadata in sola
+lettura), `registry_image` = `registry.local/getinvolved`.
+
+Per ogni versione:
+
+```sh
+# 1. CHANGELOG.md: nuova sezione "## [vX.Y.Z] - AAAA-MM-GG" con "### Riepilogo"
+# 2. verifiche
+cd backend && .venv/Scripts/python manage.py test && .venv/Scripts/python manage.py makemigrations --check --dry-run && cd ..
+node backend/giochi/tests/js/sdk.test.mjs
+cd admin && npm run build && cd ../client && npm run build && cd ..
+# 3. tag semver e push
+git tag vX.Y.Z
+git push --follow-tags
+```
+
+Poi su ELEFIX: pagina del prodotto → **Sync ora** (oppure il sync notturno)
+→ nuova `ProductVersion`. Le istanze non si aggiornano da sole: dalla pagina
+dell'istanza → **Aggiorna** alla versione nuova. ELEFIX costruisce l'immagine
+(se non c'è nel registry), lancia il migrate in un container usa e getta con
+l'immagine nuova, poi ricrea il container dell'app.
+
+Prima di un aggiornamento durante la prevendita: è un riavvio di pochi
+secondi, ma va fatto fuori dai picchi (apertura early bird) e mai la sera
+della festa.
+
+## Collegare busthorror.com
+
+Lato codice non c'è niente da fare. Dal portale ELEFIX, pagina dell'istanza →
+dominio:
+
+1. Modalità **BYO** (il dominio è già dell'utente): ELEFIX mostra il CNAME da
+   creare sul DNS di `busthorror.com` e lo verifica. Per `www` un secondo
+   record (o un redirect sul DNS/Cloudflare verso l'apex).
+2. Quando la verifica passa (`ACTIVE`), ELEFIX aggiunge il dominio al tunnel
+   Cloudflare e ricrea il container: `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` e
+   `SITE_URL=https://busthorror.com` arrivano da soli; origini CSRF, canonical
+   e og:url seguono.
+3. Widget feedback: aggiungere `https://busthorror.com` agli
+   `allowed_origins` del progetto ELEFIX (ELEFIX aggiunge da solo solo il
+   subdominio).
+4. Stripe: l'URL del webhook è di ELEFIX, non cambia col dominio.
+5. Controllo: `curl -s https://busthorror.com/api/health` e un'anteprima di
+   condivisione (es. debugger di Facebook/LinkedIn) su `/` e su un evento.
+
+Finché il dominio è `pending`, `SITE_URL` resta il subdominio ELEFIX.
+
+## La prima volta (istanza nuova)
+
+1. Prodotto a catalogo e almeno una versione (sopra).
+2. ELEFIX → Istanze → Nuova: prodotto `getinvolved`, progetto ELEFIX
+   collegato (serve al widget), slug (es. `busthorror`).
+3. `extra_env` dell'istanza: `SITE_NAME`, `SITE_DESCRIPTION`,
+   `SITE_OG_IMAGE`, eventuale `SENTRY_DSN`; poi **Ricrea container**.
+4. Attesa del provisioning: build, DB, Redis, app, healthcheck, migrate.
+5. Primo amministratore (il magic-link non c'è ancora), dal terminale
+   dell'istanza nel portale o sul server:
+   ```sh
+   docker exec -it inst_<slug>_app python manage.py createsuperuser
+   ```
+   L'utente entra su `/gestione/login` e su `/admin/`.
+6. **Ruolo Base**: chi si registra sul sito riceve il ruolo `Base`, che di
+   default ha `events.create` (GetInvolved nasce multi-organizzatore). Su
+   busthorror.com un cliente qualsiasi potrebbe creare e pubblicare eventi
+   e incassarli sul conto Stripe dell'istanza. Prima di aprire le vendite:
+   pannello → Ruoli → `Base` → togliere `events.create`, `events.edit_own`,
+   `events.delete_own` (TODO nel codice: un'impostazione per istanza).
+7. Dominio (sopra), poi immagine social in `/media/` se serve.
+8. Pagamenti: onboarding Stripe dell'organizzatore dal pannello (sezione
+   Pagamenti, permesso `payments.manage`) e scelta `live`/`test` del team ELEFIX.
+9. Verifiche: `/api/health` 200, home e una pagina evento ricaricate a mano,
+   `/gestione/dashboard` ricaricata, pulsante del widget visibile nel
+   pannello e assente sul sito, un'email di prova.
+
+## Comandi utili sull'istanza
+
+```sh
+docker logs -f inst_<slug>_app                                    # log app + scheduler
+docker exec inst_<slug>_app curl -s localhost:8000/api/health     # healthcheck
+docker exec inst_<slug>_app python manage.py showmigrations       # stato migrazioni
+docker exec inst_<slug>_app python manage.py run_scheduler --once # un giro dei job
+docker exec inst_<slug>_app env | grep -E 'WIDGET_|SITE_URL|ELEFIX_EMAIL'   # env attuali
+```
+
+Backup: lo fa ELEFIX (`pg_dump` notturno, ripristino dal portale team). **Il
+volume media non è nel backup ELEFIX**: locandine e loghi vanno salvati a parte
+(TODO: copia periodica di `inst_<slug>_media`).
+
+## Noti, da valutare
+
+Problemi minori trovati nella revisione di sicurezza e correttezza, lasciati
+così di proposito (nessuno blocca la vendita):
+
+- **Rimborso parziale dalla dashboard Stripe:** `refunds.apply_gateway_refund`
+  aggiorna gli importi ma non sa quali biglietti sono rimborsati, quindi non
+  annulla biglietti né storna le provvigioni PR. Un rimborso totale le storna.
+  I rimborsi vanno fatti dal pannello (Ordini e rimborsi), che sa quali
+  biglietti annullare.
+- **Regola dello sconto PR letta all'emissione:** il totale dell'ordine è
+  fissato al checkout, ma la ripartizione dello sconto sui singoli biglietti
+  (`pr.discount_categories`) usa la regola com'è quando arriva il pagamento.
+  Se l'organizzatore cambia le fasce scontate nei 30 minuti di mezzo cambiano
+  solo i prezzi per biglietto (e quindi i rimborsi parziali per biglietto),
+  non quanto si è pagato.
+- **Nessuna Content-Security-Policy:** le due SPA, il widget ELEFIX e
+  Stripe.js andrebbero elencati in una CSP; oggi ci sono solo `nosniff`,
+  `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` e HSTS.
+- **Id dell'organizzatore nell'API pubblica:** `GET /api/event/public/<id>/`
+  espone `organizer` (id numerico) e `organizer_name`. Nessun altro dato
+  personale, ma l'id non serve al sito.
+
+## File e codice legacy
+
+Restano nel repo ma ELEFIX non li usa: `docker-compose.yml` (vecchio
+self-hosting con `api.`/`admin.` su sottodomini separati: non funziona più col
+pannello su `/gestione/`), `backend/Dockerfile`, `admin/Dockerfile`,
+`client/Dockerfile`, `backend/Procfile`, `backend/app.yaml` (App Engine, punta a
+un modulo che non esiste). Il vecchio `api/services/google_wallet.py` (Google
+Secret Manager) è stato tolto: Google Wallet passa dall'add-on ELEFIX.

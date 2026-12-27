@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.validators import RegexValidator
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
 from django.db.models.signals import post_save
@@ -161,8 +162,11 @@ class Event(models.Model):
     hero_image = models.ImageField(upload_to='events/heroes/', null=True, blank=True)
     organizer_logo = models.ImageField(upload_to='events/logos/', null=True, blank=True)
 
-    # Styling
-    background_color = models.CharField(max_length=7, default='#FFFFFF')
+    # Styling (sfondo della pagina evento e della vetrina; il resto del tema è in vetrina.EventTheme)
+    background_color = models.CharField(
+        max_length=7, default='#FFFFFF',
+        validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', 'Colore non valido: usa il formato #RRGGBB (per esempio #FF6600).')],
+    )
 
     # Google Wallet
     google_wallet_class_id = models.CharField(max_length=200, unique=True, blank=True)
@@ -173,6 +177,12 @@ class Event(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT')
     created_at = models.DateTimeField(auto_now_add=True)
     organizer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='organized_events')
+
+    # --- biglietteria ---
+    # Legal capacity: sales stop when issued + reserved tickets reach it (0 = no limit)
+    legal_capacity = models.PositiveIntegerField(default=0)
+    max_tickets_per_order = models.PositiveIntegerField(default=6)
+    # --- fine biglietteria ---
 
     def __str__(self):
         return self.title
@@ -204,24 +214,67 @@ class TicketCategory(models.Model):
     card_bg_color = models.CharField(max_length=7, default='#FFFFFF')
     card_bg_color2 = models.CharField(max_length=7, default='#FFFFFF')
 
+    # --- biglietteria ---
+    # Categories sharing a non-empty tier_group are price bands sold one after the
+    # other (early bird -> prevendita 1 -> ...): only the first one, by sort_order,
+    # that still has stock and is inside its sale window is on sale.
+    tier_group = models.CharField(max_length=50, blank=True, default='')
+    sort_order = models.PositiveIntegerField(default=0)
+    # --- fine biglietteria ---
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+
     def __str__(self):
         return f"{self.name} - {self.event.title}"
 
     @property
     def sold_count(self):
-        return self.tickets.count()
+        # Cancelled and refunded tickets give their seat back
+        return self.tickets.filter(status__in=Ticket.ACTIVE_STATUSES).count()
 
     @property
     def remaining_quantity(self):
-        return max(0, self.total_quantity - self.sold_count)
+        from biglietteria.availability import reserved_for_category
+        return max(0, self.total_quantity - self.sold_count - reserved_for_category(self))
 
 class Ticket(models.Model):
+    # --- biglietteria ---
+    STATUS_VALID = 'valid'
+    STATUS_USED = 'used'
+    STATUS_VOID = 'void'
+    STATUS_REFUNDED = 'refunded'
+    STATUS_CHOICES = [
+        (STATUS_VALID, 'Valido'),
+        (STATUS_USED, 'Usato'),
+        (STATUS_VOID, 'Annullato'),
+        (STATUS_REFUNDED, 'Rimborsato'),
+    ]
+    # Tickets that hold a seat
+    ACTIVE_STATUSES = (STATUS_VALID, STATUS_USED)
+    # --- fine biglietteria ---
+
     category = models.ForeignKey(TicketCategory, on_delete=models.CASCADE, related_name='tickets')
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tickets')
     ticket_code = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     is_checked_in = models.BooleanField(default=False)
     checked_in_at = models.DateTimeField(null=True, blank=True)
     purchase_date = models.DateTimeField(auto_now_add=True)
+
+    # --- biglietteria ---
+    holder_name = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_VALID, db_index=True)
+    order = models.ForeignKey('biglietteria.Order', null=True, blank=True, on_delete=models.PROTECT, related_name='tickets')
+    unit_price_cents = models.PositiveIntegerField(default=0)
+    checked_in_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+    # --- fine biglietteria ---
+
+    @property
+    def display_holder_name(self):
+        if self.holder_name:
+            return self.holder_name
+        return f"{self.owner.first_name} {self.owner.last_name}".strip() or self.owner.username
 
     def __str__(self):
         return f"Ticket {self.ticket_code} - {self.owner.email}"

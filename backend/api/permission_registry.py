@@ -30,6 +30,22 @@ class Perms:
 
     # --- Biglietti ---
     TICKETS_MANAGE = 'tickets.manage'
+    # --- biglietteria ---
+    TICKETS_SCAN = 'tickets.scan'
+    TICKETS_REFUND = 'tickets.refund'
+    TICKETS_SALES_VIEW = 'tickets.sales_view'
+    # --- fine biglietteria ---
+
+    # --- programma PR ---
+    PR_MANAGE = 'pr.manage'
+    # --- fine programma PR ---
+    # --- Pagamenti (biglietteria: collegamento Stripe Connect) ---
+    PAYMENTS_MANAGE = 'payments.manage'
+    # --- fine Pagamenti ---
+
+    # --- Sito (vetrina) ---
+    SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
+    # --- fine Sito ---
 
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
@@ -60,15 +76,42 @@ PERMISSION_SEED = [
     ]),
     ('Biglietti', [
         ('Gestione Biglietti', Perms.TICKETS_MANAGE),
+        # --- biglietteria ---
+        ('Scanner ingresso', Perms.TICKETS_SCAN),
+        ('Rimborsi', Perms.TICKETS_REFUND),
+        ('Statistiche vendite', Perms.TICKETS_SALES_VIEW),
+        # --- fine biglietteria ---
     ]),
+    # --- programma PR ---
+    ('Programma PR', [
+        ('Gestione PR, regole e pagamenti', Perms.PR_MANAGE),
+    ]),
+    # --- fine programma PR ---
+    # --- Pagamenti (biglietteria) ---
+    ('Pagamenti', [
+        ('Gestione pagamenti (Stripe)', Perms.PAYMENTS_MANAGE),
+    ]),
+    # --- fine Pagamenti ---
+    # --- Sito (vetrina): evento in vetrina e allestimento. Solo Super Admin. ---
+    ('Sito', [
+        ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
+    ]),
+    # --- fine Sito ---
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
     ]),
 ]
 
-# Permissions assigned to the 'Base' role by default
+# Permissions assigned to the 'Base' role by default.
+# Il ruolo Base lo riceve chiunque si registri. GetInvolved vende i biglietti di
+# un solo evento: creare, modificare ed eliminare eventi spetta solo agli admin
+# (Super Admin, o un ruolo a cui l'admin assegna i permessi events.*).
 BASE_ROLE_PERMISSIONS = [
     Perms.EVENTS_VIEW_OWN,
+]
+
+# Permessi tolti al ruolo Base dalla migrazione api 0018.
+BASE_ROLE_REVOKED_PERMISSIONS = [
     Perms.EVENTS_CREATE,
     Perms.EVENTS_EDIT_OWN,
     Perms.EVENTS_DELETE_OWN,

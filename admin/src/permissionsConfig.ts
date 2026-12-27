@@ -33,6 +33,34 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'roles.create',
             'roles.edit',
             'roles.delete'
+        ],
+        // --- vetrina ---
+        vetrina: [
+            'site.showcase_manage'
+        ],
+        // --- fine vetrina ---
+        // --- programma PR ---
+        pr: [
+            'pr.manage'
+        ],
+        // --- fine programma PR ---
+        // --- biglietteria ---
+        // L'organizzatore dell'evento le vede comunque dentro "Gestione Evento".
+        scanner: [
+            'tickets.scan',
+            'tickets.manage'
+        ],
+        ordini: [
+            'tickets.refund',
+            'tickets.manage'
+        ],
+        vendite: [
+            'tickets.sales_view',
+            'tickets.manage'
+        ],
+        pagamenti: [
+            'payments.manage'
         ]
+        // --- fine biglietteria ---
     }
 };

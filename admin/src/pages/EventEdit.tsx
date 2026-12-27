@@ -24,7 +24,7 @@ function EventEdit() {
     const [editingCategory, setEditingCategory] = useState<any>(null);
 
     const editor = useEventEditor(id);
-    const config = EventEditConfig();
+    const config = EventEditConfig(editor.user, editor.event);
     const activeSection = config.find(s => s.id === currentSection);
     const ActiveComponent = activeSection?.component;
 
@@ -107,6 +107,10 @@ function EventEdit() {
                                 setHeroImage={editor.setHeroImage}
                                 organizerLogo={editor.organizerLogo}
                                 setOrganizerLogo={editor.setOrganizerLogo}
+                                legalCapacity={editor.legalCapacity}
+                                setLegalCapacity={editor.setLegalCapacity}
+                                maxTicketsPerOrder={editor.maxTicketsPerOrder}
+                                setMaxTicketsPerOrder={editor.setMaxTicketsPerOrder}
                                 handleEventSubmit={editor.handleEventSubmit}
                                 saving={editor.saving}
                                 handlePublish={editor.handlePublish}
@@ -115,11 +119,6 @@ function EventEdit() {
                                 categories={editor.categories}
                                 handleEditCategory={handleEditCategory}
                                 handleDeleteCategory={editor.handleDeleteCategory}
-                                attendees={editor.attendees}
-                                scannerOpen={editor.scannerOpen}
-                                startScanner={editor.startScanner}
-                                stopScanner={editor.stopScanner}
-                                validateTicket={editor.validateTicket}
                             />
                         ) : null}
                     </Paper>

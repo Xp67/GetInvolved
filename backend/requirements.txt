@@ -11,7 +11,13 @@ python-dotenv
 gunicorn
 whitenoise
 pillow
-google-cloud-secret-manager 
 qrcode
 reportlab
 django-apscheduler
+# --- produzione ELEFIX ---
+requests
+redis
+sentry-sdk
+# --- biglietteria ---
+stripe
+# --- fine biglietteria ---

@@ -1,8 +1,11 @@
 import traceback
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+
+from backend.auth_throttles import RegisterIP
 from rest_framework import generics, filters, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -18,8 +21,7 @@ from .serializers import (
     RegisterSerializer, AffiliateSerializer, TicketCategorySerializer,
     TicketSerializer, OnboardingSerializer, AdminOnboardingSerializer,
 )
-from .services.ticket_pdf import generate_ticket_pdf
-from .services.google_wallet import generate_google_wallet_url
+from .services.ticket_pdf import TicketNotValid, generate_ticket_pdf
 
 User = get_user_model()
 
@@ -128,6 +130,8 @@ class CreateUserView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
+
+    throttle_classes = [RegisterIP]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -285,21 +289,35 @@ class TicketCategoryDeleteView(generics.DestroyAPIView):
 # Ticket views
 # ---------------------------------------------------------------------------
 
-class TicketPurchaseView(generics.CreateAPIView):
-    serializer_class = TicketSerializer
+class TicketPurchaseView(APIView):
+    """Free tickets only (price 0). Paid tickets go through /api/biglietteria/checkout/.
+
+    Uses the same order service as the checkout, so capacity, price bands and the
+    per-order limit apply here too.
+    """
     permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
-        category_id = self.request.data.get('category')
+    def post(self, request):
+        # --- biglietteria ---
+        import uuid
+        from biglietteria.services import CheckoutError, ItemRequest, create_order
+
+        category = TicketCategory.objects.filter(id=request.data.get('category')).select_related('event').first()
+        if category is None:
+            return Response({"error": "Categoria biglietto non trovata."}, status=status.HTTP_400_BAD_REQUEST)
+        if category.price > 0:
+            return Response({"error": "Biglietto a pagamento: usa il checkout.", "code": "payment_required"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        user = request.user
+        name = request.data.get('holder_name') or f"{user.first_name} {user.last_name}".strip() or user.username
         try:
-            category = TicketCategory.objects.get(id=category_id)
-            if category.remaining_quantity <= 0:
-                from rest_framework.exceptions import ValidationError
-                raise ValidationError("I biglietti per questa categoria sono esauriti.")
-            serializer.save(owner=self.request.user, category=category)
-        except TicketCategory.DoesNotExist:
-            from rest_framework.exceptions import ValidationError
-            raise ValidationError("Categoria biglietto non trovata.")
+            order, _ = create_order(user, category.event_id, [ItemRequest(category.id, 1, [name])],
+                                    request.data.get('idempotency_key') or f'free:{uuid.uuid4()}')
+        except CheckoutError as exc:
+            return Response({"error": exc.message, **exc.as_dict()}, status=exc.status)
+        ticket = order.tickets.order_by('id').first()
+        return Response(TicketSerializer(ticket).data, status=status.HTTP_201_CREATED)
+        # --- fine biglietteria ---
 
 
 class UserTicketsListView(generics.ListAPIView):
@@ -329,9 +347,12 @@ class TicketValidationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        # --- biglietteria ---
+        # Same check-in as the scanner API (biglietteria.checkin): atomic valid -> used,
+        # cancelled and refunded tickets refused, every scan logged.
+        from biglietteria.checkin import check_in
         ticket_code = request.data.get('ticket_code')
         ticket_id = request.data.get('ticket_id')
-        from django.utils import timezone
 
         try:
             if ticket_code:
@@ -340,29 +361,35 @@ class TicketValidationView(APIView):
                 ticket = Ticket.objects.get(id=ticket_id)
             else:
                 return Response({"error": "Identificativo biglietto mancante"}, status=status.HTTP_400_BAD_REQUEST)
+        except (Ticket.DoesNotExist, ValueError, DjangoValidationError):
+            return Response({"error": "Biglietto non trovato"}, status=status.HTTP_404_NOT_FOUND)
 
-            if not can_manage_event_tickets(request.user, ticket.category.event):
+        if not can_manage_event_tickets(request.user, ticket.category.event):
+            from biglietteria.permissions import can_scan
+            if not can_scan(request.user, ticket.category.event):
                 return Response({"error": "Permesso negato"}, status=status.HTTP_403_FORBIDDEN)
 
-            if ticket.is_checked_in:
-                return Response({
-                    "error": "Biglietto già validato",
-                    "checked_in_at": ticket.checked_in_at,
-                    "owner_name": f"{ticket.owner.first_name} {ticket.owner.last_name}".strip() or ticket.owner.username,
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-            ticket.is_checked_in = True
-            ticket.checked_in_at = timezone.now()
-            ticket.save()
-
+        result = check_in(ticket.category.event_id, str(ticket.ticket_code), request.user)
+        ticket.refresh_from_db()
+        owner_name = ticket.display_holder_name
+        if result['result'] == 'ok':
             return Response({
                 "message": "Biglietto validato con successo",
-                "owner_name": f"{ticket.owner.first_name} {ticket.owner.last_name}".strip() or ticket.owner.username,
+                "owner_name": owner_name,
                 "category": ticket.category.name,
+                "result": "ok",
             }, status=status.HTTP_200_OK)
-
-        except Ticket.DoesNotExist:
-            return Response({"error": "Biglietto non trovato"}, status=status.HTTP_404_NOT_FOUND)
+        if result['result'] in ('already_used', 'conflict'):
+            return Response({
+                "error": "Biglietto già validato",
+                "checked_in_at": ticket.checked_in_at,
+                "owner_name": owner_name,
+                "result": "already_used",
+            }, status=status.HTTP_400_BAD_REQUEST)
+        label = {"void": "Biglietto annullato", "refunded": "Biglietto rimborsato"}.get(result['result'], "Biglietto non valido")
+        return Response({"error": label, "owner_name": owner_name, "result": result['result']},
+                        status=status.HTTP_400_BAD_REQUEST)
+        # --- fine biglietteria ---
 
 
 class TicketDownloadPDFView(APIView):
@@ -374,8 +401,15 @@ class TicketDownloadPDFView(APIView):
         if not can_access_ticket(request.user, ticket):
             return Response({"error": "Accesso negato"}, status=status.HTTP_403_FORBIDDEN)
 
+        if ticket.status not in Ticket.ACTIVE_STATUSES:
+            # Refunded or cancelled: no PDF that would look like a valid ticket
+            return Response({"error": "Biglietto non più valido", "code": "ticket_not_valid", "status": ticket.status},
+                            status=status.HTTP_410_GONE)
         try:
             buffer = generate_ticket_pdf(ticket)
+        except TicketNotValid:
+            return Response({"error": "Biglietto non più valido", "code": "ticket_not_valid", "status": ticket.status},
+                            status=status.HTTP_410_GONE)
         except Exception:
             traceback.print_exc()
             return Response({"error": "Errore generazione PDF"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -394,17 +428,20 @@ class TicketDownloadGoogleWalletView(APIView):
         if not can_access_ticket(request.user, ticket):
             return Response({"error": "Accesso negato"}, status=status.HTTP_403_FORBIDDEN)
 
+        # --- biglietteria ---
+        # Passes come from the ELEFIX Google Wallet add-on (biglietteria.wallet), the
+        # product no longer signs them itself.
+        from biglietteria import wallet
         try:
-            url = generate_google_wallet_url(ticket, request)
-        except ValueError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        except RuntimeError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        except Exception:
-            traceback.print_exc()
-            return Response({"error": "Errore generazione Google Wallet"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+            url = wallet.save_url_for(ticket)
+        except wallet.WalletInactive:
+            return Response({"error": "Google Wallet non disponibile", "code": "addon_inactive"},
+                            status=status.HTTP_403_FORBIDDEN)
+        except wallet.WalletUnavailable:
+            return Response({"error": "Google Wallet non risponde, riprova più tardi", "code": "wallet_unavailable"},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response({"url": url}, status=status.HTTP_200_OK)
+        # --- fine biglietteria ---
 
 
 # ---------------------------------------------------------------------------

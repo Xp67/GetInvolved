@@ -8,7 +8,12 @@ import Profile from './pages/Profile';
 import EventDetail from './pages/EventDetail';
 import Onboarding from './pages/Onboarding';
 import ProtectedRoute from './components/ProtectedRoute';
+// --- biglietteria ---
+import OrderPage from './pages/OrderPage';
+import RequireLogin from './components/biglietteria/RequireLogin';
+// --- fine biglietteria ---
 import { Box } from '@mui/material';
+import { ROUTER_BASENAME } from '@shared/env';
 
 function AppContent() {
     const location = useLocation();
@@ -50,6 +55,17 @@ function AppContent() {
                             </ProtectedRoute>
                         }
                     />
+                    {/* --- biglietteria --- */}
+                    {/* Pagina d'ordine, anche dal link dell'email: {FRONTEND_URL}/ordini/<id> */}
+                    <Route
+                        path="/ordini/:orderId"
+                        element={
+                            <RequireLogin>
+                                <OrderPage />
+                            </RequireLogin>
+                        }
+                    />
+                    {/* --- fine biglietteria --- */}
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
             </Box>
@@ -59,7 +75,7 @@ function AppContent() {
 
 function App() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={ROUTER_BASENAME}>
             <AppContent />
         </BrowserRouter>
     );

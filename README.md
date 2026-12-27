@@ -1,95 +1,121 @@
-This is a personal project who aim to build a website where i can sell Event Ticket of my events, i would like also to integrate a project management system with task, to do list and responsive gantt.
-i'm also new to programming so feel free to pull advice of every sorts
+# GetInvolved
 
-## Running Locally with Docker Compose
+Sito dell'evento con biglietteria e pannello per gli organizzatori. Prodotto a
+catalogo **ELEFIX**: ogni sito (per primo `busthorror.com`) è un'istanza
+ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](docs/ELEFIX.md).
 
-The easiest way to run the entire GetInvolved platform (Backend, Admin Dashboard, Client Web App, and Database) is by using Docker Compose.
+## Un solo evento per sito
 
-### Prerequisites
-- [Docker](https://docs.docker.com/get-docker/) installed on your machine
-- [Docker Compose](https://docs.docker.com/compose/install/) installed
+GetInvolved era nata come vetrina dove chiunque poteva creare e pubblicare
+eventi. Da dicembre 2026 è un'altra cosa: ogni istanza vende i biglietti di **un
+solo evento** (il primo è la festa di Halloween del 31 ottobre 2027 su
+`busthorror.com`) e ha parti che esistono solo lì: giochi con classifiche,
+programma PR, pagine e grafica dell'evento.
 
-### Setup
+- **Eventi:** li creano, modificano ed eliminano solo gli admin. Chi si registra
+  riceve il ruolo `Base`, che non ha più `events.create`, `events.edit_own` e
+  `events.delete_own` (migrazione `api` 0018, test in `backend/api/tests.py`).
+- **Vetrina:** la home (`/`) è la pagina dell'evento in vetrina, con il suo
+  allestimento (colori, font dei titoli, sfondo, immagine social). Nel pannello,
+  sezione "Vetrina del sito" (permesso `site.showcase_manage`, solo Super Admin):
+  si prepara l'allestimento del prossimo evento, lo si guarda in anteprima
+  (`/?anteprima=<id>`) e lo si mette in vetrina con una conferma. Solo eventi
+  pubblicati. Senza evento: pagina "prossimo evento in arrivo". Anteprime social
+  della home dall'evento in vetrina. Dettagli e API: [`docs/VETRINA.md`](docs/VETRINA.md).
+  L'allestimento è un modello one-to-one (`vetrina.EventTheme`) e non campi su
+  `Event`: `Event` è già il modello più collegato del progetto, il tema serve
+  solo al sito pubblico e ha un permesso suo.
+- **Resti ancora da convertire:** `/event/:id` resta per i link diretti (email,
+  ordini) e `/api/event/public/` serve ancora al selettore eventi del pannello
+  (scanner); l'onboarding chiede ancora città e generi musicali (facoltativi,
+  testo adattato); il pannello eventi resta pensato per più eventi.
 
-1. Make sure you are in the root directory of the repository.
-2. Create a `.env` file in the root directory (you can use `.env.example` if available, or create the necessary environment variables for the backend and database).
-3. Run the following command to build the images and start the containers in the background:
+| Cartella | Cosa | In produzione |
+|---|---|---|
+| `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
+| `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
+| `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
+| `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
+| `backend/vetrina/` | vetrina: evento mostrato in home e allestimento di ogni evento. API: [`docs/VETRINA.md`](docs/VETRINA.md) | `/api/vetrina/` |
+| `client/` | sito pubblico, React + Vite + TS; la home è l'evento in vetrina | `/` |
+| `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
+| `shared/` | codice comune ai due frontend (`@shared/...`) | |
 
-```bash
-docker-compose up -d --build
+Comandi da Git Bash su Windows (`.venv/Scripts/python`); su Linux/macOS
+`.venv/bin/python`.
+
+```
+-- First time
+cp .env.example .env                                  # DEBUG=1, SQLite: va bene così in locale
+cd backend && py -3.12 -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+cd backend && .venv/Scripts/python manage.py migrate
+cd admin && npm ci
+cd client && npm ci
+
+-- Run
+cd backend && .venv/Scripts/python manage.py runserver        # API su http://localhost:8000
+cd backend && .venv/Scripts/python manage.py run_scheduler    # job pianificati (facoltativo, altro terminale)
+cd client && npm run dev                                      # sito su http://localhost:3001
+cd admin && npm run dev                                       # pannello su http://localhost:3000/gestione/
+
+-- Test
+cd backend && .venv/Scripts/python manage.py test                                    # tutti i test (api, backend, biglietteria, giochi, pr, vetrina)
+cd backend && BIGLIETTERIA_CONCURRENCY_TESTS=1 .venv/Scripts/python manage.py test biglietteria   # più i test di concorrenza
+cd backend && .venv/Scripts/python manage.py makemigrations --check --dry-run
+node backend/giochi/tests/js/sdk.test.mjs                                            # SDK dei giochi
+node backend/giochi/verificatori/zucco/aggiorna.mjs --controlla                      # copia delle regole di Zucco integra
+cd client && npm test && npm run test:e2e                                            # Vitest + Playwright (Edge di sistema, API simulate)
+cd admin && npm run test:unit && npm run build && npx playwright test                # scanner, service worker, sessione offline
+cd admin && npm run build && npx tsc --noEmit -p .
+cd client && npm run build && npx tsc --noEmit -p .
+
+-- Come in produzione, in locale (un solo server, build vere)
+cd admin && npm run build && cd ../client && npm run build && cd ..
+rm -rf backend/frontend_dist && cp -r client/dist backend/frontend_dist && cp -r admin/dist backend/frontend_dist/gestione
+cd backend && .venv/Scripts/python manage.py collectstatic --noinput             # /static/ (admin Django, SDK giochi)
+cd backend && DEBUG=0 SITE_URL=http://localhost:8000 .venv/Scripts/python manage.py runserver --noreload
+# http://localhost:8000/  http://localhost:8000/gestione/  http://localhost:8000/api/health
+# http://localhost:8000/api/giochi/  http://localhost:8000/static/giochi/giochi-sdk.js
+
+-- Database
+cd backend && .venv/Scripts/python manage.py makemigrations
+cd backend && .venv/Scripts/python manage.py migrate
+# Migrazioni solo con makemigrations, mai scritte a mano.
+# Mai modificare una migrazione già applicata in produzione: aggiungerne una nuova.
+
+-- Deploy: istanza ELEFIX (https://busthorror.com)
+# Setup una tantum, dominio e prima istanza: docs/ELEFIX.md
+# CHANGELOG.md: nuova sezione "## [vX.Y.Z] - AAAA-MM-GG" con "### Riepilogo"
+git tag vX.Y.Z
+git push --follow-tags
+# ELEFIX → prodotto getinvolved → "Sync ora" → istanza → "Aggiorna" a vX.Y.Z
+-- Log e stato (sul server ELEFIX)
+docker logs -f inst_<slug>_app
+docker exec inst_<slug>_app curl -s localhost:8000/api/health
+-- Back
+# ELEFIX fa un dump del DB prima di ogni aggiornamento e, se fallisce, torna da solo
+# all'immagine e al DB precedenti. A mano: rollback dell'aggiornamento dal portale ELEFIX,
+# oppure un nuovo tag con la correzione.
+
+-- Admin
+cd backend && .venv/Scripts/python manage.py createsuperuser                  # locale
+docker exec -it inst_<slug>_app python manage.py createsuperuser              # istanza ELEFIX
+# Pannello organizzatore: /gestione/login   Admin Django: /admin/
+
+-- Backup
+# Database: pg_dump notturno di ELEFIX, ripristino dal portale team ELEFIX.
+# Upload (/media): NON sono nel backup ELEFIX, salvarli a parte (docs/ELEFIX.md).
 ```
 
-### Accessing the Applications
+In sviluppo i due server Vite chiamano le API su `http://localhost:8000`
+(`VITE_API_URL` per cambiarlo). In produzione è tutto sulla stessa origine e
+le chiamate sono relative: gli URL di base stanno in `shared/src/env.ts`
+(`@shared/env`).
 
-Once the containers are up and running, you can access the different parts of the application at the following local addresses:
+Biglietteria in locale: con `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` di test
+nel `.env` paga con Stripe diretto, su ELEFIX passa dal broker (vedi
+`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi si creano con
+`manage.py crea_giochi` (vedi `docs/API_GIOCHI.md`).
 
-- **Admin Dashboard** (for event organizers): `http://localhost:3000`
-- **Client Web App** (for ticket buyers): `http://localhost:3001`
-- **Backend API**: `http://localhost:8080`
-
-### Stopping the Applications
-
-To stop the containers, run:
-
-```bash
-docker-compose down
-```
-
-If you also want to remove the database volumes (this will delete your local database data!), run:
-```bash
-docker-compose down -v
-```
-
-## Self-Hosting with Cloudflare Tunnels (Zero Trust)
-
-If you want to host GetInvolved on your own VPS/Server and make it accessible from the internet with HTTPS (e.g., `admin.getinvolvd.com`, `www.getinvolvd.com`, `api.getinvolvd.com`) without opening firewall ports, **Cloudflare Tunnels** are the most secure and easiest way.
-
-### Prerequisites
-1.  A server (Ubuntu/Debian recommended) with Docker & Docker Compose installed.
-2.  A [Cloudflare account](https://dash.cloudflare.com/) with your domain (e.g., `getinvolvd.com`) managed by Cloudflare.
-
-### Steps
-
-1.  **Clone the repository** on your server.
-2.  **Configure `.env`**: Make sure your `.env` contains secure passwords and the appropriate API URLs. Your production `VITE_API_URL` should point to `https://api.getinvolvd.com`.
-3.  **Start the services locally** on the server:
-    ```bash
-    docker-compose up -d --build
-    ```
-4.  **Install `cloudflared`** on your server (or run it as an additional Docker container). If installing directly on Ubuntu:
-    ```bash
-    curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-    sudo dpkg -i cloudflared.deb
-    ```
-5.  **Authenticate and Create the Tunnel**:
-    ```bash
-    cloudflared tunnel login
-    cloudflared tunnel create getinvolved-tunnel
-    ```
-6.  **Route the Traffic**: Map your subdomains to the specific local ports you defined in `docker-compose.yml`.
-    ```bash
-    cloudflared tunnel route dns getinvolved-tunnel api.getinvolvd.com
-    cloudflared tunnel route dns getinvolved-tunnel admin.getinvolvd.com
-    cloudflared tunnel route dns getinvolved-tunnel www.getinvolvd.com
-    ```
-7.  **Create the Configuration File**: Create a `config.yml` (usually in `~/.cloudflared/`) pointing the domains to the localhost ports:
-    ```yaml
-    tunnel: <YOUR-TUNNEL-UUID>
-    credentials-file: /root/.cloudflared/<YOUR-TUNNEL-UUID>.json
-
-    ingress:
-      - hostname: admin.getinvolvd.com
-        service: http://localhost:3000
-      - hostname: www.getinvolvd.com
-        service: http://localhost:3001
-      - hostname: api.getinvolvd.com
-        service: http://localhost:8080
-      - service: http_status:404
-    ```
-8.  **Run the Tunnel as a Service**:
-    ```bash
-    cloudflared tunnel --config ~/.cloudflared/config.yml run getinvolved-tunnel
-    ```
-    *(Tip: install it as a system service with `sudo cloudflared service install` to make it start automatically on boot).*
-
-Now your platforms are securely accessible from the internet with automatic SSL certificates managed by Cloudflare!
+Il vecchio self-hosting con `docker-compose.yml` e sottodomini `api.`/`admin.`
+non è più supportato: vedi "File e codice legacy" in `docs/ELEFIX.md`.

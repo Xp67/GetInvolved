@@ -51,7 +51,7 @@ function Profile() {
     return (
         <Box sx={{ display: 'flex', minHeight: 'calc(100vh - 64px)', bgcolor: 'background.default', position: 'relative' }}>
             {isMobile && (
-                <IconButton onClick={() => setDrawerOpen(true)}
+                <IconButton onClick={() => setDrawerOpen(true)} aria-label="Apri il menu del profilo"
                     sx={{ position: 'fixed', top: 76, left: 16, bgcolor: 'primary.main', color: 'primary.contrastText', boxShadow: 3, zIndex: 1000, '&:hover': { bgcolor: 'primary.dark' }, width: 40, height: 40 }}>
                     <MenuIcon fontSize="small" />
                 </IconButton>
