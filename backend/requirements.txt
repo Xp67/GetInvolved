@@ -21,3 +21,6 @@ sentry-sdk
 # --- biglietteria ---
 stripe
 # --- fine biglietteria ---
+# --- servizi ELEFIX (refresh_token di Google Business cifrato) ---
+cryptography
+# --- fine servizi ELEFIX ---

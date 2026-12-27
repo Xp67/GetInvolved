@@ -10,6 +10,12 @@ const ProtectedRoute = lazy(() => import('./components/ProtectedRoute'));
 import RequireLogin from './components/biglietteria/RequireLogin';
 // --- fine biglietteria ---
 import { ROUTER_BASENAME } from '@shared/env';
+// --- comunicazione e app ---
+import GuscioGate from '@shared/elefixApp/GuscioGate';
+import { registraPushNativa } from '@shared/elefixApp/push';
+import { ACCESS_TOKEN } from './constants';
+const AccessoGoogle = lazy(() => import('./pages/AccessoGoogle'));
+// --- fine comunicazione e app ---
 
 // Solo la pagina Evento (/) è nel bundle principale: le altre si caricano quando
 // servono, così la home non scarica il codice di profilo, accesso, biglietteria
@@ -57,6 +63,15 @@ function AppContent() {
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    {/* Ultimo passo di "Accedi con Google" (broker ELEFIX §29) */}
+                    <Route
+                        path="/accesso-google"
+                        element={
+                            <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
+                                <AccessoGoogle />
+                            </Suspense>
+                        }
+                    />
                     <Route path="/password-dimenticata" element={<PasswordDimenticata />} />
                     <Route path="/reimposta-password" element={<LinkPassword key="reset" purpose="reset" />} />
                     {/* Magic-link del primo amministratore: percorso fisso del contratto ELEFIX (§10) */}
@@ -133,12 +148,18 @@ function AppContent() {
 }
 
 function App() {
+    // App Android: con la sessione aperta, il telefono si registra per le push (no-op nel browser).
+    useEffect(() => {
+        if (localStorage.getItem(ACCESS_TOKEN)) void registraPushNativa();
+    }, []);
     return (
-        <BrowserRouter basename={ROUTER_BASENAME}>
-            <SiteEventProvider>
-                <AppContent />
-            </SiteEventProvider>
-        </BrowserRouter>
+        <GuscioGate>
+            <BrowserRouter basename={ROUTER_BASENAME}>
+                <SiteEventProvider>
+                    <AppContent />
+                </SiteEventProvider>
+            </BrowserRouter>
+        </GuscioGate>
     );
 }
 

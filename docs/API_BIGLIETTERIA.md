@@ -43,6 +43,7 @@ Codice in `backend/biglietteria/`. Questo documento è il riferimento per il fro
 | `refunded` | rimborsato per intero |
 | `partially_refunded` | rimborsato in parte |
 | `needs_refund` | il pagamento è arrivato a prenotazione scaduta e i posti erano finiti: nessun biglietto, da rimborsare (il cliente riceve un'email) |
+| `booked` | prenotazione da pagare all'ingresso (Abbonamento Booking ELEFIX, `payment_provider: door`): biglietti emessi subito, nessun pagamento registrato. Vedi docs/ELEFIX.md, "Abbonamento Booking" |
 
 **Biglietto** (`api.Ticket`): campi nuovi `holder_name` (nome del titolare), `status`, `order`, `unit_price_cents` (prezzo pagato, sconto compreso), `checked_in_by`, `updated_at`. Il QR contiene `ticket_code` (UUID v4, non indovinabile). **Il biglietto è valido da solo**: il titolo fiscale non lo blocca mai.
 
@@ -132,6 +133,8 @@ Pubblico. Cosa si può comprare adesso. `404` se l'evento non è pubblicato.
 }
 ```
 
+`payment_mode`: `online` o `door` ("prenoti ora, paghi all'ingresso"): `door` solo se la fascia lo chiede **e** l'Abbonamento Booking ELEFIX è attivo, altrimenti la fascia si vende online. Un ordine non mescola fasce `door` e `online` (`400 mixed_payment_modes`); per le `door` vale un massimo di `max_tickets_per_order` biglietti prenotati non pagati per account (`409 too_many_bookings`). La risposta del checkout di un ordine `door` ha `payment: null` e l'ordine già `booked`; `config/` ha `booking_attivo`.
+
 `state`: `on_sale` | `waiting` (fascia successiva, apre quando finisce la precedente) | `sold_out` | `not_started` | `ended`. `remaining` tiene già conto delle prenotazioni in corso e della capienza legale. `sale_start` (ISO con l'offset di `BIGLIETTERIA_EVENT_TIMEZONE`) c'è solo per le fasce `not_started` e dice quando apre la vendita; il sito mostra "In vendita dal …". Per le altre è `null`. Suggerimento: mostrare le fasce `sold_out` barrate (crea urgenza), la `on_sale` evidenziata, le `waiting` col prezzo successivo.
 
 ### 4.3 `POST /api/biglietteria/checkout/`
@@ -158,6 +161,8 @@ Richiesta:
   - Codice non valido: `400 codice_pr_invalid` con `reason`: `not_found` (non esiste), `inactive` (PR sospeso o codice vecchio, sostituito dal PR), `not_applicable` (programma PR chiuso per l'evento), `own_code` (il PR usa il proprio codice: niente sconto né provvigione su sé stessi). Il sito può togliere il codice e riprovare senza.
   - La provvigione del PR matura **solo a pagamento confermato** (quando si emettono i biglietti) e si storna se il biglietto viene rimborsato o annullato.
 - Più `items` nello stesso ordine sono ammessi (es. 2 Early bird + 1 Privé), entro `max_tickets_per_order` in totale.
+- `metodo`: facoltativo, `"carta"` (default) o `"bonifico"` (app bonifici, docs/ELEFIX.md "Add-on documenti"). Col bonifico l'ordine tiene i posti per i giorni impostati nel pannello, `payment_provider: "bonifico"`, e `payment` ha `flow: "bonifico"` con `intestatario`, `iban`, `banca`, `causale` (`BIGLIETTI <reference>`), `amount_cents`, `expires_at`. Bonifico non attivo: `409 bonifico_non_disponibile`. `config/` dice `bonifico_available` e `bonifico_days`.
+- `fattura`: facoltativo, i dati per la fattura (app fatture: `tipo` `azienda`/`privato`, `denominazione`, `partita_iva`, `codice_fiscale`, `codice_destinatario`, `pec`, `indirizzo`, `cap`, `comune`, `provincia`, `nazione`). Controllati prima di riservare i posti: `400 fattura_non_valida` con gli errori per campo in `fattura`.
 
 Risposta `201` (ordine nuovo) o `200` (stessa `idempotency_key`):
 
@@ -229,6 +234,8 @@ Errori:
 | 400 | `max_per_order` | troppi biglietti nell'ordine | `max_per_order` |
 | 400 | `codice_pr_invalid` | codice PR non valido | `reason`: `not_found` / `inactive` / `not_applicable` / `own_code` |
 | 400 | `idempotency_key_required` | chiave vuota | |
+| 400 | `fattura_non_valida` | dati della fattura sbagliati | `fattura: {campo: [messaggio]}` |
+| 409 | `bonifico_non_disponibile` | `metodo: "bonifico"` con il bonifico spento | |
 | 404 | `event_not_found` / `category_not_found` | | |
 | 409 | `sales_closed` | evento non pubblicato | |
 | 409 | `tier_changed` | la fascia scelta non è più quella in vendita (finita mentre il cliente sceglieva) | `category`, `current_category: {id, name, price_cents}` |
@@ -274,6 +281,8 @@ Riprende il pagamento di un ordine `pending`. Corpo vuoto. Risposta `200 {"order
 
 ### 5.4 `POST /api/biglietteria/orders/<order_id>/cancel/`
 Il cliente rinuncia prima di pagare: libera i posti e annulla il pagamento. Risposta `200` con l'ordine (`status: "cancelled"`). `409 not_pending` se non è più in attesa.
+
+Un ordine `booked` si annulla con lo stesso endpoint finché nessun biglietto è entrato (i biglietti diventano `void`, i posti tornano liberi); altrimenti `409 already_used`.
 
 ### 5.5 `GET /api/biglietteria/orders/<order_id>/pdf/`
 PDF con una pagina per ogni biglietto valido (QR grande ad alto contrasto, nome del titolare, fascia, prezzo, data, orario, indirizzo; leggibile da iPhone). `Content-Type: application/pdf`, `inline` (con `?download=1` diventa `attachment`). `404 no_tickets` se non ci sono biglietti validi. Il frontend lo scarica con `responseType: 'blob'` (serve il token).
@@ -435,6 +444,8 @@ Elenco completo per il funzionamento offline. `?since=<server_time di una rispos
 ```
 
 Salvare `server_time` e usarlo come `since` alla volta dopo. Conservare l'elenco in IndexedDB.
+
+Ogni biglietto ha anche `pagamento_ingresso` (bool) e `da_pagare_cents`: per le prenotazioni `booked` l'importo da incassare alla porta, altrimenti `false` e `0`. Le statistiche dell'organizzatore (7.6) hanno `door: {booked_tickets, due_cents, collected_cents}`.
 
 ### 8.2 `POST .../checkin/`
 Scansione online. Richiesta `{"ticket_code": "<testo del QR>", "device_id": "telefono-porta-1"}` (`device_id` facoltativo).

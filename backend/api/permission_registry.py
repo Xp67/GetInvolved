@@ -41,7 +41,15 @@ class Perms:
     # --- fine programma PR ---
     # --- Pagamenti (biglietteria: collegamento Stripe Connect) ---
     PAYMENTS_MANAGE = 'payments.manage'
+    # Bonifici: conto collegato (Open Banking), incassi e "segna come pagato" (app bonifici)
+    PAYMENTS_BANK_TRANSFERS = 'payments.bank_transfers'
     # --- fine Pagamenti ---
+
+    # --- add-on documenti: fatture SDI, liberatorie (Firma), spese (AI) ---
+    INVOICES_MANAGE = 'invoices.manage'
+    RELEASES_MANAGE = 'releases.manage'
+    EXPENSES_MANAGE = 'expenses.manage'
+    # --- fine add-on documenti ---
 
     # --- Sito (vetrina) ---
     SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
@@ -54,6 +62,14 @@ class Perms:
     # --- Giochi (app giochi): giochi e obiettivi di comunità di un evento ---
     GAMES_MANAGE = 'games.manage'
     # --- fine Giochi ---
+
+    # --- Servizi ELEFIX (app piattaforma): add-on, PageSpeed, Google Business ---
+    SERVICES_VIEW = 'services.view'
+    SERVICES_GOOGLE_BUSINESS = 'services.google_business'
+    # --- fine Servizi ELEFIX ---
+    # --- Comunicazione (app comunicazione): avvisi, WhatsApp, app Android e desktop ---
+    COMMS_MANAGE = 'comms.manage'
+    # --- fine Comunicazione ---
 
 
 # Seed data used by the RBAC migration.
@@ -95,8 +111,20 @@ PERMISSION_SEED = [
     # --- Pagamenti (biglietteria) ---
     ('Pagamenti', [
         ('Gestione pagamenti (Stripe)', Perms.PAYMENTS_MANAGE),
+        ('Bonifici: conto, incassi e segna come pagato', Perms.PAYMENTS_BANK_TRANSFERS),
     ]),
     # --- fine Pagamenti ---
+    # --- add-on documenti. Solo Super Admin in partenza. ---
+    ('Fatture', [
+        ('Richieste di fattura ed emissione', Perms.INVOICES_MANAGE),
+    ]),
+    ('Liberatorie', [
+        ('Testi delle liberatorie e firme raccolte', Perms.RELEASES_MANAGE),
+    ]),
+    ('Spese', [
+        ('Spese dell\'evento', Perms.EXPENSES_MANAGE),
+    ]),
+    # --- fine add-on documenti ---
     # --- Sito (vetrina): evento in vetrina e allestimento. Solo Super Admin. ---
     ('Sito', [
         ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
@@ -109,6 +137,17 @@ PERMISSION_SEED = [
         ('Giochi e obiettivi di comunità dell\'evento', Perms.GAMES_MANAGE),
     ]),
     # --- fine Giochi ---
+    # --- Servizi ELEFIX: solo Super Admin in partenza (piattaforma/apps.py) ---
+    ('Servizi ELEFIX', [
+        ('Servizi ELEFIX: add-on attivi e prestazioni del sito', Perms.SERVICES_VIEW),
+        ('Google Business Profile: scheda pubblica e recensioni', Perms.SERVICES_GOOGLE_BUSINESS),
+    ]),
+    # --- fine Servizi ELEFIX ---
+    # --- Comunicazione: avvisi a chi ha il biglietto e add-on WhatsApp/app. Solo Super Admin. ---
+    ('Comunicazione', [
+        ('Avvisi, WhatsApp e app dell\'evento', Perms.COMMS_MANAGE),
+    ]),
+    # --- fine Comunicazione ---
 ]
 
 # Permissions assigned to the 'Base' role by default.

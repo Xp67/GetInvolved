@@ -14,6 +14,9 @@ o si anonimizza tutto o niente.
   pagamenti e dei rimborsi Stripe, errori di pagamento;
 - PR: dati per i pagamenti (nome, codice fiscale, indirizzo, IBAN);
 - giochi: nickname pubblici e IP delle partite;
+- add-on documenti: dati di fatturazione (ragione sociale, P.IVA, CF, PEC, indirizzo),
+  ordinante, IBAN e causale dei bonifici ricevuti, foto degli scontrini; liberatorie
+  (con i PDF firmati) cancellate;
 - coda email, pass Google Wallet (id degli oggetti Google veri), dati del
   provider del titolo fiscale, sessioni, link monouso (primo accesso e
   reset password): cancellati o svuotati.
@@ -54,6 +57,17 @@ COVERED = {
     ("pr.PrPayoutDetails", "address"), ("pr.PrPayoutDetails", "iban"),
     ("giochi.ProfiloGiocatore", "nickname"), ("giochi.Partita", "ip"),
     ("api.AccountToken", "email"),
+    # add-on documenti
+    ("fatture.RichiestaFattura", "denominazione"), ("fatture.RichiestaFattura", "partita_iva"),
+    ("fatture.RichiestaFattura", "codice_fiscale"), ("fatture.RichiestaFattura", "pec"),
+    ("fatture.RichiestaFattura", "indirizzo"), ("fatture.RichiestaFattura", "codice_destinatario"),
+    ("bonifici.Movimento", "controparte_nome"), ("bonifici.Movimento", "controparte_iban"),
+    ("bonifici.Movimento", "causale"),
+    ("liberatorie.Liberatoria", "firmatario_nome"), ("liberatorie.Liberatoria", "firmatario_cognome"),
+    ("liberatorie.Liberatoria", "firmatario_email"), ("liberatorie.Liberatoria", "firmatario_telefono"),
+    ("liberatorie.Liberatoria", "firmatario_codice_fiscale"), ("liberatorie.Liberatoria", "minore_nome"),
+    ("liberatorie.Liberatoria", "minore_data_nascita"),
+    ("spese.Spesa", "foto"),
 }
 
 
@@ -139,4 +153,24 @@ class Command(BaseCommand):
         # Link monouso (primo accesso, reset): sullo staging non devono valere.
         from api.models import AccountToken
         counts["link monouso"] = AccountToken.objects.all().delete()[0]
+        counts.update(self._anonymize_documenti())
+        return counts
+
+    def _anonymize_documenti(self) -> dict:
+        from bonifici.models import Movimento
+        from fatture.models import RichiestaFattura
+        from liberatorie.models import Liberatoria
+        from spese.models import Spesa
+
+        counts = {"richieste di fattura": RichiestaFattura.objects.update(
+            denominazione=_pk_text("Cliente "), partita_iva=Value(""), codice_fiscale=Value(""), pec=Value(""),
+            indirizzo=Value("Via di prova 1"), codice_destinatario=Value("0000000"), notifiche=[],
+            ultimo_errore=Value(""),
+        )}
+        counts["bonifici"] = Movimento.objects.update(
+            controparte_nome=_pk_text("Ordinante "), controparte_iban=Value(""), causale=Value(""),
+        )
+        # Documenti legali con firme e dati di minori: sullo staging non servono
+        counts["liberatorie"] = Liberatoria.objects.all().delete()[0]
+        Spesa.objects.exclude(foto=None).update(foto=None, foto_tipo=Value(""))
         return counts

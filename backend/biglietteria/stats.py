@@ -59,8 +59,22 @@ def event_stats(event):
             'checked_in_without_fiscal': tickets.filter(status=Ticket.STATUS_USED).exclude(
                 fiscal_title__status__in=[FiscalTitle.STATUS_PRINTED, FiscalTitle.STATUS_ISSUED]).count(),
         },
+        # Abbonamento Booking: prenotazioni da pagare all'ingresso (incassato = già entrati)
+        'door': _door_totals(event),
         'orders_by_status': dict(orders.values_list('status').annotate(n=Count('id'))),
         'payment_issues': payment_issues(event),
+    }
+
+
+def _door_totals(event):
+    door = Ticket.objects.filter(category__event=event, order__status=Order.STATUS_BOOKED,
+                                 order__payment_provider=Order.PROVIDER_DOOR)
+    due = door.filter(status=Ticket.STATUS_VALID)
+    used = door.filter(status=Ticket.STATUS_USED)
+    return {
+        'booked_tickets': due.count() + used.count(),
+        'due_cents': due.aggregate(n=Sum('unit_price_cents'))['n'] or 0,
+        'collected_cents': used.aggregate(n=Sum('unit_price_cents'))['n'] or 0,
     }
 
 

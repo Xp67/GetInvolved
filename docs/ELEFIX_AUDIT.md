@@ -30,19 +30,28 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Indirizzi | Add-on Google Maps §25 | integrato | `backend/luoghi/`. Mappa interattiva (tile) non usata |
 | PDF del biglietto, QR | — | in casa | ELEFIX non genera PDF (la Firma §27 è un'altra cosa) |
 | Titolo fiscale (SIAE / registratore) | Fatturazione SDI §16 | in casa | lo SDI emette fatture, non titoli d'accesso: non è un equivalente |
+| Fattura per l'ordine (aziende, P.IVA) | Fatturazione SDI §16 (add-on `invoicing_sdi`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/fatture/`: richiesta al checkout o dalla pagina d'ordine, emissione e nota di credito dal pannello, esiti su `/api/v1/invoicing/event/`. Fallback: documento di cortesia non fiscale + "segna come emessa". Contratto ELEFIX ancora "target" (fase 1B): tutto in `fatture/elefix.py` |
+| Pagamento con bonifico (PR, gruppi) | Open Banking §28 (add-on `open_banking`, grant manuale) | **integrato ora** (branch `v3/addon-documenti`) | `backend/bonifici/`: metodo `bonifico` al checkout con causale e scadenza in giorni, accrediti su `/api/v1/banking/internal/transactions/` (token + HMAC, idempotenti) abbinati per causale e importo, conto collegato dal pannello. Fallback: "segna come pagato" |
+| Liberatorie (foto/video, minori) | Firma elettronica SES §27 (add-on `signature`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/liberatorie/`: per biglietto, firma OTP con callback `/api/v1/core/signature/callback/` e pull. Fallback: PDF → firma a mano → copia caricata e verificata dallo staff. Testi segnaposto per il legale |
+| Spese dell'evento | AI analisi documenti §30 (add-on `ai`) | **integrato ora** (branch `v3/addon-documenti`) | `backend/spese/`: la foto dello scontrino precompila l'importo (modalità assistiva), lo staff conferma; spese accanto agli incassi. Fallback: importo a mano |
+| Pagamenti con Nexi XPay | §8.7 | non usato | alternativa a Stripe per chi ha un terminale Nexi, non un add-on del listino: servirebbero un gateway e la pagina XPay Build (docs/ELEFIX.md, "Nexi XPay") |
 | Job pianificati | — (Standby §35 avverte solo che non girano a istanza ferma) | in casa | `run_scheduler`, job tolleranti al ritardo |
 | Anteprime social, SEO, robots | — | in casa | `backend/spa.py`. Lo staging ha già `noindex` da Caddy (§36.4) |
 | IP del visitatore | Pattern §24.9 | integrato | `RealClientIpMiddleware` con `CF-Connecting-IP` |
 | Analytics: numeri nel pannello | Dashboard GA4 §7.5 | **integrato ora** (branch `v3/statistiche`) | `GET /api/elefix/analytics/` (staff col permesso `site.stats_view`) fa da tramite a `self/dashboard/`; risposte sempre 200 con `available`. Sezione **Statistiche** del pannello (`admin/src/statistiche/`): 7 o 30 giorni, pagine, provenienza; i numeri arrivano solo col consenso ai cookie (vedi sotto) |
 | Analytics: raccolta dati sul sito | GA4 gtag.js §7.2 | **da decidere** | ELEFIX inietta `GA4_MEASUREMENT_ID`, ma gtag mette cookie: in Italia serve prima il consenso (Garante). Vedi sotto |
-| Login / registrazione / JWT | Login social Google §29 | **da decidere** | vedi sotto |
+| Login / registrazione / JWT | Login social Google §29 | **integrato ora** (branch `v3/addon-comunicazione`) | `backend/accesso_social/`, pulsante in `/login` e `/register`, handoff JWT a codice monouso, rientro nell'app §29.12, account mai verificati protetti. Vedi sotto |
 | Primo amministratore | Onboarding magic-link §10 | **integrato ora** (branch `v3/magic-link`) | hook `issue_magic_link` (`api/management/commands/issue_magic_link.py`): proprietario Super Admin, link monouso hashato; pagina `/setup-account` → login → `/gestione/`; `onboarding-callback` e `GET /api/v1/users/onboarding/status/`. Vedi sotto |
 | Reset password | Email `account` §22 | **integrato ora** (branch `v3/magic-link`) | "Password dimenticata?" in `/login`, stessa risposta con o senza account, email `account` dalla coda `OutboxEmail`, link monouso di 60 minuti su `/reimposta-password`, JWT precedenti invalidati, limiti per IP e per email. Vedi sotto |
 | Ruoli e permessi | Pattern §24 | in casa | GetInvolved ha già il suo registro (`AppPermission`, `Role`), simile al pattern; §24 è un modello di codice, non un servizio |
-| Notifiche push | App Android §26 (add-on) | **da decidere** | non esiste un'app; il sito resta l'esperienza completa |
-| Promemoria via WhatsApp | WhatsApp §18 (add-on) | non usato | nessuna funzione oggi la richiede |
-| Prestazioni del sito | PageSpeed §23 | non usato | facoltativo: si potrebbe mostrare nel pannello accanto agli analytics |
-| Visibilità delle sezioni per add-on | ui-flags §20, listing §19 | non usato | oggi ogni sezione legge le proprie env (`GOOGLE_MAPS_ENABLED`…); basta così |
+| Notifiche push, app Android | App Android §26 (add-on `android_app`) | **integrato ora** (branch `v3/addon-comunicazione`) | guscio `mobile/`, push da `backend/comunicazione/` (ordine, promemoria, avvisi, cancello aperto), gate `app-active`. Senza: sito dal telefono, email e avvisi sul sito |
+| App per la cassa e lo scanner | App Desktop Windows §31 (add-on `desktop_app`) | **integrato ora** (branch `v3/addon-comunicazione`) | guscio `desktop/` sul pannello, gate, salva-con-nome, avvio automatico. Senza: pannello dal browser |
+| Conferme, promemoria e avvisi via WhatsApp | WhatsApp §18 (add-on `whatsapp`) | **integrato ora** (branch `v3/addon-comunicazione`) | consenso esplicito, modelli Meta, Embedded Signup dal pannello, webhook firmato, STOP. Senza: email dei biglietti e avvisi sul sito |
+| Avvisi a chi ha il biglietto | — (canale di ripiego degli add-on) | **integrato ora** | `comunicazione.Avviso`: sempre sul sito, poi app/WhatsApp/email di cortesia se ci sono |
+| Prestazioni del sito | PageSpeed §23 | **integrato ora** (branch `v3/addon-piattaforma`) | scheda nella pagina Servizi ELEFIX, `GET /api/elefix/pagespeed/` (tramite a `pagespeed/self/`, cache 10 minuti, sempre 200) |
+| Visibilità delle sezioni per add-on | ui-flags §20, listing §19 | **integrato ora** (branch `v3/addon-piattaforma`) | `piattaforma/addons.py` + `shared/src/elefixAddons.ts`: stato di tutti gli add-on nella pagina Servizi ELEFIX, ui-flags con cache 60 s e fail-open; il pulsante Wallet del sito le rispetta. Gli altri branch degli add-on ci passano dopo l'unione (docs/ELEFIX.md, "Add-on: helper condiviso") |
+| Prenotazione senza pagamento online | Abbonamento Booking §17 (add-on) | **integrato ora** (branch `v3/addon-piattaforma`) | fasce "prenota ora, paga all'ingresso", scanner con l'importo, `booking-lock-enforce` §17.3. Senza abbonamento: solo online |
+| Scheda Google e recensioni | Google Business Profile §21 (add-on) | **integrato ora** (branch `v3/addon-piattaforma`) | OAuth bridge, refresh_token cifrato, nome/descrizione/contatti sincronizzati, risposte alle recensioni. Senza add-on: sezione nascosta |
 | Animazioni | anime.js §32 (raccomandato) | non toccato | riguarda la UI rifatta da un altro agente |
 
 ## Integrato in questo giro
@@ -90,9 +99,16 @@ equivalente, o c'è un motivo per tenerlo nostro.
   persistenti (vendite per fascia, conversioni), che però GA4 tratta male;
   oppure restare alle statistiche della biglietteria che ci sono già.
 
-### Login con Google (broker SSO §29)
+### Login con Google (broker SSO §29) — fatto (branch `v3/addon-comunicazione`)
 
-- **Cosa servirebbe**: capability `social_login` e `social_login_policy: jit`
+Fatto come descritto qui sotto, con: codice monouso nel fragment di
+`/accesso-google` (120 s, sha256 in cache), collegamento per email verificata da
+Google e, per gli account che non avevano mai dimostrato l'email (nessun link
+monouso usato), password annullata + consenso WhatsApp revocato + telefoni
+scollegati (§24.9). Il pannello non ha un login suo: il pulsante è solo nel sito.
+Dettagli in `docs/ELEFIX.md`, "Comunicazione e app".
+
+- **Cosa serviva**: capability `social_login` e `social_login_policy: jit`
   in `elefix.yaml` (registrazione aperta); `GET /api/v1/auth/social/config/`;
   `GET /api/v1/auth/social/complete/` che verifica l'asserzione HMAC con
   `ELEFIX_INSTANCE_AUTH_TOKEN`, crea o trova l'utente (ruolo `Base`) e,
@@ -138,10 +154,11 @@ equivalente, o c'è un motivo per tenerlo nostro.
   senza impronta, valgono fino alla scadenza (7 giorni).
 - Pannello: nessuna pagina propria, il login è uno solo (quello del sito).
 
-### Notifiche push (App Android §26)
+### Notifiche push (App Android §26) — fatto (branch `v3/addon-comunicazione`)
 
-- Solo se si vuole un'app: guscio `mobile/` e workflow, add-on a pagamento.
-  Oggi biglietti ed email bastano.
+- Guscio `mobile/` e workflow, add-on a pagamento: push per ordine, promemoria,
+  avvisi e «il cancello è aperto»; insieme l'app per Windows (§31) e WhatsApp
+  (§18). Dettagli e fallback in `docs/ELEFIX.md`, "Comunicazione e app".
 
 ## Da fare altrove (file di altri agenti)
 
@@ -269,18 +286,36 @@ questo giro) · **piattaforma** (va fatto in ELEFIX, non nel prodotto).
   Google Wallet (§37): integrati (tabella sopra).
 - [ ] **da decidere** Raccolta GA4 sul sito (§7.2-7.3), con consenso cookie:
   vedi "Analytics sul sito" sopra.
-- [ ] **da decidere** Login con Google (§29): vedi sopra.
-- [ ] **da decidere** PageSpeed nel pannello (§23): un tramite come quello
-  degli analytics (`GET /api/v1/pagespeed/self/`). Pro: punteggi senza
-  chiavi Google. Contro: serve una scheda nel pannello; ha senso accanto a
-  quella delle visite.
-- [ ] **da decidere** ui-flags e listing add-on (§19, §20): oggi ogni sezione
-  legge la sua env (`GOOGLE_MAPS_ENABLED`…). Pro: il cliente potrebbe
-  nascondere sezioni dal portale. Contro: una chiamata a ELEFIX in più per
-  pagina del pannello (con cache e fail-open), nessuna sezione oggi lo chiede.
-- [ ] **non applicabile** App Android (§26), App desktop (§31), SDI (§16),
-  Booking (§17), WhatsApp (§18), Firma (§27), Open Banking (§28), AI (§30):
-  nessuna funzione le usa; capability `push`/`desktop` non dichiarate.
+- [x] **fatto ora** Login con Google (§29), anche dentro l'app Android (§29.12) — `backend/accesso_social/`.
+- [x] **fatto ora** PageSpeed nel pannello (§23): pagina Servizi ELEFIX
+  (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** ui-flags e listing add-on (§19, §20), con la pagina
+  Servizi ELEFIX e l'helper condiviso (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** Abbonamento Booking (§17) e Google Business Profile
+  (§21), con fallback (branch `v3/addon-piattaforma`).
+- [x] **fatto ora** (branch `v3/addon-documenti`) SDI (§16), Open Banking (§28),
+  Firma (§27), AI (§30), ognuno col fallback senza add-on e la capability
+  `invoicing` nel manifest: docs/ELEFIX.md, "Add-on documenti".
+- [x] **fatto ora** App Android (§26), App desktop (§31), WhatsApp (§18):
+  gusci `mobile/` e `desktop/`, `social_login` dichiarata; `push`/`desktop` si
+  dichiarano quando i workflow passano da `ci/github-workflows/` a
+  `.github/workflows/` (token senza scope `workflow`); fallback per ognuno (`docs/ELEFIX.md`,
+  "Comunicazione e app"). Va provato su un telefono e un PC veri (checklist §15).
+
+### Servizi gratuiti: copertura (branch `v3/addon-piattaforma`)
+
+Tabella "Servizi inclusi" della guida, la stessa che mostra la pagina Servizi
+ELEFIX (`piattaforma/views.py`, `SERVIZI_INCLUSI`): provisioning, widget,
+Stripe Connect, dominio, magic-link, backup, log, email `account`, listing e
+ui-flags, PageSpeed **usati**; token/piani **non serve** (il metering è di
+ELEFIX). Buchi rimasti:
+
+- **GA4 sul sito** (§7.2): la dashboard è nel pannello (Statistiche), la
+  raccolta con gtag aspetta la decisione sul consenso ai cookie.
+- **Login con Google** (§29): fatto (`backend/accesso_social/`); la pagina
+  lo segna "in uso" da sola quando ELEFIX inietta `SOCIAL_LOGIN_ENABLED=1`.
+- **Stripe alert in push** (§8.6.2): non implementato di proposito (basta il
+  pull, vedi tabella).
 - [ ] **non toccato** anime.js (§32): raccomandazione, non requisito.
 
 ### Da fare sulla piattaforma (ELEFIX)

@@ -24,7 +24,7 @@ export const RAIL_WIDTH = 72;
 export const BOTTOM_BAR_HEIGHT = 64;
 
 // Le quattro voci della barra in basso del telefono, in ordine di priorità.
-const PHONE_PRIORITY = ["eventi", "ordini", "scanner", "vendite", "pagamenti", "vetrina", "chisiamo", "utenti", "pr", "ruoli", "statistiche"];
+const PHONE_PRIORITY = ["eventi", "ordini", "scanner", "vendite", "pagamenti", "vetrina", "chisiamo", "utenti", "pr", "ruoli", "statistiche", "servizi"];
 
 interface NavItem {
     id: string;

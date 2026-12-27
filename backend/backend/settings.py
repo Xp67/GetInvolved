@@ -90,6 +90,15 @@ INSTALLED_APPS = [
     # --- luoghi ---
     'luoghi',
     # --- fine luoghi ---
+    # --- servizi ELEFIX ---
+    'piattaforma',
+    # --- fine servizi ELEFIX ---
+    # --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+    'fatture',
+    'bonifici',
+    'liberatorie',
+    'spese',
+    # --- fine add-on documenti ---
 ]
 
 MIDDLEWARE = [
@@ -619,3 +628,97 @@ GOOGLE_MAPS_PLACE_URL = _bigl_env('GOOGLE_MAPS_PLACE_URL', '')
 # Richieste per utente dello staff (formato DRF). Il campo aspetta 300 ms tra un tasto e l'altro.
 LUOGHI_RATE = _bigl_env('LUOGHI_RATE', '120/min')
 # --- fine luoghi ---
+
+# --- servizi ELEFIX ---
+# Add-on e servizi di piattaforma (app piattaforma, docs/ELEFIX.md "Servizi e add-on").
+# Stato degli add-on: listing §19 e ui-flags §20 letti da ELEFIX con cache e fail-open;
+# le env dei singoli add-on restano la fonte per i controlli veloci (piattaforma/addons.py).
+# Abbonamento Booking (§17, layer core): fasce "paga all'ingresso" senza pagamento online.
+BOOKING_SUBSCRIPTION_ACTIVE = _bigl_env('BOOKING_SUBSCRIPTION_ACTIVE', '0')
+BOOKING_SUBSCRIPTION_STATUS = _bigl_env('BOOKING_SUBSCRIPTION_STATUS', '')
+BOOKING_SUBSCRIPTION_GRACE_UNTIL = _bigl_env('BOOKING_SUBSCRIPTION_GRACE_UNTIL', '')
+BOOKING_SUBSCRIPTION_SUBSCRIBE_URL = _bigl_env('BOOKING_SUBSCRIPTION_SUBSCRIBE_URL', '')
+# Google Business Profile (§21, dichiarate in elefix.yaml): OAuth bridge di ELEFIX.
+GOOGLE_BUSINESS_ENABLED = _bigl_env('GOOGLE_BUSINESS_ENABLED', '0')
+GOOGLE_BUSINESS_STATUS = _bigl_env('GOOGLE_BUSINESS_STATUS', '')
+GOOGLE_BUSINESS_OAUTH_CLIENT_ID = _bigl_env('GOOGLE_BUSINESS_OAUTH_CLIENT_ID', '')
+GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET = _bigl_env('GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET', '')
+# --- fine servizi ELEFIX ---
+# --- add-on documenti (SDI, Open Banking, Firma, AI) ---
+# Env del layer core del contratto runtime: le inietta ELEFIX, non vanno in elefix.yaml.
+# Vuote o "0" = add-on spento: ogni funzione ha il suo percorso manuale (docs/ELEFIX.md,
+# "Add-on documenti"). Le chiavi dei provider (openapi.com, Enable Banking, Anthropic)
+# restano in ELEFIX: qui ci sono solo flag e URL dei broker.
+# Fatturazione elettronica SDI (guida §16, app fatture)
+INVOICING_ENABLED = _bigl_env('INVOICING_ENABLED', '0')
+INVOICING_BASE_URL = _bigl_env('INVOICING_BASE_URL', ELEFIX_BASE_URL).rstrip('/')
+# Aliquota IVA delle righe (prezzi dei biglietti IVA inclusa): la decide il commercialista
+FATTURE_ALIQUOTA_IVA = _bigl_env('FATTURE_ALIQUOTA_IVA', '22')
+# Chi emette, sul documento di cortesia (ragione sociale, P.IVA, sede; "\n" = a capo). Vuoto = SITE_NAME
+FATTURE_CEDENTE = _bigl_env('FATTURE_CEDENTE', '').replace('\\n', '\n')
+# Open Banking, bonifici in arrivo (guida §28, app bonifici)
+OPEN_BANKING_ENABLED = _bigl_env('OPEN_BANKING_ENABLED', '0')
+OPEN_BANKING_ENVIRONMENT = _bigl_env('OPEN_BANKING_ENVIRONMENT', 'sandbox')
+# Firma elettronica semplice (guida §27, app liberatorie)
+SIGNATURE_ENABLED = _bigl_env('SIGNATURE_ENABLED', '0')
+SIGNATURE_STATUS = _bigl_env('SIGNATURE_STATUS', '')
+SIGNATURE_ENVIRONMENT = _bigl_env('SIGNATURE_ENVIRONMENT', '')
+SIGNATURE_CREATE_URL = _bigl_env('SIGNATURE_CREATE_URL', '')
+SIGNATURE_SUBSCRIBE_URL = _bigl_env('SIGNATURE_SUBSCRIBE_URL', '')
+# AI, analisi documenti (guida §30, app spese)
+ELEFIX_AI_ENABLED = _bigl_env('ELEFIX_AI_ENABLED', '0')
+ELEFIX_AI_STATUS = _bigl_env('ELEFIX_AI_STATUS', '')
+ELEFIX_AI_SCONTRINO_URL = _bigl_env('ELEFIX_AI_SCONTRINO_URL', '')
+ELEFIX_AI_SUBSCRIBE_URL = _bigl_env('ELEFIX_AI_SUBSCRIBE_URL', '')
+# Limite per utente delle analisi scontrino (guida §30.3: il prodotto ne mette uno suo)
+SPESE_AI_RATE_MINUTO = _bigl_env('SPESE_AI_RATE_MINUTO', '3/min')
+SPESE_AI_RATE_GIORNO = _bigl_env('SPESE_AI_RATE_GIORNO', '30/day')
+# --- fine add-on documenti ---
+# --- comunicazione ---
+# Add-on WhatsApp Business (guida §18), App Android con le push (§26), App Desktop
+# Windows (§31) e login con Google (§29, gratuito). Sono tutte variabili del layer core
+# di ELEFIX: arrivano da sole, non si dichiarano in elefix.yaml. Vuote = add-on spento,
+# e il sito ripiega su email e avvisi sul sito (app comunicazione, docs/ELEFIX.md,
+# "Comunicazione e app"). Le credenziali (Meta, Firebase, Google) restano in ELEFIX.
+WHATSAPP_ENABLED = _bigl_env('WHATSAPP_ENABLED', '0') == '1'
+WHATSAPP_STATUS = _bigl_env('WHATSAPP_STATUS', 'locked')
+WHATSAPP_FROM_NUMBER = _bigl_env('WHATSAPP_FROM_NUMBER', '')
+WHATSAPP_PHONE_NUMBER_ID = _bigl_env('WHATSAPP_PHONE_NUMBER_ID', '')
+WHATSAPP_SIGNUP_URL = _bigl_env('WHATSAPP_SIGNUP_URL', '')
+WHATSAPP_SUBSCRIBE_URL = _bigl_env('WHATSAPP_SUBSCRIBE_URL', '')
+# Nomi dei modelli di messaggio approvati da Meta (WhatsApp Manager) e lingua.
+# Variabili di ogni modello: docs/ELEFIX.md, "Modelli WhatsApp".
+WHATSAPP_TEMPLATE_ORDINE = _bigl_env('WHATSAPP_TEMPLATE_ORDINE', 'biglietti_confermati')
+WHATSAPP_TEMPLATE_PROMEMORIA = _bigl_env('WHATSAPP_TEMPLATE_PROMEMORIA', 'promemoria_festa')
+WHATSAPP_TEMPLATE_AVVISO = _bigl_env('WHATSAPP_TEMPLATE_AVVISO', 'avviso_evento')
+WHATSAPP_TEMPLATE_LINGUA = _bigl_env('WHATSAPP_TEMPLATE_LINGUA', 'it')
+
+ELEFIX_PUSH_ENABLED = _bigl_env('ELEFIX_PUSH_ENABLED', '0') == '1'
+ELEFIX_PUSH_STATUS = _bigl_env('ELEFIX_PUSH_STATUS', 'locked')
+ELEFIX_PUSH_REGISTER_URL = _bigl_env('ELEFIX_PUSH_REGISTER_URL', '')
+ELEFIX_PUSH_SEND_URL = _bigl_env('ELEFIX_PUSH_SEND_URL', '')
+ELEFIX_PUSH_SUBSCRIBE_URL = _bigl_env('ELEFIX_PUSH_SUBSCRIBE_URL', '')
+ANDROID_APP_ID = _bigl_env('ANDROID_APP_ID', '')
+ANDROID_APP_APK_VERSION = _bigl_env('ANDROID_APP_APK_VERSION', '')
+ANDROID_APP_APK_URL = _bigl_env('ANDROID_APP_APK_URL', '')
+
+ELEFIX_DESKTOP_ENABLED = _bigl_env('ELEFIX_DESKTOP_ENABLED', '0') == '1'
+ELEFIX_DESKTOP_STATUS = _bigl_env('ELEFIX_DESKTOP_STATUS', 'locked')
+ELEFIX_DESKTOP_SUBSCRIBE_URL = _bigl_env('ELEFIX_DESKTOP_SUBSCRIBE_URL', '')
+DESKTOP_APP_ID = _bigl_env('DESKTOP_APP_ID', '')
+DESKTOP_APP_VERSION = _bigl_env('DESKTOP_APP_VERSION', '')
+DESKTOP_APP_INSTALLER_URL = _bigl_env('DESKTOP_APP_INSTALLER_URL', '')
+
+SOCIAL_LOGIN_ENABLED = _bigl_env('SOCIAL_LOGIN_ENABLED', '0') == '1'
+SOCIAL_LOGIN_PROVIDERS = [p.strip() for p in _bigl_env('SOCIAL_LOGIN_PROVIDERS', '').split(',') if p.strip()]
+SOCIAL_LOGIN_BASE_URL = _bigl_env('SOCIAL_LOGIN_BASE_URL', '')
+SOCIAL_LOGIN_ACCOUNT_POLICY = _bigl_env('SOCIAL_LOGIN_ACCOUNT_POLICY', 'match')
+SOCIAL_LOGIN_ALLOWED_DOMAINS = [d.strip().lower() for d in _bigl_env('SOCIAL_LOGIN_ALLOWED_DOMAINS', '').split(',') if d.strip()]
+SOCIAL_LOGIN_DEFAULT_ROLE = _bigl_env('SOCIAL_LOGIN_DEFAULT_ROLE', '')
+
+# Promemoria del giorno prima: ora italiana da cui parte (HH:MM).
+COMUNICAZIONE_PROMEMORIA_ORA = _bigl_env('COMUNICAZIONE_PROMEMORIA_ORA', '18:00')
+# "0" per non registrare i job della comunicazione in run_scheduler.
+COMUNICAZIONE_SCHEDULER_ENABLED = _bigl_bool('COMUNICAZIONE_SCHEDULER_ENABLED', True)
+INSTALLED_APPS += ['comunicazione', 'accesso_social']
+# --- fine comunicazione ---

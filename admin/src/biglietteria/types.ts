@@ -17,6 +17,9 @@ export interface ScannerTicket {
     order_reference: string;
     fiscal_status: FiscalStatus;
     fiscal_printed_at: string | null;
+    /** Abbonamento Booking: prenotato senza pagamento online, si incassa all'ingresso. */
+    pagamento_ingresso?: boolean;
+    da_pagare_cents?: number;
 }
 
 export interface ScannerListResponse {

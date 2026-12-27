@@ -54,7 +54,7 @@ export default function PaymentPanel({ order, initialPayment, onSubmitted, onNot
             .then((res) => {
                 if (!alive) return;
                 if (!res.payment) onNotPending();
-                else setPayment(res.payment);
+                else setPayment(res.payment as PaymentInfo);
             })
             .catch((err) => {
                 if (!alive) return;

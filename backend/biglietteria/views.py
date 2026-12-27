@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from api.models import Event, Ticket
 from api.services.ticket_pdf import generate_tickets_pdf
 
-from . import checkin, fiscale, links, outbox, refunds, services, stats, wallet
+from . import booking, checkin, fiscale, links, outbox, refunds, services, stats, wallet
 from .availability import offer
 from .models import Order, PaymentRecord
 from .payments import PaymentError, provider_name
@@ -66,7 +66,17 @@ class ConfigView(APIView):
             'wallet_available': wallet.is_active(),
             'titolo_fiscale_mode': fiscale.get_backend().mode,
             'reservation_minutes': settings.BIGLIETTERIA_RESERVATION_MINUTES,
+            'booking_attivo': booking.attivo(),
+            # --- add-on documenti ---
+            **_config_documenti(),
+            # --- fine add-on documenti ---
         })
+
+
+def _config_documenti():
+    """Bonifico al checkout (app bonifici) e fattura (app fatture): cosa può offrire il sito."""
+    from bonifici.services import config_pubblica
+    return {**config_pubblica(), 'fattura_richiedibile': True}
 
 
 def _sale_start(entry):
@@ -103,6 +113,8 @@ class EventOfferView(APIView):
                 'remaining': e['remaining'],
                 # When a band that has not opened yet goes on sale ("In vendita dal ...")
                 'sale_start': _sale_start(e),
+                # 'door' = prenoti ora e paghi all'ingresso (Abbonamento Booking)
+                'payment_mode': booking.modalita_effettiva(e['category']),
             } for e in entries],
         })
 
@@ -116,11 +128,26 @@ class CheckoutView(APIView):
         data = s.validated_data
         items = [services.ItemRequest(category_id=i['category'], quantity=i['quantity'], holder_names=i['holder_names'])
                  for i in data['items']]
+        # --- add-on documenti ---
+        # Dati per la fattura chiesti al checkout (app fatture): controllati prima di
+        # riservare i posti, salvati con l'ordine.
+        dati_fattura = None
+        if request.data.get('fattura'):
+            from fatture.services import DatiFatturaSerializer
+            fs = DatiFatturaSerializer(data=request.data['fattura'])
+            if not fs.is_valid():
+                return Response({'code': 'fattura_non_valida', 'detail': 'Controlla i dati per la fattura.',
+                                 'fattura': fs.errors}, status=status.HTTP_400_BAD_REQUEST)
+            dati_fattura = fs.validated_data
+        # --- fine add-on documenti ---
         try:
             order, created = services.create_order(request.user, data['event'], items, data['idempotency_key'],
-                                                   codice_pr=data['codice_pr'])
+                                                   codice_pr=data['codice_pr'], metodo=data['metodo'])
         except services.CheckoutError as exc:
             return Response(exc.as_dict(), status=exc.status)
+        if dati_fattura and created:
+            from fatture.services import salva_dati
+            salva_dati(order, dati_fattura)
 
         try:
             payment = services.start_payment(order) if created else services.resume_payment(order)
@@ -168,6 +195,12 @@ class MyOrderCancelView(APIView):
 
     def post(self, request, public_id):
         order = get_object_or_404(Order, public_id=public_id, buyer=request.user)
+        if order.status == Order.STATUS_BOOKED:
+            order, cancelled = booking.cancel_booking(order)
+            if not cancelled:
+                return _error('already_used', 'Un biglietto della prenotazione è già entrato: chiedi all\'organizzatore.',
+                              status.HTTP_409_CONFLICT, status=order.status)
+            return Response(OrderSerializer(order).data)
         order, cancelled = services.cancel_order(order)
         if not cancelled:
             return _error('not_pending', 'L\'ordine non è in attesa di pagamento.', status.HTTP_409_CONFLICT,
@@ -243,6 +276,16 @@ class SignedWalletView(APIView):
 
 
 # --- Organizer ------------------------------------------------------------------
+
+class BookingStatusView(APIView):
+    """Stato dell'Abbonamento Booking per il pannello (banner grace/locked con la CTA, §17.2)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not request.user.is_staff_member:
+            return _forbidden()
+        return Response(booking.stato())
+
 
 class OrdersPagination(PageNumberPagination):
     page_size = 50

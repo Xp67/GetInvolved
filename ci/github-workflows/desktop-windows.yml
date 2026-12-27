@@ -1,0 +1,216 @@
+name: Build app desktop Windows
+
+# Sforna l'installer Windows di GetInvolved per una specifica istanza white-label.
+# Il guscio è generico (desktop/): la build è parametrizzata dagli input, che in
+# genere riempie ELEFIX dispatchando dal pannello istanza (card "App Desktop
+# Windows"). Vedi ELEFIX docs/PRODUCT_INTEGRATION_GUIDE.md §31.
+
+on:
+  workflow_dispatch:
+    inputs:
+      instance_slug:
+        description: "Slug dell'istanza ELEFIX (per scaricare icona e ricaricare l'installer)"
+        required: true
+      app_id:
+        description: "Identificatore app (es. it.elefix.getinvolved.<slug>). Immutabile dopo la prima build."
+        required: true
+      app_name:
+        description: "Nome mostrato nel menu Start (branding del tenant)"
+        required: true
+      site_url:
+        description: "URL pubblica dell'istanza (= SITE_URL iniettata da ELEFIX)"
+        required: true
+      version:
+        description: "Versione semver dell'installer (es. 1.0.4)"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "Contatore build. DEVE essere quello del dispatch: l'upload lo verifica."
+        required: true
+        default: "1"
+      updater_public_key:
+        description: "Chiave pubblica updater (condivisa, dalle Integrazioni ELEFIX). Vuota = niente auto-update."
+        required: false
+        default: ""
+
+# Secret usati (li scrive ELEFIX sul repo al primo Build installer, se il PAT ha
+# lo scope Secrets: Read and write):
+#   ELEFIX_BASE_URL                        — URL base PUBBLICA di ELEFIX (§26.10: il
+#                                            runner è un client, non sta nella rete docker)
+#   ELEFIX_CI_TOKEN                        — token CI condiviso
+#   WINDOWS_SIGNING_PFX_BASE64             — certificato di firma (opzionale)
+#   WINDOWS_SIGNING_PASSWORD               — password del certificato (opzionale)
+#   TAURI_SIGNING_PRIVATE_KEY              — chiave privata updater (opzionale)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD     — password della chiave (opzionale)
+#
+# Gli ultimi quattro sono opzionali e degradano con grazia: senza certificato
+# l'installer non è firmato (Windows mostra SmartScreen al primo avvio), senza
+# chiave updater l'app non si aggiorna da sola. In entrambi i casi la build
+# riesce e l'app funziona.
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # La compilazione Rust è la parte lenta: la cache la porta da ~8 minuti a
+      # meno di 2 sulle build successive.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install deps
+        run: npm install
+
+      - name: Scarica l'icona dell'istanza
+        shell: pwsh
+        env:
+          ELEFIX_BASE_URL: ${{ secrets.ELEFIX_BASE_URL }}
+          ELEFIX_CI_TOKEN: ${{ secrets.ELEFIX_CI_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/icons | Out-Null
+          $url = "$env:ELEFIX_BASE_URL/api/v1/desktop/ci/instances/${{ inputs.instance_slug }}/app-icon"
+          try {
+            Invoke-WebRequest -Uri $url -Headers @{ "X-Elefix-CI-Token" = $env:ELEFIX_CI_TOKEN } `
+              -OutFile src-tauri/icons/icon.png -ErrorAction Stop
+            Write-Host "Icona dell'istanza scaricata."
+          } catch {
+            # 404 = nessuna icona caricata dall'admin: si usa quella di default
+            # del prodotto (committata: il bundle NSIS pretende un icon.ico).
+            # Non è un errore di build.
+            Write-Host "Nessuna icona per l'istanza: uso il default."
+          }
+
+      - name: Genera le icone Windows
+        run: npx tauri icon src-tauri/icons/icon.png
+        continue-on-error: true
+
+      - name: Prepara la config per l'istanza
+        # Endpoint e chiave updater vanno INSIEME: lo script fa fallire la build
+        # se ne trova uno solo (mezza configurazione compila e poi non si avvia),
+        # e accende `createUpdaterArtifacts` insieme a `plugins.updater`.
+        env:
+          APP_ID: ${{ inputs.app_id }}
+          APP_NAME: ${{ inputs.app_name }}
+          SITE_URL: ${{ inputs.site_url }}
+          APP_VERSION: ${{ inputs.version }}
+          UPDATER_PUBLIC_KEY: ${{ inputs.updater_public_key }}
+          UPDATER_ENDPOINT: ${{ secrets.ELEFIX_BASE_URL }}/api/v1/desktop/instances/${{ inputs.instance_slug }}/update.json
+        run: npm run prepare:windows
+
+      - name: Prepara il certificato di firma
+        id: signing
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PFX)) {
+            Write-Host "Nessun certificato: installer NON firmato."
+            "signed=false" >> $env:GITHUB_OUTPUT
+          } else {
+            [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\signing.pfx", [Convert]::FromBase64String($env:PFX))
+            "signed=true" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Build installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Serve anche QUI, non solo allo step di preparazione: `main.rs` la
+          # legge a compile time per decidere se registrare il plugin updater.
+          # Deve dire la stessa cosa che ha detto a prepare-windows.mjs, che in
+          # sua assenza toglie `plugins.updater` dalla config — un plugin
+          # registrato senza configurazione fa fallire l'avvio dell'app, in
+          # silenzio (nessuna finestra, nessuna console).
+          UPDATER_PUBLIC_KEY: ${{ inputs.updater_public_key }}
+        run: npx tauri build
+
+      - name: Firma l'installer (Authenticode)
+        if: steps.signing.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter *-setup.exe src-tauri/target/release/bundle/nsis |
+                 Select-Object -First 1
+          & "${env:ProgramFiles(x86)}\Windows Kits\10\bin\x64\signtool.exe" sign `
+            /f "$env:RUNNER_TEMP\signing.pfx" /p $env:PFX_PASSWORD `
+            /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $exe.FullName
+
+      - name: Rigenera la firma updater dopo signtool
+        # La firma updater (minisign) copre i byte dell'installer PRIMA
+        # dell'Authenticode, che modifica il PE (blob PKCS#7 e checksum): il
+        # `.sig` prodotto da `tauri build` non corrisponde più al file firmato e
+        # ogni `download_and_install` fallirebbe la verifica — solo sui PC dei
+        # clienti, alla build successiva, con la CI tutta verde (PIG §31.5).
+        # Con certificato E chiave updater insieme, il `.sig` va rifatto QUI.
+        if: steps.signing.outputs.signed == 'true' && inputs.updater_public_key != ''
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter *-setup.exe src-tauri/target/release/bundle/nsis |
+                 Select-Object -First 1
+          npx tauri signer sign --private-key "$env:TAURI_SIGNING_PRIVATE_KEY" `
+            --password "$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD" $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Rifirma updater fallita." }
+
+      - name: Carica l'installer su ELEFIX
+        shell: pwsh
+        env:
+          ELEFIX_BASE_URL: ${{ secrets.ELEFIX_BASE_URL }}
+          ELEFIX_CI_TOKEN: ${{ secrets.ELEFIX_CI_TOKEN }}
+          UPDATER_PUBLIC_KEY: ${{ inputs.updater_public_key }}
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter *-setup.exe src-tauri/target/release/bundle/nsis |
+                 Select-Object -First 1
+          if (-not $exe) { throw "Installer non trovato dopo la build." }
+
+          # La firma per l'updater la produce `tauri build` accanto all'installer
+          # (`createUpdaterArtifacts`, acceso da prepare-windows.mjs insieme alla
+          # chiave). Se la chiave c'è e il .sig manca, la build DEVE fallire:
+          # caricare `signature=""` significa un guscio che sembra aggiornarsi e
+          # non lo fa mai (PIG §31.5).
+          $sigFile = "$($exe.FullName).sig"
+          $signature = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:UPDATER_PUBLIC_KEY)) {
+            if (-not (Test-Path $sigFile)) {
+              throw "Chiave updater presente ma $($exe.Name).sig non prodotto: controlla createUpdaterArtifacts e TAURI_SIGNING_PRIVATE_KEY."
+            }
+            $signature = (Get-Content $sigFile -Raw).Trim()
+            if ([string]::IsNullOrWhiteSpace($signature)) { throw "Firma updater vuota." }
+          } elseif (Test-Path $sigFile) {
+            $signature = (Get-Content $sigFile -Raw).Trim()
+          }
+
+          $form = @{
+            installer    = Get-Item $exe.FullName
+            version      = "${{ inputs.version }}"
+            version_code = "${{ inputs.version_code }}"
+            signature    = $signature
+          }
+          $url = "$env:ELEFIX_BASE_URL/api/v1/desktop/ci/instances/${{ inputs.instance_slug }}/installer-upload/"
+          Invoke-WebRequest -Uri $url -Method Post -Form $form `
+            -Headers @{ "X-Elefix-CI-Token" = $env:ELEFIX_CI_TOKEN } | Out-Null
+          Write-Host "Installer $($exe.Name) caricato su ELEFIX."
+
+      # Copia di sicurezza: se l'upload verso ELEFIX fallisce, l'artefatto resta
+      # comunque scaricabile dalla run invece di andare perso con la macchina.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: getinvolved-installer-${{ inputs.instance_slug }}-${{ inputs.version }}
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: warn

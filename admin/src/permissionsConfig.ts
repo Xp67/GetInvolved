@@ -44,6 +44,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'site.about_manage'
         ],
         // --- fine chi siamo ---
+        // --- comunicazione --- (avvisi, WhatsApp, app Android e Windows)
+        comunicazione: [
+            'comms.manage'
+        ],
+        // --- fine comunicazione ---
         // --- giochi (gestione evento, sezione Giochi) ---
         giochi: [
             'games.manage'
@@ -75,7 +80,27 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
         // --- statistiche (visite del sito via ELEFIX) ---
         statistiche: [
             'site.stats_view'
-        ]
+        ],
         // --- fine statistiche ---
+        // --- servizi ELEFIX ---
+        servizi: [
+            'services.view',
+            'services.google_business'
+        ],
+        // --- fine servizi ELEFIX ---
+        // --- add-on documenti ---
+        bonifici: [
+            'payments.bank_transfers'
+        ],
+        fatture: [
+            'invoices.manage'
+        ],
+        liberatorie: [
+            'releases.manage'
+        ],
+        spese: [
+            'expenses.manage'
+        ]
+        // --- fine add-on documenti ---
     }
 };

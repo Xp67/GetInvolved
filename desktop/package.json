@@ -1,0 +1,14 @@
+{
+  "name": "elefix-desktop-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Guscio desktop ELEFIX (white-label per istanza): carica SITE_URL in WebView2. Nessun codice di prodotto.",
+  "scripts": {
+    "prepare:windows": "node scripts/prepare-windows.mjs",
+    "dev": "tauri dev",
+    "build": "npm run prepare:windows && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

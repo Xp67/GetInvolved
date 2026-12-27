@@ -18,6 +18,8 @@ class CheckoutSerializer(serializers.Serializer):
     items = CheckoutItemSerializer(many=True, allow_empty=False)
     idempotency_key = serializers.CharField(max_length=80)
     codice_pr = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
+    # 'bonifico' = ordine riservato con causale e scadenza, pagato con un bonifico (app bonifici)
+    metodo = serializers.ChoiceField(choices=['carta', 'bonifico'], required=False, default='carta')
 
 
 class OrderLineSerializer(serializers.ModelSerializer):
@@ -54,7 +56,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = ['id', 'reference', 'status', 'status_label', 'event', 'buyer_email', 'currency',
                   'subtotal_cents', 'discount_cents', 'total_cents', 'refunded_cents', 'codice_pr',
                   'lines', 'tickets', 'expires_at', 'expires_in_seconds', 'server_time',
-                  'paid_at', 'created_at', 'last_payment_error']
+                  'paid_at', 'created_at', 'last_payment_error', 'payment_provider']
 
     def _now(self):
         if 'now' not in self.context:
@@ -102,7 +104,7 @@ class OrganizerOrderSerializer(OrderSerializer):
     refunds = RefundSerializer(many=True, read_only=True)
 
     class Meta(OrderSerializer.Meta):
-        fields = OrderSerializer.Meta.fields + ['buyer', 'payment_provider', 'pr_reference', 'payments', 'refunds']
+        fields = OrderSerializer.Meta.fields + ['buyer', 'pr_reference', 'payments', 'refunds']
 
     def get_buyer(self, order):
         u = order.buyer

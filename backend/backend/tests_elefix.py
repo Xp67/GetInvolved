@@ -323,14 +323,17 @@ class SchedulerTests(SpaTestBase):
         return sorted(job.id for job in target.get_jobs())
 
     def test_register_jobs_includes_ticketing(self):
-        self.assertEqual(
-            self._job_ids(),
-            ["biglietteria_maintenance", "biglietteria_send_outbox", "conclude_past_events"],
+        # Le altre app aggiungono i loro job (es. comunicazione): qui contano quelli della biglietteria.
+        self.assertLessEqual(
+            {"biglietteria_maintenance", "biglietteria_send_outbox", "conclude_past_events"},
+            set(self._job_ids()),
         )
 
     @override_settings(BIGLIETTERIA_SCHEDULER_ENABLED=False)
     def test_ticketing_jobs_can_be_turned_off(self):
-        self.assertEqual(self._job_ids(), ["conclude_past_events"])
+        ids = self._job_ids()
+        self.assertIn("conclude_past_events", ids)
+        self.assertFalse([i for i in ids if i.startswith("biglietteria_")])
 
     def test_run_scheduler_once_runs_ticketing_jobs(self):
         with mock.patch("biglietteria.jobs.outbox.process_outbox", return_value=0) as outbox, \

@@ -31,6 +31,12 @@ programma PR, pagine e grafica dell'evento.
   pagine più viste, provenienza) e i numeri della festa senza cookie (biglietti,
   giocatori). I numeri GA4 arrivano solo dopo il banner del consenso: vedi
   [`docs/ELEFIX_AUDIT.md`](docs/ELEFIX_AUDIT.md).
+- **Servizi ELEFIX:** nel pannello, sezione "Servizi ELEFIX" (permessi
+  `services.view` e `services.google_business`, solo Super Admin): stato di
+  tutti gli add-on ELEFIX con il fallback e il link al portale, PageSpeed della
+  home, scheda Google Business Profile (con l'add-on). Fasce "prenota ora, paga
+  all'ingresso" con l'Abbonamento Booking. Helper condiviso per sapere se un
+  add-on è attivo o nascosto: [`docs/ELEFIX.md`](docs/ELEFIX.md), "Servizi e add-on".
 - **Tolto il vecchio GetInvolved multi-evento:** niente onboarding né "Dati
   organizzatore" per chi crea eventi, niente città e generi musicali nel
   profilo, niente sezioni Dev Tools (permesso `developer.view`), niente vecchie
@@ -51,9 +57,12 @@ programma PR, pagine e grafica dell'evento.
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
 | `backend/vetrina/` | vetrina: evento mostrato in home e allestimento di ogni evento. API: [`docs/VETRINA.md`](docs/VETRINA.md) | `/api/vetrina/` |
+| `backend/fatture/`, `bonifici/`, `liberatorie/`, `spese/` | add-on ELEFIX "documenti": fatture SDI, pagamento con bonifico (Open Banking), liberatorie firmate (Firma SES), spese dell'evento con lo scontrino letto dall'AI; ognuno funziona anche senza l'add-on. Vedi [`docs/ELEFIX.md`](docs/ELEFIX.md), "Add-on documenti" | `/api/fatture/`, `/api/bonifici/`, `/api/liberatorie/`, `/api/spese/` |
+| `backend/comunicazione/`, `backend/accesso_social/` | avvisi, WhatsApp, push dell'app Android, accedi con Google (add-on e servizi ELEFIX, [`docs/ELEFIX.md`](docs/ELEFIX.md) "Comunicazione e app") | `/api/comunicazione/`, `/api/push/`, `/api/v1/auth/social/` |
 | `client/` | sito pubblico, React + Vite + TS; la home è l'evento in vetrina | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |
+| `mobile/`, `desktop/` | gusci ELEFIX: app Android (Capacitor) e app per Windows (Tauri), costruiti da ELEFIX coi workflow `mobile-android.yml` e `desktop-windows.yml` (oggi in `ci/github-workflows/`, da spostare in `.github/workflows/`: [`ci/github-workflows/README.md`](ci/github-workflows/README.md)) | APK e installer |
 
 Comandi da Git Bash su Windows (`.venv/Scripts/python`); su Linux/macOS
 `.venv/bin/python`.

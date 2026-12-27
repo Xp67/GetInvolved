@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GetInvolved</title>
+    <style>
+      /* Stessi colori dello splash e del tema chiaro del sito (scuro su
+         fondo chiaro): chi arriva qui non deve vedere una pagina "di un'altra app". */
+      body { font-family: system-ui, -apple-system, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; color: #17171c; background: #f5f5f2; }
+      .wrap { text-align: center; padding: 24px; max-width: 320px; }
+      h1 { font-size: 20px; margin: 0 0 8px; color: #17171c; }
+      p { margin: 4px 0; }
+      .hint { font-size: 13px; color: #6B7A8A; margin-top: 12px; }
+      button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 10px; background: #17171c; color: #fff; font: inherit; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <!--
+      Placeholder mostrato SOLO se il sito remoto (server.url) non è
+      raggiungibile: in condizioni normali Capacitor carica direttamente
+      l'istanza hostata. Questo file non contiene logica di prodotto.
+    -->
+    <div class="wrap">
+      <h1>GetInvolved</h1>
+      <p>Connessione in corso…</p>
+      <p class="hint">Se vedi questa schermata, l'app non riesce a raggiungere il server. Controlla la connessione e riprova.</p>
+      <button type="button" onclick="location.reload()">Riprova</button>
+    </div>
+    <script>
+      // Lo shell parte con lo splash nativo bloccato (launchAutoHide: false):
+      // di norma lo nasconde il sito remoto quando è montato (GuscioGate). Se
+      // finiamo QUI (server irraggiungibile) va nascosto da questa pagina, o
+      // resterebbe lo splash per sempre al posto del messaggio d'errore.
+      try {
+        var sp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen;
+        if (sp) sp.hide({ fadeOutDuration: 250 });
+      } catch (e) { /* no-op */ }
+    </script>
+  </body>
+</html>

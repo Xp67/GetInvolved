@@ -3,6 +3,7 @@ import PageHeader from "../components/shell/PageHeader";
 import { Box, Snackbar, Alert, CircularProgress, useTheme, useMediaQuery, Tabs, Tab } from "@mui/material";
 import { ProfileConfig } from "./sections/config/ProfileConfig";
 import { useProfilePage } from "@shared/hooks/useProfilePage";
+import AvvioAutomatico from "../comunicazione/AvvioAutomatico";
 
 const INITIAL_PROFILE = {
     username: "", email: "", first_name: "", last_name: "", phone_number: "", bio: "",
@@ -46,6 +47,8 @@ function Profile() {
     return (
         <>
             <PageHeader title="Profilo" subtitle={profile.email || undefined} />
+            {/* --- comunicazione --- solo nell'app per Windows (§31.5) */}
+            <AvvioAutomatico />
             {filteredConfig.length > 1 && (
                 <Tabs value={activeSection} onChange={(_, v) => setActiveSection(v)} variant="scrollable" allowScrollButtonsMobile
                     aria-label="Sezioni del profilo"

@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from api.models import Event, Ticket
 
-from . import availability, fiscale, outbox, pr, wallet
+from . import availability, booking, fiscale, outbox, pr, wallet
 from .models import Order, OrderLine, PaymentRecord
 from .utils import to_cents
 
@@ -149,10 +149,12 @@ def _same_request_or_error(order, event_id, items, codice_pr):
     return order
 
 
-def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
+def create_order(buyer, event_id, items, idempotency_key, codice_pr='', metodo='carta'):
     """Create a pending order holding the seats, or return the one already made with this key.
 
     Returns (order, created). Free orders (total 0) are issued at once.
+    `metodo='bonifico'`: the seats are held for the days set in the bonifici app and the
+    order is paid by bank transfer (app bonifici).
     """
     idempotency_key = (idempotency_key or '').strip()[:80]
     if not idempotency_key:
@@ -190,6 +192,7 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 category = categories[item.category_id]
                 names = _clean_names(item.holder_names, item.quantity, category)
                 lines.append((category, item.quantity, names))
+            door = _payment_mode(buyer, event, lines) == 'door'
 
             subtotal = sum(to_cents(c.price) * q for c, q, _ in lines)
             discount, pr_reference, codice_pr = 0, '', (codice_pr or '').strip()
@@ -202,11 +205,21 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 discount, pr_reference = result.discount_cents, result.reference
 
             now = timezone.now()
+            hold = timedelta(minutes=settings.BIGLIETTERIA_RESERVATION_MINUTES)
+            provider = Order.PROVIDER_STRIPE
+            # --- add-on documenti: bonifico (non per le fasce "paga all'ingresso") ---
+            if metodo == 'bonifico' and not door and subtotal - discount > 0:
+                from bonifici.services import durata_prenotazione
+                hold = durata_prenotazione()
+                if hold is None:
+                    raise CheckoutError('bonifico_non_disponibile', 'Il pagamento con bonifico non è attivo.', status=409)
+                provider = Order.PROVIDER_BONIFICO
+            # --- fine add-on documenti ---
             order = Order.objects.create(
                 buyer=buyer, buyer_email=buyer.email, event=event, idempotency_key=idempotency_key,
                 currency=settings.BIGLIETTERIA_CURRENCY, subtotal_cents=subtotal, discount_cents=discount,
                 total_cents=subtotal - discount, codice_pr=codice_pr, pr_reference=pr_reference,
-                expires_at=now + timedelta(minutes=settings.BIGLIETTERIA_RESERVATION_MINUTES),
+                expires_at=now + hold, payment_provider=provider,
             )
             for category, qty, names in lines:
                 OrderLine.objects.create(order=order, category=category, quantity=qty,
@@ -216,6 +229,11 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
                 order.save(update_fields=['payment_provider'])
                 _issue(order, payment_intent_id=f'free:{order.public_id}', amount_cents=0,
                        provider=Order.PROVIDER_FREE)
+            elif door:
+                # Abbonamento Booking: biglietti subito, si paga all'ingresso (booking.py)
+                order.payment_provider = Order.PROVIDER_DOOR
+                order.save(update_fields=['payment_provider'])
+                _issue(order, payment_intent_id='', amount_cents=0, provider=Order.PROVIDER_DOOR, booked=True)
     except IntegrityError:
         # Same idempotency key sent twice at the same moment
         existing = Order.objects.filter(buyer=buyer, idempotency_key=idempotency_key).first()
@@ -223,6 +241,24 @@ def create_order(buyer, event_id, items, idempotency_key, codice_pr=''):
             return _same_request_or_error(existing, event_id, items, codice_pr), False
         raise
     return order, True
+
+
+def _payment_mode(buyer, event, lines):
+    """'door' (si paga all'ingresso) o 'online' per tutto l'ordine. Under the event lock."""
+    modes = {booking.modalita_effettiva(c) for c, _, _ in lines}
+    if len(modes) > 1:
+        raise CheckoutError('mixed_payment_modes',
+                            'I biglietti da pagare all\'ingresso si prenotano in un ordine a parte.')
+    if modes != {'door'}:
+        return 'online'
+    asked = sum(q for _, q, _ in lines)
+    already = booking.booked_tickets_count(buyer, event)
+    if already + asked > event.max_tickets_per_order:
+        raise CheckoutError(
+            'too_many_bookings',
+            f'Puoi tenere prenotati al massimo {event.max_tickets_per_order} biglietti da pagare all\'ingresso.',
+            status=409, booked=already, max_booked=event.max_tickets_per_order)
+    return 'door'
 
 
 def _lock(order_id):
@@ -241,8 +277,11 @@ def _seats_still_free(order):
     return left is None or left >= sum(l.quantity for l in lines)
 
 
-def _issue(order, payment_intent_id, amount_cents, provider):
-    """Issue the tickets of a locked order. Caller holds the locks."""
+def _issue(order, payment_intent_id, amount_cents, provider, booked=False):
+    """Issue the tickets of a locked order. Caller holds the locks.
+
+    booked=True: prenotazione da pagare all'ingresso, nessun pagamento registrato.
+    """
     lines = list(order.lines.select_related('category').order_by('id'))
     prices, slots = [], []
     for line in lines:
@@ -260,10 +299,13 @@ def _issue(order, payment_intent_id, amount_cents, provider):
                               unit_price_cents=price)
         for (line, name), price in zip(slots, paid_prices)
     ]
-    PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
-                                 amount_cents=amount_cents)
-    order.status = Order.STATUS_PAID
-    order.paid_at = timezone.now()
+    if booked:
+        order.status = Order.STATUS_BOOKED
+    else:
+        PaymentRecord.objects.create(order=order, provider=provider, payment_intent_id=payment_intent_id,
+                                     amount_cents=amount_cents)
+        order.status = Order.STATUS_PAID
+        order.paid_at = timezone.now()
     order.last_payment_error = ''
     order.save()
     fiscale.get_backend().on_tickets_issued(tickets)
@@ -383,6 +425,8 @@ def start_payment(order):
     from .payments import PaymentError, get_gateway
     if order.payment_provider == Order.PROVIDER_FREE or order.status != Order.STATUS_PENDING:
         return None
+    if order.payment_provider == Order.PROVIDER_BONIFICO:
+        return get_gateway(Order.PROVIDER_BONIFICO).start_payment(order)
     gateway = get_gateway()
     if order.payment_provider != gateway.name:
         order.payment_provider = gateway.name
@@ -400,6 +444,8 @@ def resume_payment(order):
     from .payments import get_gateway
     if order.status != Order.STATUS_PENDING or not order.is_reserving:
         return None
+    if order.payment_provider == Order.PROVIDER_BONIFICO:
+        return get_gateway(Order.PROVIDER_BONIFICO).resume_payment(order)
     if not order.stripe_payment_intent_id:
         return start_payment(order)
     return get_gateway(order.payment_provider).resume_payment(order)

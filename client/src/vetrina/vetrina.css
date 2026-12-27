@@ -253,6 +253,8 @@
 }
 .tp-fascia__titolo { font-size: var(--t-16); font-weight: 700; }
 .tp-fascia__stato { font-size: var(--t-14); color: var(--v-text-muted); }
+/* Abbonamento Booking ELEFIX: fascia da pagare all'ingresso */
+.tp-fascia__ingresso { margin: 2px 0 0; font-size: var(--t-14); font-weight: 650; color: var(--v-text); }
 .tp-fascia__descrizione { font-size: var(--t-14); color: var(--v-text-muted); margin-top: var(--s-1) !important; }
 .tp-fascia__prezzo {
     font-family: var(--font-sans);
@@ -276,6 +278,7 @@
 .tp-nomi { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-4); }
 .tp-nomi__campi { display: grid; gap: var(--s-4); margin-top: var(--s-2); }
 .tp-pr { margin-top: var(--s-4); max-width: 420px; }
+.tp-metodo, .tp-fattura { margin-top: var(--s-4); max-width: 560px; }
 
 /* il riepilogo: un biglietto con la linea perforata */
 .tp-ordine { --stub-hole: var(--v-bg); min-width: 0; }

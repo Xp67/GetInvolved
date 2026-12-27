@@ -202,11 +202,84 @@ env:
     required: false
     default: "1"
   # --- fine biglietteria ---
+  # --- servizi ELEFIX ---
+  # Add-on Google Business Profile (guida §21.2, docs/ELEFIX.md "Google Business
+  # Profile"): ELEFIX le valorizza solo per le istanze con l'add-on. Le altre
+  # variabili degli add-on (BOOKING_SUBSCRIPTION_*, GOOGLE_MAPS_*, ...) sono nel
+  # layer core del contratto runtime e non si dichiarano.
+  - name: GOOGLE_BUSINESS_ENABLED
+    description: "1 se l'add-on Google Business Profile è attivo o in grace"
+    required: false
+  - name: GOOGLE_BUSINESS_STATUS
+    description: active / grace / locked dell'add-on Google Business Profile
+    required: false
+  - name: GOOGLE_BUSINESS_OAUTH_CLIENT_ID
+    description: Client ID OAuth del progetto Google di ELEFIX (pubblico), per rinnovare l'accesso a Google
+    required: false
+  - name: GOOGLE_BUSINESS_OAUTH_CLIENT_SECRET
+    description: Client secret OAuth di ELEFIX, iniettato solo con l'add-on attivo. Segreto
+    required: false
+  # --- fine servizi ELEFIX ---
+  # --- add-on documenti --- (docs/ELEFIX.md, "Add-on documenti")
+  # Le env degli add-on (INVOICING_*, OPEN_BANKING_*, SIGNATURE_*, ELEFIX_AI_*) sono
+  # del layer core e le inietta ELEFIX: qui solo le scelte del prodotto.
+  - name: FATTURE_ALIQUOTA_IVA
+    description: "Aliquota IVA delle righe delle fatture dei biglietti (prezzi IVA inclusa). Da confermare col commercialista"
+    required: false
+    default: "22"
+  - name: FATTURE_CEDENTE
+    description: "Chi emette, sul documento di cortesia: ragione sociale, P.IVA, sede (\\n per andare a capo). Vuoto = SITE_NAME"
+    required: false
+    default: ""
+  # --- fine add-on documenti ---
+  # --- comunicazione e app --- (backend/comunicazione, docs/ELEFIX.md "Comunicazione e app")
+  # Le WHATSAPP_*, ELEFIX_PUSH_*, ANDROID_APP_*, ELEFIX_DESKTOP_*, DESKTOP_APP_* e
+  # SOCIAL_LOGIN_* non si dichiarano: sono nel layer core e le inietta ELEFIX.
+  - name: WHATSAPP_TEMPLATE_ORDINE
+    description: "Nome del modello WhatsApp approvato da Meta per i biglietti confermati (variabili: evento, quanti biglietti, link dell'ordine)"
+    required: false
+    default: biglietti_confermati
+  - name: WHATSAPP_TEMPLATE_PROMEMORIA
+    description: "Nome del modello WhatsApp del promemoria del giorno prima (variabili: evento, data, ora, luogo, link)"
+    required: false
+    default: promemoria_festa
+  - name: WHATSAPP_TEMPLATE_AVVISO
+    description: "Nome del modello WhatsApp degli avvisi dello staff (variabili: evento, titolo, testo, link)"
+    required: false
+    default: avviso_evento
+  - name: WHATSAPP_TEMPLATE_LINGUA
+    description: Lingua dei modelli WhatsApp registrati su Meta
+    required: false
+    default: it
+  - name: COMUNICAZIONE_PROMEMORIA_ORA
+    description: "Ora italiana (HH:MM) del giorno prima della festa da cui parte il promemoria"
+    required: false
+    default: "18:00"
+  - name: COMUNICAZIONE_SCHEDULER_ENABLED
+    description: "0 per non registrare i job della comunicazione (coda notifiche, promemoria) in run_scheduler"
+    required: false
+    default: "1"
+  # --- fine comunicazione e app ---
 
 capabilities:
   - public_site
   - admin_console
   - payments
+  # Fatturazione elettronica SDI (guida §16.3, informativo per il catalogo)
+  - invoicing
+  # --- comunicazione e app ---
+  # Accedi con Google via broker ELEFIX (§29): backend/accesso_social
+  - social_login
+  # App Android (§26, `push`) e app per Windows (§31, `desktop`): i gusci sono in
+  # mobile/ e desktop/, i workflow in ci/github-workflows/ perché il token usato per
+  # questo branch non poteva scrivere in .github/workflows/. Per attivarle, in UN
+  # commit: git mv ci/github-workflows/*.yml .github/workflows/ e qui "- push" e
+  # "- desktop" (guida §26.8: la capability entra col guscio, mai prima). Lo
+  # controlla backend/backend/tests_elefix_requisiti.py.
+  # --- fine comunicazione e app ---
+
+# Registrazione aperta: chi entra con Google per la prima volta riceve un account (ruolo Base).
+social_login_policy: jit
 
 elefix_widget:
   enabled: true
