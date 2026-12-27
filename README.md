@@ -15,10 +15,20 @@ programma PR, pagine e grafica dell'evento.
 - **Eventi:** li creano, modificano ed eliminano solo gli admin. Chi si registra
   riceve il ruolo `Base`, che non ha più `events.create`, `events.edit_own` e
   `events.delete_own` (migrazione `api` 0018, test in `backend/api/tests.py`).
-- **Resti della vetrina, da convertire:** la home (`client/src/pages/Home.tsx`)
-  elenca gli eventi pubblici con `EventCard` invece di essere la pagina
-  dell'evento; l'onboarding chiede la città "per consigliarti eventi vicino a
-  te"; `/event/:id` e `/api/event/public/` ragionano ancora su più eventi.
+- **Vetrina:** la home (`/`) è la pagina dell'evento in vetrina, con il suo
+  allestimento (colori, font dei titoli, sfondo, immagine social). Nel pannello,
+  sezione "Vetrina del sito" (permesso `site.showcase_manage`, solo Super Admin):
+  si prepara l'allestimento del prossimo evento, lo si guarda in anteprima
+  (`/?anteprima=<id>`) e lo si mette in vetrina con una conferma. Solo eventi
+  pubblicati. Senza evento: pagina "prossimo evento in arrivo". Anteprime social
+  della home dall'evento in vetrina. Dettagli e API: [`docs/VETRINA.md`](docs/VETRINA.md).
+  L'allestimento è un modello one-to-one (`vetrina.EventTheme`) e non campi su
+  `Event`: `Event` è già il modello più collegato del progetto, il tema serve
+  solo al sito pubblico e ha un permesso suo.
+- **Resti ancora da convertire:** `/event/:id` resta per i link diretti (email,
+  ordini) e `/api/event/public/` serve ancora al selettore eventi del pannello
+  (scanner); l'onboarding chiede ancora città e generi musicali (facoltativi,
+  testo adattato); il pannello eventi resta pensato per più eventi.
 
 | Cartella | Cosa | In produzione |
 |---|---|---|
@@ -26,7 +36,8 @@ programma PR, pagine e grafica dell'evento.
 | `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
-| `client/` | sito pubblico, React + Vite + TS | `/` |
+| `backend/vetrina/` | vetrina: evento mostrato in home e allestimento di ogni evento. API: [`docs/VETRINA.md`](docs/VETRINA.md) | `/api/vetrina/` |
+| `client/` | sito pubblico, React + Vite + TS; la home è l'evento in vetrina | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |
 
@@ -48,7 +59,7 @@ cd client && npm run dev                                      # sito su http://l
 cd admin && npm run dev                                       # pannello su http://localhost:3000/gestione/
 
 -- Test
-cd backend && .venv/Scripts/python manage.py test                                    # tutti i test (api, backend, biglietteria, giochi)
+cd backend && .venv/Scripts/python manage.py test                                    # tutti i test (api, backend, biglietteria, giochi, pr, vetrina)
 cd backend && BIGLIETTERIA_CONCURRENCY_TESTS=1 .venv/Scripts/python manage.py test biglietteria   # più i test di concorrenza
 cd backend && .venv/Scripts/python manage.py makemigrations --check --dry-run
 node backend/giochi/tests/js/sdk.test.mjs                                            # SDK dei giochi

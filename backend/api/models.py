@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.validators import RegexValidator
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
 from django.db.models.signals import post_save
@@ -161,8 +162,11 @@ class Event(models.Model):
     hero_image = models.ImageField(upload_to='events/heroes/', null=True, blank=True)
     organizer_logo = models.ImageField(upload_to='events/logos/', null=True, blank=True)
 
-    # Styling
-    background_color = models.CharField(max_length=7, default='#FFFFFF')
+    # Styling (sfondo della pagina evento e della vetrina; il resto del tema è in vetrina.EventTheme)
+    background_color = models.CharField(
+        max_length=7, default='#FFFFFF',
+        validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', 'Colore non valido: usa il formato #RRGGBB (per esempio #FF6600).')],
+    )
 
     # Google Wallet
     google_wallet_class_id = models.CharField(max_length=200, unique=True, blank=True)

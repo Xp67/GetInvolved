@@ -74,6 +74,9 @@ INSTALLED_APPS = [
     # --- programma PR ---
     'pr',
     # --- fine programma PR ---
+    # --- vetrina ---
+    'vetrina',
+    # --- fine vetrina ---
 ]
 
 MIDDLEWARE = [
@@ -349,8 +352,10 @@ WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
 # Testi per titolo e anteprime social (backend/spa.py). Variabili dichiarate in
 # elefix.yaml, valori per busthorror.com in extra_env dell'istanza.
 SITE_NAME = os.getenv("SITE_NAME") or os.getenv("ELEFIX_INSTANCE_DISPLAY_NAME") or "GetInvolved"
-SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Scopri gli eventi e compra il tuo biglietto."
+SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Biglietti e informazioni del prossimo evento."
 SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
+# Secondi di cache della risposta pubblica GET /api/vetrina/ (docs/VETRINA.md).
+VETRINA_CACHE_SECONDS = int(os.getenv("VETRINA_CACHE_SECONDS") or "30")
 
 # Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
 ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")

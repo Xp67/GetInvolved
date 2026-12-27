@@ -22,6 +22,10 @@ import { canAccessSection } from "../../../utils/permissionUtils";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import PrProgram from "../PrProgram";
 // --- fine programma PR ---
+// --- vetrina ---
+import StorefrontIcon from "@mui/icons-material/Storefront";
+import VetrinaSection from "../../../vetrina/VetrinaSection";
+// --- fine vetrina ---
 
 export const DashboardConfig = (user: any) => [
     {
@@ -31,6 +35,15 @@ export const DashboardConfig = (user: any) => [
         component: EventsSection,
         show: canAccessSection(user, 'eventi')
     },
+    // --- vetrina ---
+    {
+        id: 'vetrina',
+        label: 'Vetrina del sito',
+        icon: <StorefrontIcon />,
+        component: VetrinaSection,
+        show: canAccessSection(user, 'vetrina')
+    },
+    // --- fine vetrina ---
     {
         id: 'utenti',
         label: 'Utenti',

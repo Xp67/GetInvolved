@@ -1,0 +1,189 @@
+/* Vetrina del sito: tutto passa dalle variabili --v-* del tema dell'evento
+   (theme.ts -> themeToCssVars). Mobile prima, poi desktop. */
+
+.vetrina {
+    --v-radius: 14px;
+    --v-max: 1080px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--v-bg);
+    background-image: var(--v-bg-image);
+    background-size: cover;
+    background-position: center top;
+    background-attachment: scroll;
+    color: var(--v-text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+}
+
+.vetrina a { color: inherit; }
+
+.vetrina-titolo,
+.vetrina-sottotitolo {
+    font-family: var(--v-heading-font);
+    font-weight: 600;
+    line-height: 1.1;
+    margin: 0;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+}
+
+.vetrina-titolo { font-size: clamp(2.2rem, 8vw, 4.5rem); }
+.vetrina-sottotitolo { font-size: clamp(1.6rem, 5vw, 2.4rem); margin-bottom: 1rem; }
+
+/* striscia dell'anteprima (solo admin) */
+.vetrina-anteprima {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    align-items: center;
+    padding: 0.6rem 1rem;
+    background: #111;
+    color: #fff;
+    font-size: 0.9rem;
+}
+.vetrina-anteprima a { color: #ffd54f; font-weight: 600; }
+
+/* hero */
+.vetrina-hero {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 58vh;
+    padding: 3rem 0 2.5rem;
+    background:
+        linear-gradient(160deg, color-mix(in srgb, var(--v-primary) 55%, transparent) 0%, transparent 70%);
+}
+.vetrina-hero-immagine {
+    color: #fff;
+    background:
+        linear-gradient(0deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.25) 55%, rgba(0, 0, 0, 0.1) 100%),
+        var(--v-hero-image) center / cover no-repeat;
+}
+.vetrina-hero-testo {
+    width: 100%;
+    max-width: var(--v-max);
+    margin: 0 auto;
+    padding: 0 1rem; /* allineato al corpo */
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+}
+.vetrina-logo { max-height: 64px; max-width: 200px; object-fit: contain; }
+.vetrina-data {
+    margin: 0;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--v-accent);
+}
+.vetrina-hero-immagine .vetrina-data { color: color-mix(in srgb, var(--v-accent) 70%, #fff); }
+.vetrina-luogo { margin: 0; font-size: 1.1rem; opacity: 0.9; }
+.vetrina-nota { margin: 0.5rem 0 0; font-weight: 600; }
+
+.vetrina-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 0.75rem;
+    padding: 0 1.75rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--v-primary);
+    color: var(--v-on-primary) !important;
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.05rem;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--v-primary) 40%, transparent);
+}
+.vetrina-cta:hover { filter: brightness(1.08); }
+.vetrina-cta:focus-visible,
+.vetrina a:focus-visible,
+.vetrina summary:focus-visible {
+    outline: 3px solid var(--v-accent);
+    outline-offset: 3px;
+}
+
+/* corpo */
+.vetrina-corpo {
+    flex: 1;
+    width: 100%;
+    max-width: var(--v-max);
+    margin: 0 auto;
+    padding: 2rem 1rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    box-sizing: border-box;
+}
+.vetrina-info,
+.vetrina-biglietti,
+.vetrina-clausole {
+    background: var(--v-surface);
+    color: var(--v-on-surface);
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    padding: 1.25rem;
+}
+.vetrina-info { display: flex; flex-direction: column; gap: 1.25rem; }
+.vetrina-locandina {
+    width: 100%;
+    max-width: 260px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+    align-self: center;
+}
+.vetrina-descrizione { margin: 0; white-space: pre-line; font-size: 1.05rem; }
+.vetrina-biglietti { border-top: 4px solid var(--v-primary); }
+.vetrina-clausole summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.vetrina-clausole p { white-space: pre-line; margin: 0.5rem 0 0; color: var(--v-text-muted); }
+
+/* il blocco d'acquisto è Material UI: tiene i colori leggibili del sito */
+.vetrina-acquisto { border-radius: 10px; }
+
+.vetrina-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+    padding: 1.5rem 1rem;
+    border-top: 1px solid var(--v-border);
+    color: var(--v-text-muted);
+    font-size: 0.9rem;
+}
+
+/* pagina neutra: nessun evento in vetrina, errore, anteprima negata */
+.vetrina-neutra-corpo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 4rem 1.25rem;
+    text-align: center;
+}
+.vetrina-neutra-corpo .vetrina-titolo { font-size: clamp(2rem, 6vw, 3rem); }
+.vetrina-neutra-corpo p { margin: 0; color: var(--v-text-muted); font-size: 1.1rem; }
+.vetrina-attesa { opacity: 0.7; }
+
+@media (min-width: 800px) {
+    .vetrina-hero { padding: 5rem 0 3.5rem; min-height: 64vh; }
+    .vetrina-hero-testo { padding: 0 2rem; }
+    .vetrina-corpo { padding: 3rem 2rem 4rem; }
+    .vetrina-info { flex-direction: row; align-items: flex-start; padding: 2rem; }
+    .vetrina-locandina { align-self: flex-start; flex-shrink: 0; }
+    .vetrina-biglietti, .vetrina-clausole { padding: 2rem; }
+}

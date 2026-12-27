@@ -22,6 +22,9 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Giochi sul sito con classifiche e obiettivo di comunità; le partite di
   Zucco vengono ricontrollate dal server.
 - Anteprime corrette quando si condivide la home o un evento sui social.
+- La home del sito è la pagina dell'evento in vetrina, con i suoi colori e le
+  sue immagini; l'admin prepara il look del prossimo evento, lo guarda in
+  anteprima e sceglie quando metterlo in vetrina.
 
 ### Added
 - `elefix.yaml`, `Dockerfile` unico e `docker-entrypoint.sh`: build Vite di
@@ -54,9 +57,18 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Giochi (`backend/giochi/`, `docs/API_GIOCHI.md`): partite firmate,
   classifiche, obiettivo di comunità, SDK `/static/giochi/giochi-sdk.js`,
   rigioco delle partite di Zucco con Node nel container.
+- Vetrina (`backend/vetrina/`, `docs/VETRINA.md`): allestimento per evento
+  (`EventTheme`: colori validati, font dei titoli da lista chiusa, sfondo,
+  immagine social), evento in vetrina (`SiteSettings`, solo eventi
+  pubblicati), `GET /api/vetrina/` con cache breve e `?anteprima=<id>` per
+  gli admin, permesso `site.showcase_manage`, sezione "Vetrina del sito" nel
+  pannello, meta Open Graph della home dall'evento in vetrina.
 - Redirect `/admin-panel/impostazioni/pagamenti` → pagina Pagamenti del pannello.
 
 ### Changed
+- La home non elenca più gli eventi pubblici (`EventCard` rimosso): mostra
+  l'evento in vetrina o "prossimo evento in arrivo". Testo dell'onboarding e
+  `SITE_DESCRIPTION` di default adattati al sito di un solo evento.
 - Il pannello organizzatori si apre su `/gestione/` (base di Vite e del router).
 - I job pianificati non partono più dentro i processi web.
 - Date degli eventi e "oggi" dei job in ora italiana (`TIME_ZONE = Europe/Rome`).

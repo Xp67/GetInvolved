@@ -25,6 +25,8 @@ import PendingOrdersNotice, { pendingOrderIds } from './PendingOrdersNotice';
 
 interface Props {
     eventId: number;
+    /** Dove tornare dopo login o registrazione (la home per l'evento in vetrina). */
+    returnPath?: string;
 }
 
 const STATE_TEXT: Record<string, string> = {
@@ -38,7 +40,7 @@ const STATE_TEXT: Record<string, string> = {
  * Acquisto dalla pagina evento: fasce dell'offerta, quantità, titolari,
  * codice PR, poi checkout e passaggio alla pagina d'ordine per pagare.
  */
-export default function TicketPurchase({ eventId }: Props) {
+export default function TicketPurchase({ eventId, returnPath }: Props) {
     const navigate = useNavigate();
     const config = useBiglietteriaConfig();
     const [offer, setOffer] = useState<Offer | null>(null);
@@ -140,7 +142,7 @@ export default function TicketPurchase({ eventId }: Props) {
 
     const goToAuth = (path: '/login' | '/register') => {
         saveDraft(eventId, sel, safeSessionStorage());
-        navigate(`${path}?redirect=${encodeURIComponent(`/event/${eventId}`)}`);
+        navigate(`${path}?redirect=${encodeURIComponent(returnPath ?? `/event/${eventId}`)}`);
     };
 
     const submit = async (selection: Selection = sel) => {

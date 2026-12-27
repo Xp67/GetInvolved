@@ -43,6 +43,10 @@ class Perms:
     PAYMENTS_MANAGE = 'payments.manage'
     # --- fine Pagamenti ---
 
+    # --- Sito (vetrina) ---
+    SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
+    # --- fine Sito ---
+
     # --- Sviluppo ---
     DEVELOPER_VIEW = 'developer.view'
 
@@ -88,6 +92,11 @@ PERMISSION_SEED = [
         ('Gestione pagamenti (Stripe)', Perms.PAYMENTS_MANAGE),
     ]),
     # --- fine Pagamenti ---
+    # --- Sito (vetrina): evento in vetrina e allestimento. Solo Super Admin. ---
+    ('Sito', [
+        ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
+    ]),
+    # --- fine Sito ---
     ('Sviluppo', [
         ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
     ]),

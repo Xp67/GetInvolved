@@ -54,6 +54,9 @@ urlpatterns = [
     path('api/biglietteria/pr-codes/', include('pr.urls_validate')),
     path('api/pr/', include('pr.urls')),
     # --- fine programma PR ---
+    # --- vetrina ---
+    path('api/vetrina/', include('vetrina.urls')),
+    # --- fine vetrina ---
     path('api/', include('api.urls')),
 ]
 

@@ -21,6 +21,7 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/api/` | API Django REST | Django |
 | `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
 | `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
+| `/api/vetrina/` | evento in vetrina e tema per la home ([`VETRINA.md`](VETRINA.md)) | Django |
 | `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
 | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` | programma PR ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
 | `/admin-panel/impostazioni/pagamenti` | link fisso delle email Stripe di ELEFIX → `/gestione/dashboard?section=pagamenti` | Django (redirect) |
@@ -61,13 +62,14 @@ servirlo:
 
 | Pagina | Titolo | Description | Immagine |
 |---|---|---|---|
-| `/` | `SITE_NAME` | `SITE_DESCRIPTION` | `SITE_OG_IMAGE` |
-| `/event/<id>` (pubblicato o concluso) | `<titolo evento> · SITE_NAME` | data · luogo. descrizione (200 caratteri) | hero, altrimenti locandina, altrimenti `SITE_OG_IMAGE` |
+| `/` con evento in vetrina ([`VETRINA.md`](VETRINA.md)) | `<titolo evento> · SITE_NAME` | data · luogo. descrizione (200 caratteri) | immagine social del tema, poi hero, poi locandina, poi `SITE_OG_IMAGE` |
+| `/` senza evento in vetrina | `SITE_NAME` | `SITE_DESCRIPTION` | `SITE_OG_IMAGE` |
+| `/event/<id>` (pubblicato o concluso) | `<titolo evento> · SITE_NAME` | data · luogo. descrizione (200 caratteri) | immagine social del tema, poi hero, poi locandina, poi `SITE_OG_IMAGE` |
 | `/giochi/` e sotto | `Giochi · SITE_NAME` | testo fisso sui giochi | `SITE_OG_IMAGE` |
 | tutto il resto | default | default | default |
 
 URL assoluti da `SITE_URL`. `/login`, `/register`, `/profile`, `/onboarding` e
-le anteprime `?preview=true` hanno `noindex`. Eventi in bozza: meta di default
+le anteprime `?preview=true` e `/?anteprima=<id>` hanno `noindex`. Eventi in bozza: meta di default
 (niente fuga di bozze). Per aggiungere una pagina: `page_meta()` in
 `backend/spa.py`.
 
@@ -162,7 +164,7 @@ errori 500 finiscono comunque nei log con traceback.
 | Variabile | Default | Per busthorror.com |
 |---|---|---|
 | `SITE_NAME` | nome dell'istanza | `Bus Thorror` (da confermare) |
-| `SITE_DESCRIPTION` | "Scopri gli eventi e compra il tuo biglietto." | testo della festa |
+| `SITE_DESCRIPTION` | "Biglietti e informazioni del prossimo evento." | testo della festa |
 | `SITE_OG_IMAGE` | nessuna | es. `/media/og/busthorror.jpg` caricata nel volume, 1200×630 |
 | `WEB_CONCURRENCY` | `3` | alzare per il picco dell'early bird se la VM regge |
 | `SCHEDULER_ENABLED` | `1` | |

@@ -12,7 +12,7 @@ SPA giusta, così ricaricare una qualsiasi route funziona.
 
 I crawler dei social non eseguono JavaScript: titolo, description e tag Open
 Graph/Twitter vanno scritti nell'HTML servito. ``page_meta`` li calcola per la
-home, la pagina evento (``/event/<id>``), ``/giochi/`` e un default per il resto.
+home (l'evento in vetrina), la pagina evento (``/event/<id>``), ``/giochi/`` e un default per il resto.
 """
 from __future__ import annotations
 
@@ -137,6 +137,22 @@ def _event_date(event) -> str:
     return f"{event.date.day} {MONTHS_IT[event.date.month - 1]} {event.date.year}"
 
 
+def _event_meta(meta: dict, event, base: str, site: str) -> dict:
+    """Titolo, description e immagine di un evento: per ``/event/<id>`` e per la home."""
+    from vetrina.services import og_image_field
+
+    when_where = " · ".join(x for x in (_event_date(event), event.location) if x)
+    text = " ".join(strip_tags(event.description or "").split())
+    description = ". ".join(x for x in (when_where, text) if x) or settings.SITE_DESCRIPTION
+    image = og_image_field(event)
+    meta.update(
+        title=f"{event.title} · {site}",
+        description=Truncator(description).chars(200),
+        image=_absolute(base, image.url) if image else meta["image"],
+    )
+    return meta
+
+
 def page_meta(request) -> dict:
     """Titolo, description, immagine e URL canonico della pagina richiesta."""
     path = request.path
@@ -152,7 +168,16 @@ def page_meta(request) -> dict:
         "noindex": path.startswith(NOINDEX_PREFIXES) or request.GET.get("preview") == "true",
     }
     if path == "/":
-        return meta
+        # La home è la pagina dell'evento in vetrina (vetrina.SiteSettings).
+        # L'anteprima di un altro allestimento (?anteprima=<id>) non si indicizza
+        # e tiene i meta di default: niente fuga di eventi non ancora annunciati.
+        if request.GET.get("anteprima"):
+            meta["noindex"] = True
+            return meta
+        from vetrina.services import showcase_event
+
+        event = showcase_event()
+        return _event_meta(meta, event, base, site) if event else meta
 
     match = EVENT_RE.match(path)
     if match:
@@ -160,21 +185,12 @@ def page_meta(request) -> dict:
 
         event = (
             Event.objects.filter(pk=int(match.group(1)), status__in=("PUBLISHED", "CONCLUDED"))
-            .only("title", "description", "location", "date", "hero_image", "poster_image")
+            .select_related("theme")
             .first()
         )
         if event is None:
             return meta
-        when_where = " · ".join(x for x in (_event_date(event), event.location) if x)
-        text = " ".join(strip_tags(event.description or "").split())
-        description = ". ".join(x for x in (when_where, text) if x) or settings.SITE_DESCRIPTION
-        image = event.hero_image or event.poster_image
-        meta.update(
-            title=f"{event.title} · {site}",
-            description=Truncator(description).chars(200),
-            image=_absolute(base, image.url) if image else meta["image"],
-        )
-        return meta
+        return _event_meta(meta, event, base, site)
 
     if GAMES_RE.match(path):
         meta.update(

@@ -34,6 +34,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'roles.edit',
             'roles.delete'
         ],
+        // --- vetrina ---
+        vetrina: [
+            'site.showcase_manage'
+        ],
+        // --- fine vetrina ---
         // --- programma PR ---
         pr: [
             'pr.manage'
