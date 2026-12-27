@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { ACCESS_TOKEN } from '../constants';
-import { leggiClassifica, type Ambito, type ClientGiochi } from './api';
+import { codiceErrore, leggiClassifica, type Ambito, type ClientGiochi } from './api';
 import { trovaGioco } from './catalogo';
 import {
     PAGINA, altriDopo, altriPrima, contiene, daPagina, idPosizione, paginaDopo, paginaIntorno, paginaPrima,
@@ -29,8 +29,11 @@ export interface ClassificaCompletaProps {
     ambito: Ambito;
     loggato: boolean;
     loginHref: string;
-    stato: 'loading' | 'error' | 'ready';
+    /** `nessun_evento`: non c'è un evento in vetrina, quindi nessuna classifica. */
+    stato: 'loading' | 'error' | 'ready' | 'nessun_evento';
     finestra: Finestra | null;
+    /** Il nome dell'evento della classifica (le classifiche sono per evento). */
+    evento?: string | null;
     caricando?: Caricamento;
     onAmbito?: (a: Ambito) => void;
     onAltri?: () => void;
@@ -42,13 +45,15 @@ export interface ClassificaCompletaProps {
 const giocatori = (q: number) => (q === 1 ? '1 giocatore' : `${n(q)} giocatori`);
 
 export function ClassificaCompletaView({
-    slug, titolo, ambito, loggato, loginHref, stato, finestra: f, caricando = null,
+    slug, titolo, ambito, loggato, loginHref, stato, finestra: f, evento = null, caricando = null,
     onAmbito, onAltri, onPrecedenti, onMia, onRiprova,
 }: ClassificaCompletaProps) {
     const id = `classifica-completa-${slug}`;
     const pochiAmici = ambito === 'amici' && !!f && f.partecipanti <= 1;
     let corpo;
-    if (ambito === 'amici' && !loggato) corpo = <AmiciSenzaAccesso loginHref={loginHref} />;
+    if (stato === 'nessun_evento') {
+        corpo = <p className="gch-vuota">Nessuna festa in vetrina, per ora: le classifiche ripartono da zero con la prossima.</p>;
+    } else if (ambito === 'amici' && !loggato) corpo = <AmiciSenzaAccesso loginHref={loginHref} />;
     else if (stato === 'loading' || (!f && stato !== 'error')) corpo = <p className="gch-muted" role="status">Carico la classifica…</p>;
     else if (stato === 'error' || !f) {
         corpo = (
@@ -92,7 +97,8 @@ export function ClassificaCompletaView({
                     <Link className="gch-indietro" to="/giochi">Torna ai giochi</Link>
                     <h1 className="gch-h1">{titolo}</h1>
                     <p className="gch-lead">
-                        {ambito === 'amici' ? 'Classifica fra te e i tuoi amici' : 'Classifica completa di sempre'}
+                        {ambito === 'amici' ? 'Classifica fra te e i tuoi amici' : 'Classifica generale'}
+                        {evento ? ` di ${evento}` : ''}
                         {f && stato === 'ready' ? `: ${giocatori(f.partecipanti)}.` : '.'}
                     </p>
                 </header>
@@ -136,8 +142,9 @@ export default function ClassificaPage({ client = api as unknown as ClientGiochi
     const loggato = !!localStorage.getItem(ACCESS_TOKEN);
     useTemaEvento(`Classifica: ${titolo}`);
 
-    const [stato, setStato] = useState<'loading' | 'error' | 'ready'>('loading');
+    const [stato, setStato] = useState<ClassificaCompletaProps['stato']>('loading');
     const [finestra, setFinestra] = useState<Finestra | null>(null);
+    const [evento, setEvento] = useState<string | null>(null);
     const [caricando, setCaricando] = useState<Caricamento>(null);
     const [scorriA, setScorriA] = useState<number | null>(null);
     const giro = useRef(0);
@@ -148,8 +155,8 @@ export default function ClassificaPage({ client = api as unknown as ClientGiochi
         setFinestra(null);
         if (ambito === 'amici' && !loggato) { setStato('ready'); return; }
         leggiClassifica(client, slug, { ambito, n: PAGINA })
-            .then((c) => { if (mio === giro.current) { setFinestra(daPagina(c)); setStato('ready'); } })
-            .catch(() => { if (mio === giro.current) setStato('error'); });
+            .then((c) => { if (mio === giro.current) { setFinestra(daPagina(c)); setEvento(c.evento?.titolo ?? null); setStato('ready'); } })
+            .catch((e) => { if (mio === giro.current) setStato(codiceErrore(e) === 'nessun_evento' ? 'nessun_evento' : 'error'); });
     }, [client, slug, ambito, loggato]);
 
     useEffect(() => { carica(); }, [carica]);
@@ -200,7 +207,7 @@ export default function ClassificaPage({ client = api as unknown as ClientGiochi
     return (
         <div className="gch">
             <ClassificaCompletaView slug={slug} titolo={titolo} ambito={ambito} loggato={loggato} loginHref={`/login?redirect=${ritorno}`}
-                stato={stato} finestra={finestra} caricando={caricando}
+                stato={stato} finestra={finestra} evento={evento} caricando={caricando}
                 onAmbito={onAmbito} onAltri={onAltri} onPrecedenti={onPrecedenti} onMia={onMia} onRiprova={carica} />
         </div>
     );

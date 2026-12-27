@@ -283,3 +283,6 @@ html.gch-bloccato, html.gch-bloccato body { overflow: hidden; overscroll-behavio
   .gch-mia .gch-btn { flex: none; }
 }
 @media (min-width: 1024px) { .gch-lato .gch-premi__lista { grid-template-columns: 1fr; } }
+
+/* senza evento in vetrina */
+.gch-nessun-evento { display: grid; gap: var(--s-3); justify-items: start; }

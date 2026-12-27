@@ -54,7 +54,7 @@ describe('pagina della classifica completa', () => {
         const html = render(props());
         expect(html.match(/class="gch-voce"/g)?.length).toBe(50);
         expect(html).toContain('>La fuga di Zucco</h1>');
-        expect(html).toContain('Classifica completa di sempre: 314 giocatori.');
+        expect(html).toContain('Classifica generale: 314 giocatori.');
         expect(html).toContain('Carica altri');
         expect(html).not.toContain('Carica i precedenti');
         expect(html).toContain('Sei in posizione <strong class="gch-num">157</strong>');
@@ -86,6 +86,19 @@ describe('pagina della classifica completa', () => {
         expect(html).toContain('Classifica fra te e i tuoi amici: 3 giocatori.');
         expect(html).toMatch(/aria-selected="true"[^>]*>Amici</);
         expect(html).not.toContain('Carica altri');
+    });
+
+    it("la classifica è dell'evento: il nome dell'evento nella riga sotto il titolo", () => {
+        expect(render(props({ evento: 'Busthorror' }))).toContain('Classifica generale di Busthorror: 314 giocatori.');
+        const amici = daPagina({ gioco: 'zucco', partecipanti: 3, voci: voci(1, 3), tua: null });
+        expect(render(props({ ambito: 'amici', finestra: amici, evento: 'Busthorror' }))).toContain('Classifica fra te e i tuoi amici di Busthorror: 3 giocatori.');
+    });
+
+    it('senza evento in vetrina: niente classifica, un messaggio chiaro', () => {
+        const html = render(props({ stato: 'nessun_evento', finestra: null }));
+        expect(html).toContain('Nessuna festa in vetrina, per ora');
+        expect(html).not.toContain('Vai alla mia posizione');
+        expect(html).not.toContain('Riprova');
     });
 
     it('non ancora in classifica, caricamento ed errore', () => {

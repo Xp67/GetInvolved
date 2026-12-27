@@ -1,5 +1,6 @@
 // API di backend/giochi (docs/API_GIOCHI.md). Elenco, classifiche e obiettivi sono pubblici: con il JWT
 // (aggiunto da apiClient) la classifica dice anche la propria posizione. Il profilo vuole l'accesso.
+// Giochi, classifiche e obiettivi sono dell'evento in vetrina: ogni evento ha i suoi e riparte da zero.
 
 import { CATALOGO, type VoceCatalogo } from './catalogo';
 
@@ -8,6 +9,13 @@ export interface GiocoApi {
     nome: string;
     attivo: boolean;
     modalita_classifica: 'migliore' | 'somma';
+}
+
+/** L'evento di giochi e classifiche (`GET /api/giochi/evento/`, campo `evento` della classifica). */
+export interface EventoGiochi {
+    id: number;
+    titolo: string;
+    data: string | null;
 }
 
 export interface VoceClassifica {
@@ -34,6 +42,8 @@ export interface Classifica {
     altri?: boolean;
     voci: VoceClassifica[];
     tua: VoceClassifica | null;
+    /** L'evento della classifica (le classifiche sono per evento). */
+    evento?: EventoGiochi | null;
 }
 
 export interface Traguardo {
@@ -74,6 +84,8 @@ export interface SchedaGioco extends VoceCatalogo {
 }
 
 export interface DatiGiochi {
+    /** L'evento in vetrina; null se non c'è (la pagina mostra lo stato vuoto), undefined se non si è potuto leggere. */
+    evento?: EventoGiochi | null;
     obiettivi: Obiettivo[];
     giochi: SchedaGioco[];
     loggato: boolean;
@@ -97,8 +109,17 @@ export async function leggiClassifica(api: ClientGiochi, slug: string, { ambito 
     return res.data;
 }
 
-/** Tutto quello che serve alla pagina /giochi. Una classifica o il profilo che non rispondono non fermano il resto. */
+/** Il codice d'errore del backend dei giochi (`{"codice": "..."}`), se c'è. */
+export function codiceErrore(errore: unknown): string | null {
+    const codice = (errore as { response?: { data?: { codice?: unknown } } } | null)?.response?.data?.codice;
+    return typeof codice === 'string' ? codice : null;
+}
+
+/** Tutto quello che serve alla pagina /giochi. Una classifica o il profilo che non rispondono non fermano il resto.
+ * Senza evento in vetrina: niente giochi né obiettivi, `evento: null`. */
 export async function caricaGiochi(api: ClientGiochi, loggato: boolean): Promise<DatiGiochi> {
+    const evento = await api.get<{ evento: EventoGiochi | null }>(`${BASE}/evento/`).then((r) => r.data.evento, () => undefined);
+    if (evento === null) return { evento: null, obiettivi: [], giochi: [], loggato, nickname: null };
     const [elenco, obiettivi, profilo] = await Promise.all([
         api.get<GiocoApi[]>(`${BASE}/`).then((r) => r.data),
         api.get<Obiettivo[]>(`${BASE}/obiettivi/`).then((r) => r.data),
@@ -116,7 +137,7 @@ export async function caricaGiochi(api: ClientGiochi, loggato: boolean): Promise
             return { ...voce, attivoSulServer, classifica };
         }),
     );
-    return { obiettivi, giochi, loggato, nickname: profilo };
+    return { evento, obiettivi, giochi, loggato, nickname: profilo };
 }
 
 export async function salvaNickname(api: ClientGiochi, nickname: string): Promise<string> {
