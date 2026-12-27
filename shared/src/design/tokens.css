@@ -1,0 +1,84 @@
+/* Token di design condivisi da client/ e admin/. Regole in docs/DESIGN.md. */
+:root {
+  --font-sans: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* scala tipografica 1,25 */
+  --t-12: 0.75rem; --t-14: 0.875rem; --t-16: 1rem; --t-20: 1.25rem;
+  --t-25: 1.5625rem; --t-31: 1.953rem; --t-39: 2.441rem; --t-49: 3.052rem;
+  --t-event: clamp(2.75rem, 11vw, 8.25rem);
+
+  /* spazi (multipli di 4) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --s-7: 32px; --s-8: 40px; --s-9: 56px; --s-10: 80px;
+
+  /* raggi con gerarchia */
+  --r-control: 4px; --r-panel: 10px; --r-pill: 999px;
+
+  /* breakpoint, solo come riferimento: in CSS usare 768px e 1200px */
+  --bp-tablet: 768px; --bp-desktop: 1200px;
+
+  /* pannello: "dietro le quinte" */
+  --p-paper: #eef1f5;
+  --p-surface: #ffffff;
+  --p-ink: #1d2433;
+  --p-ink-2: #4a5568;      /* testo secondario, 7.4:1 su paper */
+  --p-line: #d5dbe5;
+  --p-cobalt: #2f4fd6;     /* azioni */
+  --p-cobalt-ink: #ffffff;
+  --p-ok: #1f7a50;
+  --p-warn: #8a5a12;
+  --p-danger: #b3302f;
+  --p-side: #1d2433;       /* barra laterale */
+  --p-side-ink: #dfe5ef;
+
+  /* scanner */
+  --sc-bg: #0e1116;
+  --sc-ink: #f2f4f7;
+  --sc-ok: #138a4c;
+  --sc-ko: #c02626;
+  --sc-warn: #b26b00;
+
+  --focus-ring: 0 0 0 3px #ffffff, 0 0 0 5px #2f4fd6;
+}
+
+/* Il biglietto: unico elemento decorativo del sito della serata.
+   Uso: <div class="gi-stub"><div class="gi-stub__main">…</div>
+        <div class="gi-stub__tear" aria-hidden="true"></div>
+        <div class="gi-stub__foot">…</div></div>
+   Colori dall'evento (--v-*), con ripiego neutro. */
+.gi-stub {
+  --stub-bg: var(--v-surface, #1b1b1f);
+  --stub-ink: var(--v-on-surface, #f4f4f5);
+  --stub-hole: var(--v-bg, #0f0f12);
+  position: relative;
+  background: var(--stub-bg);
+  color: var(--stub-ink);
+  border-radius: var(--r-panel);
+  border: 1px solid var(--v-border, rgba(255, 255, 255, 0.12));
+}
+.gi-stub__main, .gi-stub__foot { padding: var(--s-5); }
+.gi-stub__tear {
+  position: relative;
+  height: 0;
+  border-top: 2px dashed var(--v-border, rgba(255, 255, 255, 0.25));
+  margin: 0 var(--s-4);
+}
+.gi-stub__tear::before, .gi-stub__tear::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--stub-hole);
+}
+.gi-stub__tear::before { left: calc(-1 * var(--s-4) - 12px); }
+.gi-stub__tear::after { right: calc(-1 * var(--s-4) - 12px); }
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
