@@ -5,6 +5,8 @@ import { PAGINE_CON_APERTURA, SiteMenu } from './components/SiteMenu';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import PasswordDimenticata from './pages/PasswordDimenticata';
+import LinkPassword from './pages/LinkPassword';
 import Profile from './pages/Profile';
 import Biglietti from './pages/Biglietti';
 import ChiSiamo from './pages/ChiSiamo';
@@ -48,6 +50,10 @@ function AppContent() {
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    <Route path="/password-dimenticata" element={<PasswordDimenticata />} />
+                    <Route path="/reimposta-password" element={<LinkPassword key="reset" purpose="reset" />} />
+                    {/* Magic-link del primo amministratore: percorso fisso del contratto ELEFIX (§10) */}
+                    <Route path="/setup-account" element={<LinkPassword key="setup" purpose="setup" />} />
                     <Route path="/biglietti" element={<Biglietti />} />
                     <Route
                         path="/giochi"
