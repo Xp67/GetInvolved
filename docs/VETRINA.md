@@ -11,10 +11,11 @@ del sito").
 
 ## Come si usa (pannello `/gestione/`)
 
-1. Crea l'evento dalla sezione **Eventi** (hero, locandina e logo si caricano lì).
+1. Crea l'evento dalla sezione **Eventi** (hero e locandina si caricano lì).
 2. In **Vetrina del sito** → **Allestimento**: colori, font dei titoli e del
    testo (dai consigliati, scritti nel font stesso, da **Google Fonts** o **da un
-   indirizzo**: vedi "Font da Google Fonts o da un indirizzo"), immagine di sfondo,
+   indirizzo**: vedi "Font da Google Fonts o da un indirizzo"), logo dell'evento
+   (in cima alla home, sopra la riga con la data), immagine di sfondo,
    immagine per i social. Il pannello avvisa se un abbinamento di
    colori è poco leggibile (contrasto WCAG sotto 4,5:1).
 3. **Anteprima** → Telefono, Tablet o Desktop: apre `/?anteprima=<id>` in una
@@ -53,9 +54,11 @@ modificare l'allestimento, vedere le anteprime. Ce l'ha il Super Admin; il ruolo
   | `heading_font_custom`, `body_font_custom` | font scaricato (`FontCaricato`) che vince sulla chiave; null = font in bundle |
   | `background_image` | dietro tutta la pagina (`media/vetrina/sfondi/`) |
   | `og_image` | anteprime social, 1200×630 consigliato (`media/vetrina/social/`) |
+  | `logo` | logo dell'evento, sopra la data nell'apertura della home (`media/vetrina/loghi/`) |
 
   Restano su `Event` e il tema li riusa: `background_color` (sfondo pagina),
-  `hero_image`, `poster_image`, `organizer_logo`.
+  `hero_image`, `poster_image`. `organizer_logo` resta il logo dell'organizzatore
+  sui biglietti e non compare nella home.
 - **`vetrina.FontCaricato`**: un font scelto da Google Fonts o da un indirizzo e
   scaricato dal server: `source` (`google` / `indirizzo`), `kind` (`heading` /
   `body`: i pesi scaricati dipendono dall'uso), `family`, `css_name` (nome unico
@@ -231,8 +234,8 @@ delle liste chiuse dei titoli e del testo).
 
 JSON o multipart (per le immagini). Campi: i colori sopra più
 `background_color` (scritto su `Event`), `heading_font`, `body_font`, `background_image`,
-`og_image`; `remove_background_image` / `remove_og_image` a `true` per
-toglierle. `hero_image`, `poster_image`, `logo` in sola lettura.
+`og_image`, `logo`; `remove_background_image` / `remove_og_image` / `remove_logo`
+a `true` per toglierle. `hero_image`, `poster_image` in sola lettura.
 `heading_font_custom` / `body_font_custom`: id di un `FontCaricato` scaricato
 per quell'uso (altrimenti 400), `null` o `''` per tornare al font in bundle; in
 lettura anche `heading_font_custom_info` / `body_font_custom_info` (id,

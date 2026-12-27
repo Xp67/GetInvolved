@@ -85,7 +85,7 @@ def theme_payload(event) -> dict:
         'background_image': _url(theme.background_image),
         'hero_image': _url(event.hero_image),
         'poster_image': _url(event.poster_image),
-        'logo': _url(event.organizer_logo),
+        'logo': _url(theme.logo),
         'og_image': _url(og_image_field(event)),
         'updated_at': theme.updated_at.isoformat() if theme.updated_at else None,
     }

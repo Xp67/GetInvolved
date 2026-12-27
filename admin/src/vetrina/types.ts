@@ -49,8 +49,10 @@ export type ThemeUpdate = Partial<Pick<EventTheme,
     body_font_custom?: number | '';
     background_image?: File;
     og_image?: File;
+    logo?: File;
     remove_background_image?: boolean;
     remove_og_image?: boolean;
+    remove_logo?: boolean;
 };
 
 export type FontKind = 'heading' | 'body';

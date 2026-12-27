@@ -1,8 +1,8 @@
-// Allestimento di un evento: colori, font dei titoli e del testo, immagine di
+// Allestimento di un evento: colori, font dei titoli e del testo, logo, immagine di
 // sfondo e immagine per le anteprime social. I font si scelgono da campioni
 // scritti nel font stesso, fra i consigliati in bundle, da Google Fonts o da un
 // indirizzo (FontSourcePicker: il server li scarica nei media); l'anteprima a destra si aggiorna subito, quella vera
-// si apre in popup (utils/anteprimaPopup.ts) e si ricarica a ogni salvataggio. Hero, locandina e logo si caricano
+// si apre in popup (utils/anteprimaPopup.ts) e si ricarica a ogni salvataggio. Hero e locandina si caricano
 // dall'editor dell'evento (qui si vedono soltanto).
 
 import { useEffect, useMemo, useState } from 'react';
@@ -106,6 +106,8 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
     const [ogFile, setOgFile] = useState<File | null>(null);
     const [removeBg, setRemoveBg] = useState(false);
     const [removeOg, setRemoveOg] = useState(false);
+    const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [removeLogo, setRemoveLogo] = useState(false);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [savedOnce, setSavedOnce] = useState(false);
@@ -143,6 +145,7 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
         } as ThemeUpdate;
         if (bgFile) update.background_image = bgFile; else if (removeBg) update.remove_background_image = true;
         if (ogFile) update.og_image = ogFile; else if (removeOg) update.remove_og_image = true;
+        if (logoFile) update.logo = logoFile; else if (removeLogo) update.remove_logo = true;
         // Il popup si apre subito (clic dell'utente), altrimenti il browser lo blocca;
         // a salvataggio fatto si ricarica con l'allestimento nuovo
         if (thenPreview) preview.open(previewHref);
@@ -152,6 +155,7 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
             const t = await saveEventTheme(event.id, update);
             setTheme(t);
             setBgFile(null); setOgFile(null); setRemoveBg(false); setRemoveOg(false);
+            setLogoFile(null); setRemoveLogo(false);
             setSavedOnce(true);
             reloadPreview();
             if (!thenPreview) onClose(true);
@@ -238,6 +242,15 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
                                     </Alert>
                                 )}
                                 <ImageField
+                                    label="Logo dell'evento"
+                                    help="In cima alla home, sopra la data. Meglio un PNG o SVG con lo sfondo trasparente. Facoltativo."
+                                    current={theme.logo}
+                                    file={logoFile}
+                                    removed={removeLogo}
+                                    onFile={(f) => { setLogoFile(f); setRemoveLogo(false); }}
+                                    onRemove={() => { setLogoFile(null); setRemoveLogo(true); }}
+                                />
+                                <ImageField
                                     label="Immagine di sfondo"
                                     help="Dietro tutta la pagina, sopra il colore di sfondo. Facoltativa."
                                     current={theme.background_image}
@@ -256,7 +269,7 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
                                     onRemove={() => { setOgFile(null); setRemoveOg(true); }}
                                 />
                                 <Typography variant="caption" color="text.secondary">
-                                    Hero, locandina e logo: {[theme.hero_image && 'hero', theme.poster_image && 'locandina', theme.logo && 'logo'].filter(Boolean).join(', ') || 'nessuna caricata'}.
+                                    Hero e locandina: {[theme.hero_image && 'hero', theme.poster_image && 'locandina'].filter(Boolean).join(', ') || 'nessuna caricata'}.
                                     Si cambiano dall'editor dell'evento (sezione Eventi).
                                 </Typography>
                             </Stack>

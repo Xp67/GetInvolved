@@ -103,7 +103,14 @@ html body {
     text-wrap: balance;
 }
 .gi-apertura--evento .gi-apertura__titolo { font-size: clamp(3rem, 17vw, 4.25rem); }
-.gi-apertura__logo { max-height: 48px; max-width: 160px; object-fit: contain; margin-bottom: var(--s-3); }
+.gi-apertura__logo {
+    display: block;
+    height: auto;
+    max-height: clamp(72px, 18vw, 128px);
+    max-width: min(320px, 70vw);
+    object-fit: contain;
+    margin: 0 auto var(--s-3);
+}
 
 /* il menu delle sezioni: sotto l'apertura, poi fermo in cima scorrendo.
    --menu-h: la sua altezza (una riga di voci), per ciò che resta fermo sotto di lui */

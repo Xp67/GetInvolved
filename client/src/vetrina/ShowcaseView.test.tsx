@@ -11,7 +11,7 @@ const event = {
 };
 const theme = {
     ...DEFAULT_THEME, background_color: '#0B0B0B', primary_color: '#FF6600', heading_font: 'creepster',
-    hero_image: '/media/events/heroes/hero.jpg', logo: '/media/events/logos/logo.png',
+    hero_image: '/media/events/heroes/hero.jpg', logo: '/media/vetrina/loghi/logo.png',
 };
 const onSale: TicketTeaser = { kind: 'on-sale', tierName: 'Early bird', priceFrom: '15,00 €' };
 
@@ -34,7 +34,8 @@ describe('pagina Evento: ShowcaseView', () => {
         expect(html).toContain('--v-primary:#FF6600');
         expect(html).toContain('data-font="creepster"');
         expect(html).toContain('class="evento-fascia" src="/media/events/heroes/hero.jpg"');
-        expect(html).toContain('src="/media/events/logos/logo.png"');
+        // il logo dell'evento sta sopra la riga con la data
+        expect(html).toContain('<img class="gi-apertura__logo" src="/media/vetrina/loghi/logo.png" alt=""/><p class="gi-apertura__contesto">');
         expect(html).toContain('id="biglietti"');
         // il riquadro riassume la fascia e porta a /biglietti (anche la barra del telefono)
         expect(html).toContain('Early bird, in vendita ora');

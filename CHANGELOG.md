@@ -6,20 +6,30 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 ## [Non rilasciato]
 
 ### Riepilogo
+- Nell'allestimento della vetrina si carica il **logo dell'evento**: compare
+  in cima alla home, sopra la riga con la data. Il logo dell'organizzatore
+  resta sui biglietti e non va più sulla home.
 - "Collega Stripe" non dà più «Il servizio pagamenti non risponde» quando
   Stripe è lento; se l'errore capita lo stesso, la pagina mostra subito
   "Completa il collegamento" con l'account già creato.
 - Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
   lo dice e non chiede più di collegare un account.
 
-### Fixed
-- `biglietteria/connect.py`: attesa delle chiamate a ELEFIX da 10 a 30 secondi.
-- `PaymentsSection.tsx`: dopo un errore di "Collega Stripe" lo stato si ricarica.
-
 ### Added
+- `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
+  scrivibile da `PATCH /api/vetrina/eventi/<id>/tema/` con `remove_logo`.
+- Campo "Logo dell'evento" in `admin/src/vetrina/ThemeEditor.tsx`.
 - `platform_account` nello stato dei pagamenti (`is_platform` di ELEFIX, guida §8.1.2):
   il pannello mostra "Pagamenti attivi sull'account Stripe di ELEFIX" senza
   componenti di onboarding o gestione.
+
+### Changed
+- `theme.logo` del sito pubblico viene dal tema, non più da
+  `Event.organizer_logo`; `.gi-apertura__logo` più grande (fino a 128px).
+
+### Fixed
+- `biglietteria/connect.py`: attesa delle chiamate a ELEFIX da 10 a 30 secondi.
+- `PaymentsSection.tsx`: dopo un errore di "Collega Stripe" lo stato si ricarica.
 
 ## [v0.3.1] - 2026-12-27
 
