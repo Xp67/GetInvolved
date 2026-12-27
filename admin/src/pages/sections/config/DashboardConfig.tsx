@@ -34,6 +34,10 @@ import ChiSiamoSection from "../../../chisiamo/ChiSiamoSection";
 import InsightsIcon from "@mui/icons-material/Insights";
 import StatisticheSection from "../../../statistiche/StatisticheSection";
 // --- fine statistiche ---
+// --- comunicazione ---
+import CampaignOutlinedIcon from "@mui/icons-material/NotificationsActiveOutlined";
+import ComunicazioneSection from "../../../comunicazione/ComunicazioneSection";
+// --- fine comunicazione ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -65,6 +69,16 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'chisiamo')
     },
     // --- fine chi siamo ---
+    // --- comunicazione ---
+    {
+        id: 'comunicazione',
+        shortLabel: 'Avvisi',
+        label: 'Avvisi e app',
+        icon: <CampaignOutlinedIcon />,
+        component: ComunicazioneSection,
+        show: canAccessSection(user, 'comunicazione')
+    },
+    // --- fine comunicazione ---
     {
         id: 'utenti',
         shortLabel: 'Utenti',

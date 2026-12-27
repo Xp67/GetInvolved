@@ -16,14 +16,19 @@ import { goToSite } from "./components/shell/siteLinks";
 import ScannerPage from "./biglietteria/scanner/ScannerPage";
 // --- fine biglietteria ---
 import { ROUTER_BASENAME } from "@shared/env";
+import { deregistraPushNativa, registraPushNativa } from "@shared/elefixApp/push";
+import GuscioGate from "@shared/elefixApp/GuscioGate";
 
 // Un solo accesso, quello del sito: uscire chiude la sessione di entrambe le app
 // (stessi token in localStorage, shared/src/authTokens.ts) e torna alla home del sito.
 function Logout() {
     useEffect(() => {
-        localStorage.clear();
-        resetPanelSession();
-        goToSite("/");
+        // Prima di togliere i token: il telefono smette di ricevere le push di questo account.
+        void deregistraPushNativa().finally(() => {
+            localStorage.clear();
+            resetPanelSession();
+            goToSite("/");
+        });
     }, []);
     return null;
 }
@@ -96,11 +101,20 @@ function AppContent() {
     );
 }
 
+// Gusci ELEFIX (App Android §26, App Desktop §31): gate dell'add-on e push dell'app.
+// Lo scanner all'ingresso non si blocca per la rete: lavora offline per costruzione.
+const SCANNER = /\/scanner\//.test(window.location.pathname);
+
 function App() {
+    useEffect(() => {
+        if (localStorage.getItem("access")) void registraPushNativa();
+    }, []);
     return (
-        <BrowserRouter basename={ROUTER_BASENAME}>
-            <AppContent />
-        </BrowserRouter>
+        <GuscioGate consentiSenzaRete={SCANNER}>
+            <BrowserRouter basename={ROUTER_BASENAME}>
+                <AppContent />
+            </BrowserRouter>
+        </GuscioGate>
     );
 }
 

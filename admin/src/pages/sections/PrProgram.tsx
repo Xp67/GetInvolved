@@ -16,6 +16,7 @@ import PaidIcon from "@mui/icons-material/Paid";
 import api from "../../api";
 import { BigNumber } from "../../biglietteria/components/common";
 import { BlockTitle, DataTable, FilterBar, KpiGrid, RowCard, SectionHeader, StatusPill, tabular } from "../../biglietteria/components/panel";
+import { salvaConPonte } from "@shared/elefixApp/file";
 
 const euro = (cents: number) => (cents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("it-IT") : "-");
@@ -428,7 +429,9 @@ function PayoutsTab() {
     useEffect(() => { load(); }, [load]);
 
     const exportCsv = () => {
-        api.get("/api/pr/admin/payouts/export.csv", { responseType: "blob" }).then((r: any) => {
+        api.get("/api/pr/admin/payouts/export.csv", { responseType: "blob" }).then(async (r: any) => {
+            const nome = `provvigioni-pr-da-pagare-${new Date().toISOString().slice(0, 10)}.csv`;
+            if (await salvaConPonte(nome, r.data)) return; // app per Windows: salva con nome
             const url = URL.createObjectURL(r.data);
             const a = document.createElement("a");
             a.href = url;
