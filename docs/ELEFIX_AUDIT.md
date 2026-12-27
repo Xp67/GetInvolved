@@ -33,7 +33,7 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Job pianificati | — (Standby §35 avverte solo che non girano a istanza ferma) | in casa | `run_scheduler`, job tolleranti al ritardo |
 | Anteprime social, SEO, robots | — | in casa | `backend/spa.py`. Lo staging ha già `noindex` da Caddy (§36.4) |
 | IP del visitatore | Pattern §24.9 | integrato | `RealClientIpMiddleware` con `CF-Connecting-IP` |
-| Analytics: numeri nel pannello | Dashboard GA4 §7.5 | **integrato ora (backend)** | `GET /api/elefix/analytics/` (solo staff) fa da tramite a `self/dashboard/`; risposte sempre 200 con `available`. Manca la scheda nel pannello (sotto) |
+| Analytics: numeri nel pannello | Dashboard GA4 §7.5 | **integrato ora** (branch `v3/statistiche`) | `GET /api/elefix/analytics/` (staff col permesso `site.stats_view`) fa da tramite a `self/dashboard/`; risposte sempre 200 con `available`. Sezione **Statistiche** del pannello (`admin/src/statistiche/`): 7 o 30 giorni, pagine, provenienza; i numeri arrivano solo col consenso ai cookie (vedi sotto) |
 | Analytics: raccolta dati sul sito | GA4 gtag.js §7.2 | **da decidere** | ELEFIX inietta `GA4_MEASUREMENT_ID`, ma gtag mette cookie: in Italia serve prima il consenso (Garante). Vedi sotto |
 | Login / registrazione / JWT | Login social Google §29 | **da decidere** | vedi sotto |
 | Primo amministratore | Onboarding magic-link §10 | **integrato ora** (branch `v3/magic-link`) | hook `issue_magic_link` (`api/management/commands/issue_magic_link.py`): proprietario Super Admin, link monouso hashato; pagina `/setup-account` → login → `/gestione/`; `onboarding-callback` e `GET /api/v1/users/onboarding/status/`. Vedi sotto |
@@ -66,7 +66,8 @@ equivalente, o c'è un motivo per tenerlo nostro.
    password sono inutilizzabili. Un test fallisce se un modello guadagna un
    campo email/IP/dato personale non trattato dal comando.
 3. **Dashboard analytics** (`backend/elefix_analytics.py`):
-   `GET /api/elefix/analytics/`, solo staff, cache 5 minuti delle risposte
+   `GET /api/elefix/analytics/`, staff col permesso `site.stats_view` (Super
+   Admin di base), cache 5 minuti delle risposte
    buone, timeout 5+10 s; senza ELEFIX `{"available": false, "reason":
    "elefix_not_configured"}`.
 4. **Widget**: test strutturale (§6.2) che nessun file di `client/` contenga
@@ -144,10 +145,10 @@ equivalente, o c'è un motivo per tenerlo nostro.
 
 ## Da fare altrove (file di altri agenti)
 
-- **Pannello**: una scheda "Visite al sito" che chiama `GET /api/elefix/analytics/`
-  e mostra un segnaposto se `available` è falso (con `reason`
-  `ga4_setup_pending` → "in preparazione"). Ha senso solo dopo la decisione
-  su GA4 nel sito.
+- ~~**Pannello**: una scheda "Visite al sito"~~ fatta: sezione **Statistiche**
+  (`admin/src/statistiche/`). ELEFIX dà pagine e provenienza solo sugli
+  ultimi 7 giorni, l'andamento sugli ultimi 30 e niente dispositivi: niente
+  90 giorni finché `self/dashboard/` non accetta un periodo.
 - **Widget nel pannello**: dopo il `GET` del profilo, dire al widget chi è
   l'utente (memoria della posizione per persona, §6.2):
   `window.ELEFIX_CONFIG = {...(window.ELEFIX_CONFIG ?? {}), user}; window.ELEFIX?.identify?.(user)`

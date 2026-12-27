@@ -25,6 +25,12 @@ programma PR, pagine e grafica dell'evento.
   L'allestimento è un modello one-to-one (`vetrina.EventTheme`) e non campi su
   `Event`: `Event` è già il modello più collegato del progetto, il tema serve
   solo al sito pubblico e ha un permesso suo.
+- **Statistiche:** nel pannello, sezione "Statistiche" (permesso
+  `site.stats_view`, solo Super Admin): visite del sito dalla dashboard GA4 che
+  ELEFIX aggrega per l'istanza (`GET /api/elefix/analytics/`, 7 o 30 giorni,
+  pagine più viste, provenienza) e i numeri della festa senza cookie (biglietti,
+  giocatori). I numeri GA4 arrivano solo dopo il banner del consenso: vedi
+  [`docs/ELEFIX_AUDIT.md`](docs/ELEFIX_AUDIT.md).
 - **Tolto il vecchio GetInvolved multi-evento:** niente onboarding né "Dati
   organizzatore" per chi crea eventi, niente città e generi musicali nel
   profilo, niente sezioni Dev Tools (permesso `developer.view`), niente vecchie

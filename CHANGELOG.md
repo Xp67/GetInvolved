@@ -14,8 +14,31 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   anteprima col titolo dell'evento) o **da un indirizzo** (un CSS o un file di
   font). Il sito li scarica una volta e li serve da sé: chi visita la pagina non
   contatta Google.
+- Nel pannello la sezione **Statistiche** (permesso "Statistiche: visite del
+  sito", solo Super Admin in partenza): visitatori, visite e pagine viste
+  degli ultimi 7 o 30 giorni, andamento giorno per giorno, pagine più viste
+  e da dove arrivano i visitatori, dai dati di Google Analytics che ELEFIX
+  raccoglie per il sito. Finché i visitatori non accettano i cookie dal
+  banner del consenso (in arrivo) o se Google Analytics non è attivo, la
+  sezione lo spiega invece di mostrare numeri vuoti.
+- Accanto, i numeri della festa che non chiedono cookie: biglietti venduti,
+  incasso, ingressi, partite e giocatori per gioco dell'evento corrente
+  (per chi vede vendite e giochi).
+
+### Added
+- Permesso `site.stats_view` (categoria Sito), dato al Super Admin dal seed
+  di `vetrina` dopo ogni `migrate`.
+- `admin/src/statistiche/`: `dati.ts` (risposta di `/api/elefix/analytics/`
+  → vista: stati, periodo, giorni senza visite a zero, quote) e
+  `StatisticheSection.tsx`; voce `statistiche` in `DashboardConfig` e
+  `permissionsConfig`.
+- Test: `admin/tests/unit/statistiche.test.ts`,
+  `admin/tests/e2e/statistiche.spec.js`, permessi in
+  `backend/backend/tests_elefix_servizi.py`.
 
 ### Changed
+- `GET /api/elefix/analytics/` chiede `site.stats_view` oltre a essere
+  staff (prima bastava essere staff).
 - `client_spa` (`backend/spa.py`) mette in `<head>` di ogni pagina del sito,
   con `backend/vetrina/head.py`: la risposta pubblica di `GET /api/vetrina/`
   in `<script type="application/json" id="vetrina-iniziale">` (stessa cache e
