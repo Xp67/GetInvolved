@@ -149,7 +149,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `DJANGO_ENV=prod` | rende obbligatoria `SECRET_KEY` |
 | `SECRET_KEY` | chiave Django |
 | `DEBUG` | `0` in produzione (se manca: spento) |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato (senza `DB_NAME`: SQLite) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato. Obbligatorie con `DJANGO_ENV=prod` (senza `DB_NAME` il container non parte); in sviluppo senza `DB_NAME` si usa SQLite |
 | `CACHE_URL` | cache Redis di Django, condivisa dai worker gunicorn: ci contano i limiti di richieste di DRF (giochi). Obbligatoria con `DJANGO_ENV=prod` (senza, il container non parte) |
 | `ALLOWED_HOSTS` | subdominio ELEFIX, dominio personalizzato, `localhost`, `127.0.0.1` |
 | `CORS_ALLOWED_ORIGINS` | URL dell'istanza (stessa origine: CORS resta chiuso) |
