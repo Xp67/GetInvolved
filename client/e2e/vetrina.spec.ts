@@ -21,10 +21,11 @@ test.describe('home: evento in vetrina', () => {
         await mockShowcase(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
         await page.goto('/');
         await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
-        await expect(page.getByText('sabato 30 ottobre 2027')).toBeVisible();
+        await expect(page.getByText('sabato 30 ottobre 2027', { exact: true })).toBeVisible();
         const vetrina = page.getByTestId('vetrina');
         await expect(vetrina).toHaveCSS('background-color', 'rgb(11, 11, 11)');
-        await expect(page.getByRole('link', { name: 'Biglietti' })).toHaveCSS('background-color', 'rgb(255, 102, 0)');
+        // il pulsante d'acquisto (barra del telefono) usa il colore dell'evento
+        await expect(page.locator('a.vetrina-cta')).toHaveCSS('background-color', 'rgb(255, 102, 0)');
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Creepster/);
         // acquisto dalla home, con le fasce dell'offerta
         await expect(page.getByText('Early bird')).toBeVisible();

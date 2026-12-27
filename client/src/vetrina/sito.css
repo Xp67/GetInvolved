@@ -1,0 +1,147 @@
+/* Guscio del sito della serata: barra di navigazione e pagine del biglietto fuori
+   dalla vetrina (ordine). Colori dall'evento (--v-*) con ripiego neutro. */
+
+body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+}
+
+.gi-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.gi-shell > main { flex: 1; }
+
+/* barra di navigazione */
+.gi-nav {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    background: var(--v-bg, var(--p-surface));
+    color: var(--v-text, var(--p-ink));
+    border-bottom: 1px solid var(--v-border, var(--p-line));
+    font-family: var(--font-sans);
+}
+.gi-nav__in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+    max-width: 1280px;
+    height: 56px;
+    margin: 0 auto;
+    padding: 0 var(--s-4);
+    box-sizing: border-box;
+}
+.gi-nav__brand {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 750;
+    font-stretch: 112%;
+    font-size: var(--t-16);
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.gi-nav__menu { position: relative; flex-shrink: 0; }
+.gi-nav__links { list-style: none; margin: 0; padding: 0; }
+/* telefono: voci in un menu compatto sotto il pulsante */
+.gi-nav__links {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + var(--s-2));
+    min-width: 200px;
+    padding: var(--s-2);
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--v-surface, var(--p-surface));
+    color: var(--v-on-surface, var(--p-ink));
+    border: 1px solid var(--v-border, var(--p-line));
+    border-radius: var(--r-panel);
+}
+.gi-nav__links--aperto { display: flex; }
+.gi-nav__links .gi-nav__link { width: 100%; box-sizing: border-box; }
+.gi-nav__link.gi-nav__toggle { border: 1px solid var(--v-border, var(--p-line)); }
+.gi-nav__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--s-3);
+    border: 0;
+    border-radius: var(--r-control);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--t-14);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.gi-nav__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gi-nav__link[aria-current="page"] { text-decoration: underline; text-underline-offset: 3px; }
+.gi-nav__link--forte {
+    background: var(--v-primary, var(--p-cobalt));
+    color: var(--v-on-primary, var(--p-cobalt-ink));
+}
+.gi-nav__link--forte:hover { text-decoration: none; filter: brightness(1.08); }
+.gi-nav :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+@media (min-width: 768px) {
+    .gi-nav__in { padding: 0 var(--s-7); }
+    .gi-nav__link { font-size: var(--t-16); }
+    .gi-nav__toggle { display: none; }
+    .gi-nav__links, .gi-nav__links--aperto {
+        display: flex;
+        position: static;
+        flex-direction: row;
+        align-items: center;
+        gap: var(--s-1);
+        min-width: 0;
+        padding: 0;
+        background: none;
+        color: inherit;
+        border: 0;
+    }
+    .gi-nav__links .gi-nav__link { width: auto; }
+}
+@media (min-width: 1200px) {
+    .gi-nav__in { padding: 0 var(--s-9); }
+}
+
+/* pagina d'ordine: biglietti chiari sul fondo del sito */
+.gi-ordine {
+    --v-bg: var(--p-paper);
+    --v-surface: var(--p-surface);
+    --v-on-surface: var(--p-ink);
+    --v-text-muted: var(--p-ink-2);
+    --v-border: var(--p-line);
+    max-width: 720px;
+    margin: 0 auto;
+    padding: var(--s-4) var(--s-4) var(--s-10);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-6);
+}
+.gi-ordine .gi-stub { --stub-hole: var(--p-paper); }
+.gi-ordine__titolo {
+    margin: 0;
+    font-size: var(--t-31);
+    line-height: 1.1;
+    font-weight: 760;
+    font-stretch: 112%;
+    outline: none;
+}
+.gi-ordine__rif { margin: 0 0 var(--s-2); font-size: var(--t-14); color: var(--p-ink-2); font-variant-numeric: tabular-nums; }
+.gi-ordine__meta { margin: var(--s-1) 0 0; color: var(--p-ink-2); }
+.gi-ordine__sezione-titolo { margin: 0 0 var(--s-1); font-size: var(--t-20); font-weight: 700; }
+.gi-ordine__lista { display: flex; flex-direction: column; gap: var(--s-5); margin: 0; padding: 0; }
+@media (min-width: 768px) {
+    .gi-ordine { padding: var(--s-7) var(--s-7) var(--s-10); }
+    .gi-ordine__titolo { font-size: var(--t-39); }
+}
+
+/* i campi Material UI mostrano già il loro stato di focus */
+.MuiInputBase-input:focus-visible { box-shadow: none; }
