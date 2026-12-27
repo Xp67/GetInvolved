@@ -36,8 +36,8 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Analytics: numeri nel pannello | Dashboard GA4 §7.5 | **integrato ora (backend)** | `GET /api/elefix/analytics/` (solo staff) fa da tramite a `self/dashboard/`; risposte sempre 200 con `available`. Manca la scheda nel pannello (sotto) |
 | Analytics: raccolta dati sul sito | GA4 gtag.js §7.2 | **da decidere** | ELEFIX inietta `GA4_MEASUREMENT_ID`, ma gtag mette cookie: in Italia serve prima il consenso (Garante). Vedi sotto |
 | Login / registrazione / JWT | Login social Google §29 | **da decidere** | vedi sotto |
-| Primo amministratore | Onboarding magic-link §10 | **da decidere** | oggi `createsuperuser` a mano; vedi sotto |
-| Reset password | Email `account` §22 | **da decidere** (manca del tutto) | GetInvolved non ha "password dimenticata". Il canale c'è già (email `account`, gratuita); serve la funzione. Vedi sotto |
+| Primo amministratore | Onboarding magic-link §10 | **integrato ora** (branch `v3/magic-link`) | hook `issue_magic_link` (`api/management/commands/issue_magic_link.py`): proprietario Super Admin, link monouso hashato; pagina `/setup-account` → login → `/gestione/`; `onboarding-callback` e `GET /api/v1/users/onboarding/status/`. Vedi sotto |
+| Reset password | Email `account` §22 | **integrato ora** (branch `v3/magic-link`) | "Password dimenticata?" in `/login`, stessa risposta con o senza account, email `account` dalla coda `OutboxEmail`, link monouso di 60 minuti su `/reimposta-password`, JWT precedenti invalidati, limiti per IP e per email. Vedi sotto |
 | Ruoli e permessi | Pattern §24 | in casa | GetInvolved ha già il suo registro (`AppPermission`, `Role`), simile al pattern; §24 è un modello di codice, non un servizio |
 | Notifiche push | App Android §26 (add-on) | **da decidere** | non esiste un'app; il sito resta l'esperienza completa |
 | Promemoria via WhatsApp | WhatsApp §18 (add-on) | non usato | nessuna funzione oggi la richiede |
@@ -107,26 +107,35 @@ equivalente, o c'è un motivo per tenerlo nostro.
   registrazione va chiesto lo stesso.
 - Non sostituisce la password: si aggiunge.
 
-### Primo amministratore con magic-link (§10)
+### Primo amministratore con magic-link (§10) — fatto
 
-- **Cosa servirebbe**: modello `MagicLinkToken`, comando
-  `issue_magic_link --email --token --days`, pagina
-  `/gestione/setup-account?token=` (password + creazione dell'utente con
-  ruolo Super Admin), callback `POST /api/v1/instances/onboarding-callback/`,
-  `GET /api/v1/users/onboarding/status/` per la riconciliazione;
-  `hooks.issue_magic_link` in `elefix.yaml`.
-- **Pro**: un'istanza nuova si consegna senza terminale; la mail la manda
-  ELEFIX. **Contro**: una pagina nuova nel pannello e un flusso di sicurezza
-  da testare; per un solo sito (busthorror) `createsuperuser` basta.
+- `issue_magic_link --email --token --days` crea o ritrova il proprietario
+  (ruolo Super Admin, `is_staff`, `is_superuser`), salva lo sha256 del token
+  (modello `api.AccountToken`, uso `setup`) con la scadenza e chiude i link
+  precedenti; stesso token rilanciato = idempotente. Esce con una riga
+  `issue_magic_link ok: email=… account=creato|esistente scade=…Z`, senza token;
+  ELEFIX legge solo il codice d'uscita.
+- La pagina è `/setup-account` del **sito** (il percorso lo fissa ELEFIX in
+  `_magic_link_url`), non `/gestione/setup-account`: un solo accesso
+  (docs/DESIGN.md). Dopo la password il proprietario entra e va al pannello.
+- Callback `POST /api/v1/instances/onboarding-callback/` best effort (timeout
+  3+5 s); la riconciliazione §10.4 copre i callback persi.
 
-### Reset password
+### Reset password — fatto
 
-- Non esiste. Il canale è già pronto (email `account`, gratuita, broker
-  ELEFIX). Servirebbe `POST /api/auth/password-reset/` (risposta uguale che
-  l'email esista o no, limite di frequenza), token Django
-  `default_token_generator`, pagina "nuova password" nel sito (e nel
-  pannello). Sullo staging l'email passa già dal filtro degli indirizzi di
-  prova. Va fatta insieme alle pagine di login (altro agente).
+- Stesso meccanismo del magic-link (`api.AccountToken`, uso `reset`), non
+  `default_token_generator`: link monouso davvero (consumo con UPDATE
+  condizionato), scadenza propria (`PASSWORD_RESET_MINUTES`), un link nuovo
+  chiude i precedenti.
+- L'email passa dalla coda `OutboxEmail` (tipo `password_reset`): ritmo entro
+  i limiti del broker, ritentativi, filtro dello staging, e la risposta non
+  cambia di tempo che l'account esista o no. Il token nasce all'invio: nel DB
+  c'è solo l'hash.
+- Sessioni: `SIMPLE_JWT["CHECK_REVOKE_TOKEN"]` + refresh che controlla
+  l'impronta (`backend/auth_tokens.py`) invece della lista nera di simplejwt
+  (che qui non è installata). I refresh emessi prima di questa versione,
+  senza impronta, valgono fino alla scadenza (7 giorni).
+- Pannello: nessuna pagina propria, il login è uno solo (quello del sito).
 
 ### Notifiche push (App Android §26)
 

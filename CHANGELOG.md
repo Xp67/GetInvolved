@@ -3,9 +3,7 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
-## [Non rilasciato]
-
-Da rinominare `## [vX.Y.Z] - data` al tag.
+## [v0.3.0] - 2026-12-27
 
 ### Riepilogo
 - I giochi sono dell'evento: ogni festa ha i suoi giochi, la sua classifica
@@ -20,6 +18,12 @@ Da rinominare `## [vX.Y.Z] - data` al tag.
   tornano con la prossima festa.
 - Le email del sito arrivano col nome del sito come mittente, non più con
   «ELEFIX».
+- Un sito nuovo si consegna senza terminale: ELEFIX manda al proprietario il
+  link per scegliere la password (`/setup-account`), che lo porta dritto nel
+  pannello come Super Admin.
+- "Password dimenticata?" nella pagina di accesso: arriva un link valido
+  un'ora e una volta sola per sceglierne una nuova; la risposta è la stessa
+  che l'email abbia un account o no, e le sessioni aperte altrove si chiudono.
 
 ### Changed
 - `giochi.Gioco` e `giochi.ObiettivoComunita` hanno l'evento (`evento`, FK
@@ -62,6 +66,22 @@ Da rinominare `## [vX.Y.Z] - data` al tag.
   `docs/ELEFIX_AUDIT.md`, "Requisiti dei prodotti ELEFIX".
 - Riga nei log anche col widget montato (`Widget ELEFIX attivo nel
   pannello`, con `WIDGET_PROJECT`).
+- Onboarding magic-link ELEFIX (guida §10): `manage.py issue_magic_link
+  --email --token --days` (hook `issue_magic_link` in `elefix.yaml`, prima
+  vuoto), pagina `/setup-account`, `POST /api/auth/setup-account/`, callback
+  `onboarding-callback` verso ELEFIX e `GET /api/v1/users/onboarding/status/`
+  per la riconciliazione.
+- Password dimenticata: pagine `/password-dimenticata` e
+  `/reimposta-password`, `POST /api/auth/password-reset/` e
+  `/api/auth/password-reset/confirm/`, `POST /api/auth/account-link/` per
+  verificare un link. Email `account` dalla coda (`OutboxEmail` tipo
+  `password_reset`, migrazione biglietteria 0002).
+- Modello `api.AccountToken` (migrazione api 0023): link monouso di primo
+  accesso e reset, solo sha256 nel DB, scadenza, una volta sola.
+  `elefix_anonymize` li cancella.
+- Limiti `AUTH_RATE_RESET_IP`, `AUTH_RATE_RESET_EMAIL`,
+  `AUTH_RATE_ACCOUNT_TOKEN_IP`, `AUTH_RATE_ACCOUNT_TOKEN_TARGET`; durata del
+  link di reset `PASSWORD_RESET_MINUTES` (60).
 
 ### Fixed
 - Con `DJANGO_ENV=prod` senza `DB_NAME` il container non parte più: prima
@@ -69,6 +89,13 @@ Da rinominare `## [vX.Y.Z] - data` al tag.
 - `DEFAULT_FROM_EMAIL` ricavato da `ELEFIX_EMAIL_FROM_DEFAULT` tiene
   l'indirizzo e prende come nome `SITE_NAME` (guida §22.9): il broker
   riceveva `from_name: "ELEFIX"`.
+
+### Security
+- I JWT portano l'impronta della password (`CHECK_REVOKE_TOKEN`) e il rinnovo
+  la controlla (`backend/auth_tokens.py`): dopo un reset o il primo accesso i
+  token emessi prima non valgono più. I refresh senza impronta (emessi prima
+  di questa versione) restano validi fino alla scadenza, così l'aggiornamento
+  non fa uscire nessuno. Un refresh di un utente cancellato dà 401 invece di 500.
 
 ## [v0.2.0] - 2026-12-27
 

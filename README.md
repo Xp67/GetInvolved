@@ -107,7 +107,9 @@ docker exec inst_<slug>_app curl -s localhost:8000/api/health
 
 -- Admin
 cd backend && .venv/Scripts/python manage.py createsuperuser                  # locale
-docker exec -it inst_<slug>_app python manage.py createsuperuser              # istanza ELEFIX
+# Istanza ELEFIX: il primo admin arriva col magic-link di ELEFIX (/setup-account, docs/ELEFIX.md).
+# Per reinviarlo: "Reinvia" dal portale ELEFIX; a mano, in emergenza:
+docker exec -it inst_<slug>_app python manage.py createsuperuser
 # Pannello organizzatore: /gestione/login   Admin Django: /admin/
 
 -- Backup

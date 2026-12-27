@@ -32,7 +32,10 @@ MONTHS_IT = [
     "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
     "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
 ]
-NOINDEX_PREFIXES = ("/login", "/register", "/profile", "/onboarding", "/logout")
+NOINDEX_PREFIXES = (
+    "/login", "/register", "/profile", "/onboarding", "/logout",
+    "/setup-account", "/password-dimenticata", "/reimposta-password",
+)
 EVENT_RE = re.compile(r"^/event/(\d+)/?$")
 GAMES_RE = re.compile(r"^/giochi(?:/.*)?$")
 

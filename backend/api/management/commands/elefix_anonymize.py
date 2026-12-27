@@ -15,7 +15,8 @@ o si anonimizza tutto o niente.
 - PR: dati per i pagamenti (nome, codice fiscale, indirizzo, IBAN);
 - giochi: nickname pubblici e IP delle partite;
 - coda email, pass Google Wallet (id degli oggetti Google veri), dati del
-  provider del titolo fiscale, sessioni: cancellati o svuotati.
+  provider del titolo fiscale, sessioni, link monouso (primo accesso e
+  reset password): cancellati o svuotati.
 
 Gira solo con ``ELEFIX_ENVIRONMENT=staging`` (o ``--force``, per prove in
 locale): in produzione cancellerebbe i dati veri. Ripetibile.
@@ -52,6 +53,7 @@ COVERED = {
     ("pr.PrPayoutDetails", "full_name"), ("pr.PrPayoutDetails", "fiscal_code"),
     ("pr.PrPayoutDetails", "address"), ("pr.PrPayoutDetails", "iban"),
     ("giochi.ProfiloGiocatore", "nickname"), ("giochi.Partita", "ip"),
+    ("api.AccountToken", "email"),
 }
 
 
@@ -134,4 +136,7 @@ class Command(BaseCommand):
             ProfiloGiocatore.objects.filter(pk=pk).update(nickname=nick, nickname_normalizzato=normalizza(nick))
         Partita.objects.exclude(ip=None).update(ip=None)
         counts["sessioni"] = Session.objects.all().delete()[0]
+        # Link monouso (primo accesso, reset): sullo staging non devono valere.
+        from api.models import AccountToken
+        counts["link monouso"] = AccountToken.objects.all().delete()[0]
         return counts
