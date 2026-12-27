@@ -1,6 +1,6 @@
 // Scelta dell'evento per le sezioni della biglietteria nella dashboard.
-// Eventi dell'utente (`/api/event/`, se può vederli) più quelli pubblicati
-// (`/api/event/public/`): chi ha solo `tickets.scan` vede comunque la festa.
+// Eventi dell'utente (`/api/event/`, se può vederli) più quello in vetrina
+// (`/api/vetrina/`): chi ha solo `tickets.scan` vede comunque la festa.
 
 import { useEffect, useState } from 'react';
 import { Box, CircularProgress, MenuItem, TextField, Typography } from '@mui/material';
@@ -22,11 +22,12 @@ export function useEventOptions() {
     useEffect(() => {
         let cancelled = false;
         (async () => {
-            const [own, pub] = await Promise.allSettled([api.get('/api/event/'), api.get('/api/event/public/')]);
+            const [own, showcase] = await Promise.allSettled([api.get('/api/event/'), api.get('/api/vetrina/')]);
             const byId = new Map<number, EventOption>();
-            for (const r of [own, pub]) {
+            for (const r of [own, showcase]) {
                 if (r.status !== 'fulfilled') continue;
-                const data = Array.isArray(r.value.data) ? r.value.data : r.value.data?.results || [];
+                const d = r.value.data;
+                const data = Array.isArray(d) ? d : d?.results || (d?.event ? [d.event] : []);
                 for (const e of data) byId.set(e.id, { id: e.id, title: e.title, date: e.date, status: e.status, organizer: e.organizer });
             }
             const list = [...byId.values()].filter(e => e.status !== 'ARCHIVED')

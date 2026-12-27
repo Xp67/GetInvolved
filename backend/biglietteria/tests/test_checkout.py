@@ -239,13 +239,6 @@ class CheckoutTests(TicketingFixture, TestCase):
         self.assertEqual(order.tickets.count(), 1)
         self.assertIsNone(res.data['payment'])
 
-    def test_legacy_purchase_endpoint_refuses_paid_categories(self):
-        self.api.force_authenticate(self.buyer)
-        r = self.api.post('/api/tickets/purchase/', {'category': self.early.id}, format='json')
-        self.assertEqual(r.status_code, 400)
-        self.assertEqual(r.data['code'], 'payment_required')
-        self.assertEqual(Ticket.objects.count(), 0)
-
 
 @base_settings
 class WebhookTests(TicketingFixture, TestCase):

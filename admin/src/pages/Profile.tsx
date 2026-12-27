@@ -7,7 +7,7 @@ import { useProfilePage } from "@shared/hooks/useProfilePage";
 const INITIAL_PROFILE = {
     username: "", email: "", first_name: "", last_name: "", phone_number: "", bio: "",
     avatar: null as string | null, affiliate_code: "", affiliated_to_username: null as string | null,
-    affiliation_date: null as string | null, organizer_profile: null as any,
+    affiliation_date: null as string | null,
     all_permissions: [] as string[],
 };
 
@@ -20,7 +20,6 @@ function Profile() {
         activeSection, setActiveSection,
         message, setMessage,
         openSnackbar, setOpenSnackbar,
-        filterDevSection,
     } = useProfilePage(INITIAL_PROFILE, (setProfile, setLoading) => {
         api.get("/api/user/profile/").then((res) => {
             const d = res.data;
@@ -29,7 +28,6 @@ function Profile() {
                 last_name: d.last_name || "", phone_number: d.phone_number || "", bio: d.bio || "",
                 avatar: d.avatar || null, affiliate_code: d.affiliate_code || "",
                 affiliated_to_username: d.affiliated_to_username || null, affiliation_date: d.affiliation_date || null,
-                organizer_profile: d.organizer_profile || null,
                 all_permissions: d.all_permissions || [],
             });
             setLoading(false);
@@ -42,7 +40,7 @@ function Profile() {
         </Box>
     );
 
-    const filteredConfig = filterDevSection(ProfileConfig);
+    const filteredConfig = ProfileConfig;
     const ActiveComponent = filteredConfig.find(s => s.id === activeSection)?.component;
 
     return (

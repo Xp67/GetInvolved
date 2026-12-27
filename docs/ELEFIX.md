@@ -360,8 +360,7 @@ solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
 
 ## Indirizzi: add-on Google Maps
 
-Il campo "Luogo" degli eventi e la sede aziendale nell'onboarding del pannello
-suggeriscono gli indirizzi con Google Places, tramite l'add-on **Google Maps**
+Il campo "Luogo" degli eventi nel pannello suggerisce gli indirizzi con Google Places, tramite l'add-on **Google Maps**
 di ELEFIX (guida §25). La chiave Google sta in ELEFIX: GetInvolved non ne ha e
 non chiama mai Google. Il browser non può avere il token dell'istanza, quindi
 fa da tramite il backend (`backend/luoghi/`, contratto in `luoghi/elefix.py`):
@@ -508,9 +507,9 @@ così di proposito (nessuno blocca la vendita):
 - **Nessuna Content-Security-Policy:** le due SPA, il widget ELEFIX e
   Stripe.js andrebbero elencati in una CSP; oggi ci sono solo `nosniff`,
   `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` e HSTS.
-- **Id dell'organizzatore nell'API pubblica:** `GET /api/event/public/<id>/`
-  espone `organizer` (id numerico) e `organizer_name`. Nessun altro dato
-  personale, ma l'id non serve al sito.
+- **Id dell'organizzatore nell'API pubblica:** `GET /api/vetrina/` (l'evento in
+  vetrina) espone `organizer` (id numerico) e `organizer_name`. Nessun altro
+  dato personale, ma l'id non serve al sito.
 
 ## File e codice legacy
 

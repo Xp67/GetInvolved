@@ -28,7 +28,6 @@ function Onboarding({ embedded = false, onComplete }: OnboardingProps = {}) {
             await api.patch('/api/user/onboarding/', {
                 first_name: (save && firstName.trim()) || undefined,
                 last_name: (save && lastName.trim()) || undefined,
-                music_preferences: [],
             });
             if (embedded) {
                 setDone(true);

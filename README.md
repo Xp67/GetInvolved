@@ -25,10 +25,18 @@ programma PR, pagine e grafica dell'evento.
   L'allestimento è un modello one-to-one (`vetrina.EventTheme`) e non campi su
   `Event`: `Event` è già il modello più collegato del progetto, il tema serve
   solo al sito pubblico e ha un permesso suo.
-- **Resti ancora da convertire:** `/event/:id` resta per i link diretti (email,
-  ordini) e `/api/event/public/` serve ancora al selettore eventi del pannello
-  (scanner); l'onboarding chiede ancora città e generi musicali (facoltativi,
-  testo adattato); il pannello eventi resta pensato per più eventi.
+- **Tolto il vecchio GetInvolved multi-evento:** niente onboarding né "Dati
+  organizzatore" per chi crea eventi, niente città e generi musicali nel
+  profilo, niente sezioni Dev Tools (permesso `developer.view`), niente vecchie
+  API di acquisto diretto, convalida e Wallet (`/api/tickets/purchase/`,
+  `/api/tickets/validate/`, `/api/tickets/event/<id>/`,
+  `/api/tickets/<id>/download/google/`) né elenco pubblico degli eventi
+  (`/api/event/public/`): il pannello prende l'evento corrente da
+  `/api/vetrina/`. Restano gli eventi nel pannello (`/api/event/`, staff),
+  `/api/tickets/my/` e il PDF del singolo biglietto
+  (`/api/tickets/<id>/download/pdf/`), usati da "I miei biglietti".
+- **Resti ancora da convertire:** il pannello eventi resta pensato per più
+  eventi.
 
 | Cartella | Cosa | In produzione |
 |---|---|---|

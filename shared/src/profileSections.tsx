@@ -1,7 +1,5 @@
 import PersonIcon from "@mui/icons-material/Person";
 import PeopleIcon from "@mui/icons-material/People";
-import BuildIcon from "@mui/icons-material/Build";
-import BusinessIcon from "@mui/icons-material/Business";
 import ConfirmationNumberIcon from "@mui/icons-material/ConfirmationNumber";
 import type { ComponentType } from "react";
 
@@ -16,7 +14,7 @@ export interface ProfileSection {
 /**
  * Build the profile section config for a given app variant.
  *
- * @param variant   "admin" includes OrganizerData; "client" includes MyTickets.
+ * @param variant   "client" includes MyTickets.
  * @param sections  Map of section components — pass only the ones available in your app.
  */
 export function buildProfileConfig(
@@ -24,8 +22,6 @@ export function buildProfileConfig(
     sections: {
         PersonalInfo: ComponentType<unknown>;
         Affiliations: ComponentType<unknown>;
-        DevOnboarding: ComponentType<unknown>;
-        OrganizerData?: ComponentType<unknown>;
         MyTickets?: ComponentType<unknown>;
     }
 ): ProfileSection[] {
@@ -45,15 +41,6 @@ export function buildProfileConfig(
         },
     ];
 
-    if (variant === "admin" && sections.OrganizerData) {
-        base.push({
-            id: "organizer_data",
-            label: "Dati Organizzatore",
-            icon: <BusinessIcon />,
-            component: sections.OrganizerData,
-        });
-    }
-
     if (variant === "client" && sections.MyTickets) {
         base.push({
             id: "my_tickets",
@@ -62,13 +49,6 @@ export function buildProfileConfig(
             component: sections.MyTickets,
         });
     }
-
-    base.push({
-        id: "dev_onboarding",
-        label: "Dev: Onboarding",
-        icon: <BuildIcon />,
-        component: sections.DevOnboarding,
-    });
 
     return base;
 }

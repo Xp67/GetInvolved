@@ -47,9 +47,6 @@ class Perms:
     SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
     # --- fine Sito ---
 
-    # --- Sviluppo ---
-    DEVELOPER_VIEW = 'developer.view'
-
 
 # Seed data used by the RBAC migration.
 # Each entry: (category_name, [(display_name, codename), ...])
@@ -97,9 +94,6 @@ PERMISSION_SEED = [
         ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
     ]),
     # --- fine Sito ---
-    ('Sviluppo', [
-        ('Visualizza Dev Tools', Perms.DEVELOPER_VIEW),
-    ]),
 ]
 
 # Permissions assigned to the 'Base' role by default.

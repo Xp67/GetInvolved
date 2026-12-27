@@ -1,7 +1,6 @@
 import traceback
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 
@@ -19,7 +18,7 @@ from .serializers import (
     UserSerializer, EventSerializer, RoleSerializer,
     PermissionCategorySerializer, AppPermissionSerializer,
     RegisterSerializer, AffiliateSerializer, TicketCategorySerializer,
-    TicketSerializer, OnboardingSerializer, AdminOnboardingSerializer,
+    TicketSerializer, OnboardingSerializer,
 )
 from .services.ticket_pdf import TicketNotValid, generate_ticket_pdf
 
@@ -45,15 +44,6 @@ class EventListCreate(generics.ListCreateAPIView):
         if user.has_app_permission(Perms.EVENTS_VIEW_OWN):
             return Event.objects.filter(organizer=user)
         return Event.objects.none()
-
-
-class PublicEventListView(generics.ListAPIView):
-    """Public read-only event list for the client home page. Only PUBLISHED events."""
-    serializer_class = EventSerializer
-    permission_classes = [AllowAny]
-
-    def get_queryset(self):
-        return Event.objects.filter(status='PUBLISHED')
 
 
 class EventDelete(generics.DestroyAPIView):
@@ -92,15 +82,6 @@ class EventDetail(generics.RetrieveAPIView):
     serializer_class = EventSerializer
     permission_classes = [EventPermission]
     queryset = Event.objects.all()
-
-
-class PublicEventDetailView(generics.RetrieveAPIView):
-    """Public read-only event detail for the client. Only PUBLISHED."""
-    serializer_class = EventSerializer
-    permission_classes = [AllowAny]
-
-    def get_queryset(self):
-        return Event.objects.filter(status='PUBLISHED')
 
 
 class EventForceStatusView(APIView):
@@ -289,107 +270,12 @@ class TicketCategoryDeleteView(generics.DestroyAPIView):
 # Ticket views
 # ---------------------------------------------------------------------------
 
-class TicketPurchaseView(APIView):
-    """Free tickets only (price 0). Paid tickets go through /api/biglietteria/checkout/.
-
-    Uses the same order service as the checkout, so capacity, price bands and the
-    per-order limit apply here too.
-    """
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        # --- biglietteria ---
-        import uuid
-        from biglietteria.services import CheckoutError, ItemRequest, create_order
-
-        category = TicketCategory.objects.filter(id=request.data.get('category')).select_related('event').first()
-        if category is None:
-            return Response({"error": "Categoria biglietto non trovata."}, status=status.HTTP_400_BAD_REQUEST)
-        if category.price > 0:
-            return Response({"error": "Biglietto a pagamento: usa il checkout.", "code": "payment_required"},
-                            status=status.HTTP_400_BAD_REQUEST)
-        user = request.user
-        name = request.data.get('holder_name') or f"{user.first_name} {user.last_name}".strip() or user.username
-        try:
-            order, _ = create_order(user, category.event_id, [ItemRequest(category.id, 1, [name])],
-                                    request.data.get('idempotency_key') or f'free:{uuid.uuid4()}')
-        except CheckoutError as exc:
-            return Response({"error": exc.message, **exc.as_dict()}, status=exc.status)
-        ticket = order.tickets.order_by('id').first()
-        return Response(TicketSerializer(ticket).data, status=status.HTTP_201_CREATED)
-        # --- fine biglietteria ---
-
-
 class UserTicketsListView(generics.ListAPIView):
     serializer_class = TicketSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         return Ticket.objects.filter(owner=self.request.user).order_by('-purchase_date')
-
-
-class EventTicketsListView(generics.ListAPIView):
-    serializer_class = TicketSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        event_id = self.kwargs.get('event_id')
-        try:
-            event = Event.objects.get(id=event_id)
-            if not can_manage_event_tickets(self.request.user, event):
-                return Ticket.objects.none()
-            return Ticket.objects.filter(category__event=event).order_by('-purchase_date')
-        except Event.DoesNotExist:
-            return Ticket.objects.none()
-
-
-class TicketValidationView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        # --- biglietteria ---
-        # Same check-in as the scanner API (biglietteria.checkin): atomic valid -> used,
-        # cancelled and refunded tickets refused, every scan logged.
-        from biglietteria.checkin import check_in
-        ticket_code = request.data.get('ticket_code')
-        ticket_id = request.data.get('ticket_id')
-
-        try:
-            if ticket_code:
-                ticket = Ticket.objects.get(ticket_code=ticket_code)
-            elif ticket_id:
-                ticket = Ticket.objects.get(id=ticket_id)
-            else:
-                return Response({"error": "Identificativo biglietto mancante"}, status=status.HTTP_400_BAD_REQUEST)
-        except (Ticket.DoesNotExist, ValueError, DjangoValidationError):
-            return Response({"error": "Biglietto non trovato"}, status=status.HTTP_404_NOT_FOUND)
-
-        if not can_manage_event_tickets(request.user, ticket.category.event):
-            from biglietteria.permissions import can_scan
-            if not can_scan(request.user, ticket.category.event):
-                return Response({"error": "Permesso negato"}, status=status.HTTP_403_FORBIDDEN)
-
-        result = check_in(ticket.category.event_id, str(ticket.ticket_code), request.user)
-        ticket.refresh_from_db()
-        owner_name = ticket.display_holder_name
-        if result['result'] == 'ok':
-            return Response({
-                "message": "Biglietto validato con successo",
-                "owner_name": owner_name,
-                "category": ticket.category.name,
-                "result": "ok",
-            }, status=status.HTTP_200_OK)
-        if result['result'] in ('already_used', 'conflict'):
-            return Response({
-                "error": "Biglietto già validato",
-                "checked_in_at": ticket.checked_in_at,
-                "owner_name": owner_name,
-                "result": "already_used",
-            }, status=status.HTTP_400_BAD_REQUEST)
-        label = {"void": "Biglietto annullato", "refunded": "Biglietto rimborsato"}.get(result['result'], "Biglietto non valido")
-        return Response({"error": label, "owner_name": owner_name, "result": result['result']},
-                        status=status.HTTP_400_BAD_REQUEST)
-        # --- fine biglietteria ---
 
 
 class TicketDownloadPDFView(APIView):
@@ -417,42 +303,3 @@ class TicketDownloadPDFView(APIView):
         response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="Ticket_{ticket.ticket_code}.pdf"'
         return response
-
-
-class TicketDownloadGoogleWalletView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request, pk):
-        ticket = get_object_or_404(Ticket, pk=pk)
-
-        if not can_access_ticket(request.user, ticket):
-            return Response({"error": "Accesso negato"}, status=status.HTTP_403_FORBIDDEN)
-
-        # --- biglietteria ---
-        # Passes come from the ELEFIX Google Wallet add-on (biglietteria.wallet), the
-        # product no longer signs them itself.
-        from biglietteria import wallet
-        try:
-            url = wallet.save_url_for(ticket)
-        except wallet.WalletInactive:
-            return Response({"error": "Google Wallet non disponibile", "code": "addon_inactive"},
-                            status=status.HTTP_403_FORBIDDEN)
-        except wallet.WalletUnavailable:
-            return Response({"error": "Google Wallet non risponde, riprova più tardi", "code": "wallet_unavailable"},
-                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response({"url": url}, status=status.HTTP_200_OK)
-        # --- fine biglietteria ---
-
-
-# ---------------------------------------------------------------------------
-# Admin onboarding
-# ---------------------------------------------------------------------------
-
-class AdminOnboardingView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def patch(self, request):
-        serializer = AdminOnboardingSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.update(request.user, serializer.validated_data)
-        return Response({"message": "Onboarding admin completato"}, status=status.HTTP_200_OK)

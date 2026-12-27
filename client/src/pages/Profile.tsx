@@ -23,7 +23,6 @@ function Profile() {
         activeSection, setActiveSection,
         message, setMessage,
         openSnackbar, setOpenSnackbar,
-        filterDevSection,
     } = useProfilePage(INITIAL_PROFILE, (setProfile, setLoading) => {
         api.get('/api/user/profile/').then(res => {
             const d = res.data;
@@ -48,7 +47,7 @@ function Profile() {
         </div>
     );
 
-    const filteredConfig = filterDevSection(ProfileConfig);
+    const filteredConfig = ProfileConfig;
     const ActiveComponent = filteredConfig.find(s => s.id === activeSection)?.component;
 
     const changeSection = (id: string) => {

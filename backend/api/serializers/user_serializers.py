@@ -1,20 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
-from ..models import Role, OrganizerProfile
+from ..models import Role
 from .permission_serializers import RoleSerializer
 
 User = get_user_model()
-
-
-class OrganizerProfileSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = OrganizerProfile
-        fields = [
-            'is_company', 'company_name', 'company_address', 'vat_number',
-            'first_name_org', 'last_name_org', 'fiscal_code',
-            'employee_count', 'event_types', 'admin_onboarding_completed',
-        ]
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -30,7 +20,6 @@ class UserSerializer(serializers.ModelSerializer):
     is_staff_member = serializers.BooleanField(read_only=True)
     affiliated_to_username = serializers.SerializerMethodField()
     affiliated_to_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    organizer_profile = OrganizerProfileSerializer(read_only=True)
 
     class Meta:
         model = User
@@ -39,8 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
             'phone_number', 'bio', 'avatar', 'password',
             'roles_details', 'role_ids', 'all_permissions', 'is_super_admin', 'is_staff_member',
             'affiliate_code', 'affiliated_to_username', 'affiliated_to_code', 'affiliation_date',
-            'onboarding_completed', 'location', 'music_preferences',
-            'organizer_profile',
+            'onboarding_completed',
         ]
         extra_kwargs = {
             'password': {'write_only': True},
@@ -163,7 +151,7 @@ class OnboardingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['nickname', 'first_name', 'last_name', 'location', 'music_preferences', 'onboarding_completed']
+        fields = ['nickname', 'first_name', 'last_name', 'onboarding_completed']
         read_only_fields = ['onboarding_completed']
 
     def update(self, instance, validated_data):
@@ -172,47 +160,8 @@ class OnboardingSerializer(serializers.ModelSerializer):
             instance.username = nickname
         instance.first_name = validated_data.get('first_name', instance.first_name)
         instance.last_name = validated_data.get('last_name', instance.last_name)
-        instance.location = validated_data.get('location', instance.location)
-        instance.music_preferences = validated_data.get('music_preferences', instance.music_preferences)
         instance.onboarding_completed = True
         instance.save()
-        return instance
-
-
-class AdminOnboardingSerializer(serializers.Serializer):
-    nickname = serializers.CharField(required=False, allow_blank=True)
-    first_name = serializers.CharField(required=False, allow_blank=True)
-    last_name = serializers.CharField(required=False, allow_blank=True)
-    is_company = serializers.BooleanField(required=False, default=True)
-    company_name = serializers.CharField(required=False, allow_blank=True)
-    company_address = serializers.CharField(required=False, allow_blank=True)
-    vat_number = serializers.CharField(required=False, allow_blank=True)
-    first_name_org = serializers.CharField(required=False, allow_blank=True)
-    last_name_org = serializers.CharField(required=False, allow_blank=True)
-    fiscal_code = serializers.CharField(required=False, allow_blank=True)
-    employee_count = serializers.CharField(required=False, allow_blank=True)
-    event_types = serializers.ListField(child=serializers.CharField(), required=False, default=list)
-
-    def update(self, instance, validated_data):
-        nickname = validated_data.pop('nickname', None)
-        if nickname:
-            instance.username = nickname
-        first_name = validated_data.pop('first_name', None)
-        if first_name is not None:
-            instance.first_name = first_name
-        last_name = validated_data.pop('last_name', None)
-        if last_name is not None:
-            instance.last_name = last_name
-        instance.save()
-
-        profile, _ = OrganizerProfile.objects.get_or_create(user=instance)
-        for field in ('is_company', 'company_name', 'company_address', 'vat_number',
-                      'first_name_org', 'last_name_org', 'fiscal_code', 'employee_count', 'event_types'):
-            if field in validated_data:
-                setattr(profile, field, validated_data[field])
-        profile.admin_onboarding_completed = True
-        profile.save()
-
         return instance
 
 

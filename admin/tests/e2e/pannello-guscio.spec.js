@@ -11,7 +11,6 @@ function fakeJwt() {
 const ADMIN = {
     id: 9, username: 'marta', email: 'marta@esempio.it', first_name: 'Marta', last_name: 'Ferri',
     is_super_admin: true, is_staff_member: true, all_permissions: [],
-    organizer_profile: { admin_onboarding_completed: true },
 };
 const CLIENTE = { ...ADMIN, is_super_admin: false, is_staff_member: false, first_name: 'Carlo' };
 const EVENTO = { id: 3, title: 'Notte delle Zucche 2027', status: 'PUBLISHED', date: '2027-10-31' };
@@ -25,7 +24,7 @@ async function setup(page, user = ADMIN) {
         const url = new URL(route.request().url());
         const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
         if (url.pathname === '/api/user/profile/') return json(user);
-        if (url.pathname === '/api/event/public/') return json([EVENTO]);
+        if (url.pathname === '/api/vetrina/') return json({ event: EVENTO, theme: null, preview: false });
         if (url.pathname === '/api/event/') return json([EVENTO, { ...EVENTO, id: 4, title: 'Capodanno', status: 'DRAFT' }]);
         return json([]);
     });

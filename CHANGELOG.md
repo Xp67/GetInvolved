@@ -9,6 +9,29 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Nel pannello gli indirizzi si cercano con Google Maps (add-on di ELEFIX):
   si scrive la via, si sceglie il suggerimento e il luogo arriva completo di
   coordinate. Senza l'add-on il campo resta di testo libero.
+- Tolte le parti del vecchio GetInvolved multi-evento: l'onboarding e i "Dati
+  organizzatore" per chi creava eventi, città e generi musicali nel profilo,
+  le sezioni Dev Tools e le vecchie API di acquisto, convalida e Wallet. I
+  biglietti, lo scanner e le affiliazioni restano come sono.
+
+### Removed
+- Onboarding organizzatori: `PATCH /api/user/admin-onboarding/`, pagina
+  `/onboarding` del pannello, sezione profilo "Dati organizzatore", modello
+  `OrganizerProfile` e campo `organizer_profile` del profilo (migrazione api
+  0020, la tabella viene eliminata).
+- Profilo: campi `location` e `music_preferences` dell'utente (migrazione api
+  0020), tolti anche da `/api/user/onboarding/` e `/api/user/profile/`.
+- Dev Tools: sezioni "Dev: Onboarding" nel profilo di pannello e sito e
+  permesso `developer.view` con la categoria "Sviluppo" (migrazione dati api
+  0021, toglie il permesso anche dai ruoli esistenti).
+- Vecchia biglietteria: `POST /api/tickets/purchase/`, `POST
+  /api/tickets/validate/`, `GET /api/tickets/event/<id>/`, `GET
+  /api/tickets/<id>/download/google/`; al loro posto checkout, scanner, ordini
+  dell'evento e Wallet di `/api/biglietteria/`.
+- Elenco pubblico eventi: `GET /api/event/public/` e `/api/event/public/<id>/`.
+  Il pannello (guscio e selettore evento della biglietteria) prende l'evento
+  corrente da `GET /api/vetrina/`.
+- `backend/api/serializer.py`, vecchia copia dei serializer non più importata.
 
 ### Changed
 - Autocomplete degli indirizzi: via l'OpenStreetMap Nominatim chiamato dal

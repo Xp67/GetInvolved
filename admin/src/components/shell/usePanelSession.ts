@@ -25,15 +25,15 @@ function loadUser(): Promise<AppUser | null> {
 
 const asList = (data: any): any[] => (Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : []);
 
-// Il sito vende un evento alla volta: quello pubblicato; se non ce n'è, il più
-// recente fra quelli dell'organizzatore.
+// Il sito vende un evento alla volta: quello in vetrina (/api/vetrina/); se non
+// c'è, il più recente fra quelli che l'utente vede nel pannello.
 function loadEvent(): Promise<PanelEvent | null> {
     if (!eventPromise) {
         eventPromise = (async () => {
             try {
-                const pub = asList((await api.get("/api/event/public/")).data);
-                if (pub.length) return pub[0] as PanelEvent;
-            } catch { /* nessun evento pubblico */ }
+                const showcase = (await api.get("/api/vetrina/")).data?.event;
+                if (showcase?.id) return showcase as PanelEvent;
+            } catch { /* nessun evento in vetrina */ }
             try {
                 const own = asList((await api.get("/api/event/")).data).filter((e) => e.status !== "ARCHIVED");
                 if (own.length) return own[0] as PanelEvent;

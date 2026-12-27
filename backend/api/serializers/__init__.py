@@ -4,11 +4,9 @@ from .permission_serializers import (
     RoleSerializer,
 )
 from .user_serializers import (
-    OrganizerProfileSerializer,
     UserSerializer,
     RegisterSerializer,
     OnboardingSerializer,
-    AdminOnboardingSerializer,
     AffiliateSerializer,
 )
 from .ticket_serializers import (
@@ -21,11 +19,9 @@ __all__ = [
     'AppPermissionSerializer',
     'PermissionCategorySerializer',
     'RoleSerializer',
-    'OrganizerProfileSerializer',
     'UserSerializer',
     'RegisterSerializer',
     'OnboardingSerializer',
-    'AdminOnboardingSerializer',
     'AffiliateSerializer',
     'TicketCategorySerializer',
     'TicketSerializer',

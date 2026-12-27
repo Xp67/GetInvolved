@@ -9,7 +9,6 @@ import Dashboard from "./pages/Dashboard";
 import EventDetail from "./pages/EventDetail";
 import EventEdit from "./pages/EventEdit";
 import Profile from "./pages/Profile";
-import AdminOnboarding from "./pages/AdminOnboarding";
 import PanelShell from "./components/shell/PanelShell";
 import { resetPanelSession } from "./components/shell/usePanelSession";
 import { goToSite } from "./components/shell/siteLinks";
@@ -38,16 +37,6 @@ function AppContent() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/logout" element={<Logout />} />
-
-                {/* Onboarding */}
-                <Route
-                    path="/onboarding"
-                    element={
-                        <ProtectedRoute>
-                            <AdminOnboarding />
-                        </ProtectedRoute>
-                    }
-                />
 
                 {/* Protected Routes */}
                 <Route

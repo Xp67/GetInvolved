@@ -72,7 +72,7 @@ I campi grafici che `Event` aveva già restano dove sono, così la pagina
 
 ```json
 {
-  "event": { "...": "come GET /api/event/public/<id>/" },
+  "event": { "...": "l'evento come GET /api/event/<id>/ (EventSerializer)" },
   "theme": {
     "background_color": "#0B0B0B", "surface_color": "#1A1A1A", "text_color": "#F5F5F5",
     "primary_color": "#FF6600", "on_primary_color": "#000000",
