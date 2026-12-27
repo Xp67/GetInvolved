@@ -57,6 +57,9 @@ urlpatterns = [
     # --- vetrina ---
     path('api/vetrina/', include('vetrina.urls')),
     # --- fine vetrina ---
+    # --- luoghi ---
+    path('api/luoghi/', include('luoghi.urls')),
+    # --- fine luoghi ---
     path('api/', include('api.urls')),
 ]
 
