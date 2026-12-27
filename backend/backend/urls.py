@@ -28,6 +28,7 @@ from biglietteria.webhooks import elefix_payment_update
 from biglietteria.connect import legacy_payments_redirect
 # --- fine biglietteria ---
 from backend import elefix_analytics
+from comunicazione import views as comunicazione_views, webhook as comunicazione_webhook
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -78,6 +79,14 @@ urlpatterns = [
     # --- servizi ELEFIX ---
     path('api/elefix/analytics/', elefix_analytics.AnalyticsDashboardView.as_view(), name='elefix-analytics'),
     # --- fine servizi ELEFIX ---
+    # --- comunicazione e app --- (WhatsApp §18, App Android §26, login Google §29)
+    path('api/comunicazione/', include('comunicazione.urls')),
+    path('api/push/devices/', comunicazione_views.RegistraDispositivoView.as_view(), name='push-devices'),
+    path('api/push/devices/unregister/', comunicazione_views.RimuoviDispositivoView.as_view(), name='push-devices-unregister'),
+    # Percorsi fissi del contratto ELEFIX
+    path('api/v1/chat/whatsapp/inbound/', comunicazione_webhook.whatsapp_inbound, name='whatsapp-inbound'),
+    path('api/v1/auth/social/', include('accesso_social.urls')),
+    # --- fine comunicazione e app ---
     path('api/', include('api.urls')),
 ]
 

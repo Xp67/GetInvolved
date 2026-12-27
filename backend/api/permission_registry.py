@@ -55,6 +55,10 @@ class Perms:
     GAMES_MANAGE = 'games.manage'
     # --- fine Giochi ---
 
+    # --- Comunicazione (app comunicazione): avvisi, WhatsApp, app Android e desktop ---
+    COMMS_MANAGE = 'comms.manage'
+    # --- fine Comunicazione ---
+
 
 # Seed data used by the RBAC migration.
 # Each entry: (category_name, [(display_name, codename), ...])
@@ -109,6 +113,11 @@ PERMISSION_SEED = [
         ('Giochi e obiettivi di comunità dell\'evento', Perms.GAMES_MANAGE),
     ]),
     # --- fine Giochi ---
+    # --- Comunicazione: avvisi a chi ha il biglietto e add-on WhatsApp/app. Solo Super Admin. ---
+    ('Comunicazione', [
+        ('Avvisi, WhatsApp e app dell\'evento', Perms.COMMS_MANAGE),
+    ]),
+    # --- fine Comunicazione ---
 ]
 
 # Permissions assigned to the 'Base' role by default.
