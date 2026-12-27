@@ -29,6 +29,11 @@ export interface EventTheme {
     accent_color: string;
     heading_font: string;
     body_font: string;
+    /** Font scaricato (id) che vince su heading_font / body_font; null = font in bundle. */
+    heading_font_custom: number | null;
+    body_font_custom: number | null;
+    heading_font_custom_info: FontSummary | null;
+    body_font_custom_info: FontSummary | null;
     background_image: string | null;
     og_image: string | null;
     hero_image: string | null;
@@ -39,8 +44,56 @@ export interface EventTheme {
 
 export type ThemeUpdate = Partial<Pick<EventTheme,
     'background_color' | 'surface_color' | 'text_color' | 'primary_color' | 'accent_color' | 'heading_font' | 'body_font'>> & {
+    /** id del font scaricato, '' per tornare al font in bundle */
+    heading_font_custom?: number | '';
+    body_font_custom?: number | '';
     background_image?: File;
     og_image?: File;
     remove_background_image?: boolean;
     remove_og_image?: boolean;
 };
+
+export type FontKind = 'heading' | 'body';
+
+export interface FontFileDescriptor {
+    url: string;
+    weight?: string;
+    style?: string;
+    format?: string;
+    unicode_range?: string;
+    preload?: boolean;
+}
+
+/** Un font scaricato dal server nei media (backend/vetrina/font_caricati.py → summary). */
+export interface FontSummary {
+    id: number;
+    family: string;
+    source: 'google' | 'indirizzo';
+    kind: FontKind;
+    category: string;
+    license: string;
+    source_url: string;
+    size: number;
+    descriptor: { family: string; name: string; label?: string; files: FontFileDescriptor[] } | null;
+}
+
+/** Una famiglia del catalogo di Google Fonts (GET /api/vetrina/font/google/). */
+export interface GoogleFontEntry {
+    family: string;
+    category: string;
+    weights: number[];
+    italic: boolean;
+    wght: [number, number] | null;
+    popularity: number;
+    license: string;
+}
+
+export interface GoogleFontsPage {
+    risultati: GoogleFontEntry[];
+    totale: number;
+    pagina: number;
+    pagine: number;
+    per_pagina: number;
+    fonte: 'api' | 'metadata';
+    categorie: { value: string; label: string }[];
+}

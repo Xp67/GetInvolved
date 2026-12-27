@@ -3,22 +3,28 @@ import { lazy, Suspense, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import { PAGINE_CON_APERTURA, SiteMenu } from './components/SiteMenu';
 import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import PasswordDimenticata from './pages/PasswordDimenticata';
-import LinkPassword from './pages/LinkPassword';
-import Profile from './pages/Profile';
-import Biglietti from './pages/Biglietti';
-import ChiSiamo from './pages/ChiSiamo';
 import { SiteEventProvider } from './vetrina/SiteEvent';
-import Onboarding from './pages/Onboarding';
-import ProtectedRoute from './components/ProtectedRoute';
+// controllo d'accesso del profilo (usa Material UI): solo con le pagine che lo usano
+const ProtectedRoute = lazy(() => import('./components/ProtectedRoute'));
 // --- biglietteria ---
-import OrderPage from './pages/OrderPage';
 import RequireLogin from './components/biglietteria/RequireLogin';
 // --- fine biglietteria ---
 import { ROUTER_BASENAME } from '@shared/env';
 
+// Solo la pagina Evento (/) è nel bundle principale: le altre si caricano quando
+// servono, così la home non scarica il codice di profilo, accesso, biglietteria
+// (Material UI, Stripe, QR) e giochi.
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const PasswordDimenticata = lazy(() => import('./pages/PasswordDimenticata'));
+const LinkPassword = lazy(() => import('./pages/LinkPassword'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Biglietti = lazy(() => import('./pages/Biglietti'));
+const ChiSiamo = lazy(() => import('./pages/ChiSiamo'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
+// --- biglietteria ---
+const OrderPage = lazy(() => import('./pages/OrderPage'));
+// --- fine biglietteria ---
 // La pagina dei giochi (classifiche, player) si carica solo quando serve.
 const GiochiPage = lazy(() => import('./giochi/GiochiPage'));
 const GiocaPage = lazy(() => import('./giochi/GiocaPage'));
@@ -46,6 +52,7 @@ function AppContent() {
             {/* Evento, Biglietti, Giochi e Chi siamo mettono il menu sotto la loro apertura */}
             {!hideNavbar && !PAGINE_CON_APERTURA.has(location.pathname) && <SiteMenu />}
             <main>
+                <Suspense fallback={<p className="gi-attesa" aria-busy="true">Caricamento…</p>}>
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
@@ -119,6 +126,7 @@ function AppContent() {
                     {/* --- fine biglietteria --- */}
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
+                </Suspense>
             </main>
         </div>
     );

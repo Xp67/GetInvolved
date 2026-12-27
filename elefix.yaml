@@ -96,6 +96,11 @@ env:
     description: Livello dei log su stdout
     required: false
     default: INFO
+  # Font della vetrina da Google Fonts (facoltativo, docs/VETRINA.md).
+  - name: GOOGLE_FONTS_API_KEY
+    description: Chiave della Google Fonts Developer API per il catalogo dei font del pannello. Vuota = metadati pubblici di fonts.google.com
+    required: false
+    default: ""
   # Errori dell'applicazione (facoltativo).
   - name: SENTRY_DSN
     description: DSN Sentry per gli errori del backend. Vuoto = Sentry spento

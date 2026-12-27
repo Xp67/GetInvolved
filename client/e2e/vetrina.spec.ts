@@ -89,3 +89,49 @@ test.describe('home: anteprima dell’allestimento', () => {
         await expect(page.getByRole('link', { name: 'Accedi' }).last()).toHaveAttribute('href', '/login?redirect=%2F%3Fanteprima%3D8');
     });
 });
+
+// Come la pagina servita da Django (backend/vetrina/head.py): dati e tema già nell'HTML.
+async function serveWithInitialData(page: Page, data: unknown) {
+    await page.route((url) => url.pathname === '/', async (route) => {
+        const res = await route.fetch();
+        const tag = `<script id="vetrina-iniziale" type="application/json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
+            + '<style id="vetrina-tema">:root{--v-bg:#0B0B0B}html{background-color:#0B0B0B}</style>';
+        await route.fulfill({ response: res, body: (await res.text()).replace('<head>', `<head>${tag}`) });
+    });
+}
+
+test.describe('home: dati della vetrina nella pagina', () => {
+    test('titolo e tema al primo render, senza aspettare /api/vetrina/; poi il background aggiorna', async ({ page }) => {
+        await mockBaseApi(page);
+        let rispondi: () => void = () => undefined;
+        const risposta = new Promise<void>((ok) => { rispondi = ok; });
+        await page.route(VETRINA, async (r) => {
+            await risposta; // la richiesta resta appesa finché il test non la sblocca
+            return json(r, 200, { event: { ...eventPublic, status: 'PUBLISHED', title: 'Halloween 2027 bis' }, theme, preview: false });
+        });
+        await serveWithInitialData(page, { event: { ...eventPublic, status: 'PUBLISHED' }, theme, preview: false });
+        await page.goto('/');
+        await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
+        await expect(page.getByText('Caricamento…')).toHaveCount(0);
+        await expect(page.getByTestId('vetrina')).toHaveCSS('background-color', 'rgb(11, 11, 11)');
+        // il sito ha messo il tema sulla radice e tolto lo stile del server
+        expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--v-primary'))).toBe('#FF6600');
+        await expect(page.locator('#vetrina-tema')).toHaveCount(0);
+        rispondi();
+        await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027 bis' })).toBeVisible();
+    });
+
+    test('in anteprima i dati della pagina non valgono', async ({ page }) => {
+        await mockBaseApi(page);
+        await login(page);
+        await mockShowcase(page, { event: { ...eventPublic, status: 'DRAFT', title: 'Bozza' }, theme, preview: true });
+        await page.route((url) => url.pathname === '/' && url.searchParams.has('anteprima'), async (route) => {
+            const res = await route.fetch();
+            const tag = `<script id="vetrina-iniziale" type="application/json">${JSON.stringify({ event: { ...eventPublic, title: 'Pubblico' }, theme, preview: false })}</script>`;
+            await route.fulfill({ response: res, body: (await res.text()).replace('<head>', `<head>${tag}`) });
+        });
+        await page.goto('/?anteprima=9');
+        await expect(page.getByRole('heading', { level: 1, name: 'Bozza' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Pubblico' })).toHaveCount(0);
+    });
+});

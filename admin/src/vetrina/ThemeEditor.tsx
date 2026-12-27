@@ -1,15 +1,20 @@
 // Allestimento di un evento: colori, font dei titoli e del testo, immagine di
 // sfondo e immagine per le anteprime social. I font si scelgono da campioni
-// scritti nel font stesso; l'anteprima a destra si aggiorna subito, quella vera
+// scritti nel font stesso, fra i consigliati in bundle, da Google Fonts o da un
+// indirizzo (FontSourcePicker: il server li scarica nei media); l'anteprima a destra si aggiorna subito, quella vera
 // si apre in popup (utils/anteprimaPopup.ts) e si ricarica a ogni salvataggio. Hero, locandina e logo si caricano
 // dall'editor dell'evento (qui si vedono soltanto).
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid,
     Stack, TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import { bodyFontFamily, headingFontFamily } from '@shared/vetrina/fonts';
+import { descriptorCss } from '@shared/vetrina/fontDescriptor';
+import { API_BASE_URL } from '@shared/env';
+import FontSourcePicker from './FontSourcePicker';
+import { fontFields } from './fontPicker';
 import AnteprimaButtons, { usePreviewPopup } from '../components/AnteprimaButtons';
 import { reloadPreview } from '../utils/anteprimaPopup';
 import { loadEditorFonts } from './fontLoader';
@@ -17,7 +22,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import { apiErrorMessage } from '../biglietteria/api';
 import { getEventTheme, saveEventTheme } from './api';
 import { contrastColor, contrastWarnings, isHexColor } from './colors';
-import type { EventTheme, ShowcaseEventRow, ThemeUpdate } from './types';
+import type { EventTheme, FontSummary, ShowcaseEventRow, ThemeUpdate } from './types';
 
 const COLOR_FIELDS = [
     { key: 'background_color', label: 'Sfondo della pagina' },
@@ -31,39 +36,22 @@ type Colors = Record<ColorKey, string>;
 
 type FontChoice = { value: string; label: string };
 
-/** Griglia di campioni: ogni font scritto in sé stesso, scelta come gruppo di radio. */
-function FontPicker({ id, label, fonts, value, onChange, family, sample, sampleSize }: {
-    id: string; label: string; fonts: FontChoice[]; value: string; onChange: (v: string) => void;
-    family: (key: string) => string; sample: string; sampleSize: number;
-}) {
-    return (
-        <Box>
-            <Typography id={id} variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>{label}</Typography>
-            <Box role="radiogroup" aria-labelledby={id} data-testid={id}
-                sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 1 }}>
-                {fonts.map((f) => {
-                    const selected = f.value === value;
-                    return (
-                        <ButtonBase key={f.value} role="radio" aria-checked={selected} onClick={() => onChange(f.value)}
-                            sx={{
-                                display: 'block', textAlign: 'left', p: 1.25, minHeight: 72, borderRadius: '4px',
-                                border: '1px solid', borderColor: selected ? 'primary.main' : 'divider',
-                                boxShadow: selected ? (t) => `inset 0 0 0 1px ${t.palette.primary.main}` : 'none',
-                                bgcolor: selected ? 'action.selected' : 'background.paper',
-                                '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-                            }}>
-                            <Box component="span" sx={{ display: 'block', fontFamily: family(f.value), fontSize: sampleSize, lineHeight: 1.15, fontSynthesis: 'none', fontVariantNumeric: 'normal', overflow: 'hidden' }}>
-                                {sample}
-                            </Box>
-                            <Box component="span" sx={{ display: 'block', mt: 0.5, fontSize: 12, color: 'text.secondary' }}>
-                                {f.label}
-                            </Box>
-                        </ButtonBase>
-                    );
-                })}
-            </Box>
-        </Box>
-    );
+/** Le @font-face di un font scaricato, per i campioni e l'anteprima qui nel pannello (file nei media). */
+function useCustomFontCss(kind: 'heading' | 'body', font: FontSummary | null) {
+    const css = descriptorCss(font?.descriptor, API_BASE_URL);
+    useEffect(() => {
+        const id = `pannello-font-${kind}`;
+        let style = document.getElementById(id);
+        if (!css) { style?.remove(); return undefined; }
+        if (!style) {
+            style = document.createElement('style');
+            style.id = id;
+            document.head.appendChild(style);
+        }
+        style.textContent = css;
+        return undefined;
+    }, [kind, css]);
+    useEffect(() => () => document.getElementById(`pannello-font-${kind}`)?.remove(), [kind]);
 }
 
 function ImageField({ label, help, current, file, removed, onFile, onRemove }: {
@@ -107,6 +95,12 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
     const [colors, setColors] = useState<Colors | null>(null);
     const [font, setFont] = useState('sistema');
     const [bodyFont, setBodyFont] = useState('archivo');
+    const [headingCustom, setHeadingCustom] = useState<FontSummary | null>(null);
+    const [bodyCustom, setBodyCustom] = useState<FontSummary | null>(null);
+    useCustomFontCss('heading', headingCustom);
+    useCustomFontCss('body', bodyCustom);
+    const headingFamily = headingCustom?.descriptor?.family ?? headingFontFamily(font);
+    const bodyFamily = bodyCustom?.descriptor?.family ?? bodyFontFamily(bodyFont);
     const preview = usePreviewPopup();
     const [bgFile, setBgFile] = useState<File | null>(null);
     const [ogFile, setOgFile] = useState<File | null>(null);
@@ -128,6 +122,8 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
                 });
                 setFont(t.heading_font);
                 setBodyFont(t.body_font || 'archivo');
+                setHeadingCustom(t.heading_font_custom_info ?? null);
+                setBodyCustom(t.body_font_custom_info ?? null);
             })
             .catch((e) => setError(apiErrorMessage(e, 'Allestimento non caricato.')));
     }, [event.id]);
@@ -140,7 +136,11 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
 
     const save = async (thenPreview = false) => {
         if (!colors || invalid.length) return;
-        const update: ThemeUpdate = { ...colors, heading_font: font, body_font: bodyFont };
+        const update: ThemeUpdate = {
+            ...colors,
+            ...fontFields('heading', font, headingCustom),
+            ...(bodyFonts.length > 0 ? fontFields('body', bodyFont, bodyCustom) : {}),
+        } as ThemeUpdate;
         if (bgFile) update.background_image = bgFile; else if (removeBg) update.remove_background_image = true;
         if (ogFile) update.og_image = ogFile; else if (removeOg) update.remove_og_image = true;
         // Il popup si apre subito (clic dell'utente), altrimenti il browser lo blocca;
@@ -195,10 +195,12 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
                                         />
                                     </Stack>
                                 ))}
-                                <FontPicker id="vetrina-font-titoli" label="Font dei titoli" fonts={fonts} value={font} onChange={setFont}
-                                    family={headingFontFamily} sample="Halloween 2027" sampleSize={20} />
+                                <FontSourcePicker id="vetrina-font-titoli" kind="heading" label="Font dei titoli" fonts={fonts}
+                                    value={font} onChange={setFont} custom={headingCustom} onCustomChange={setHeadingCustom}
+                                    family={headingFontFamily} sample={event.title || 'Halloween 2027'} sampleSize={20} />
                                 {bodyFonts.length > 0 && (
-                                    <FontPicker id="vetrina-font-testo" label="Font del testo" fonts={bodyFonts} value={bodyFont} onChange={setBodyFont}
+                                    <FontSourcePicker id="vetrina-font-testo" kind="body" label="Font del testo" fonts={bodyFonts}
+                                        value={bodyFont} onChange={setBodyFont} custom={bodyCustom} onCustomChange={setBodyCustom}
                                         family={bodyFontFamily} sample="La notte più paurosa è già qui." sampleSize={15} />
                                 )}
                             </Stack>
@@ -210,13 +212,13 @@ export default function ThemeEditor({ event, fonts, bodyFonts, previewHref, onCl
                                     <AnteprimaButtons url={previewHref} label="Sul sito (salvato)" />
                                 </Stack>
                                 {/* Anteprima rapida di colori e font; quella vera è sul sito (?anteprima=) */}
-                                <Box data-testid="theme-preview" sx={{ borderRadius: '10px', p: { xs: 2, md: 3 }, bgcolor: colors.background_color, color: colors.text_color, border: '1px solid', borderColor: 'divider', fontFamily: bodyFontFamily(bodyFont), '& .MuiTypography-root': { fontFamily: 'inherit' }, fontSynthesis: 'none',
+                                <Box data-testid="theme-preview" sx={{ borderRadius: '10px', p: { xs: 2, md: 3 }, bgcolor: colors.background_color, color: colors.text_color, border: '1px solid', borderColor: 'divider', fontFamily: bodyFamily, '& .MuiTypography-root': { fontFamily: 'inherit' }, fontSynthesis: 'none',
                                     // come sul sito: numeri tabellari solo con Archivo (negli altri font allargano gli spazi)
-                                    fontVariantNumeric: bodyFont === 'archivo' ? 'tabular-nums' : 'normal' }}>
+                                    fontVariantNumeric: bodyFont === 'archivo' && !bodyCustom ? 'tabular-nums' : 'normal' }}>
                                     <Typography variant="body2" sx={{ color: colors.accent_color, fontWeight: 700 }}>
                                         domenica 31 ottobre
                                     </Typography>
-                                    <Box data-testid="theme-preview-title" sx={{ fontFamily: headingFontFamily(font), fontSize: 30, lineHeight: 1.1, fontWeight: 700, overflowWrap: 'anywhere' }}>
+                                    <Box data-testid="theme-preview-title" sx={{ fontFamily: headingFamily, fontSize: 30, lineHeight: 1.1, fontWeight: 700, overflowWrap: 'anywhere' }}>
                                         {event.title}
                                     </Box>
                                     <Box sx={{ mt: 1.5, p: 1.5, borderRadius: '10px', bgcolor: colors.surface_color }}>
