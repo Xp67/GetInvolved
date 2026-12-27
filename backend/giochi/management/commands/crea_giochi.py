@@ -1,11 +1,14 @@
-"""Crea (o lascia com'è) la configurazione iniziale dei due giochi del sito.
+"""Crea (o lascia com'è) la configurazione iniziale dei giochi del sito in un evento.
 
-    python manage.py crea_giochi
+    python manage.py crea_giochi              # nell'evento in vetrina
+    python manage.py crea_giochi --evento 7   # in un altro evento
 
-Non sovrascrive un gioco che esiste già: le modifiche fatte dall'admin restano.
+I giochi sono dell'evento: ogni evento ha i suoi, con classifiche e obiettivi propri.
+Non sovrascrive un gioco che nell'evento esiste già: le modifiche fatte dall'admin restano.
+Lo stesso catalogo si usa dal pannello (Gestione evento, sezione Giochi).
 """
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from giochi.models import Gioco
 
@@ -44,11 +47,27 @@ GIOCHI = [
 
 
 class Command(BaseCommand):
-    help = "Crea la configurazione iniziale di Zucco e dell'escape room, se mancano."
+    help = "Crea in un evento (predefinito: quello in vetrina) la configurazione iniziale di Zucco e dell'escape room, se mancano."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--evento", type=int, help="Id dell'evento. Senza: l'evento in vetrina.")
 
     def handle(self, *args, **opzioni):
+        from api.models import Event
+        from giochi.catalogo import crea_nell_evento
+
+        if opzioni.get("evento") is not None:
+            evento = Event.objects.filter(pk=opzioni["evento"]).first()
+            if evento is None:
+                raise CommandError(f"Nessun evento con id {opzioni['evento']}.")
+        else:
+            from vetrina.services import showcase_event
+
+            evento = showcase_event()
+            if evento is None:
+                raise CommandError("Nessun evento in vetrina: indica l'evento con --evento <id>.")
+
+        self.stdout.write(f"Evento: {evento} (id {evento.pk})")
         for dati in GIOCHI:
-            dati = dict(dati)
-            slug = dati.pop("slug")
-            _, creato = Gioco.objects.get_or_create(slug=slug, defaults=dati)
-            self.stdout.write(f"{slug}: {'creato' if creato else 'già presente, lasciato com è'}")
+            _, creato = crea_nell_evento(evento, dati["slug"])
+            self.stdout.write(f"{dati['slug']}: {'creato' if creato else 'già presente, lasciato com è'}")

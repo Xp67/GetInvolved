@@ -21,6 +21,8 @@ Un solo container, una sola origine (`Dockerfile`, `docker-entrypoint.sh`):
 | `/api/` | API Django REST | Django |
 | `/api/biglietteria/` | biglietteria: acquisto, ordini, scanner, rimborsi ([`API_BIGLIETTERIA.md`](API_BIGLIETTERIA.md)) | Django |
 | `/api/v1/payments/internal/payment-update/` | esiti dei pagamenti dal broker ELEFIX (token + firma HMAC) | Django |
+| `/api/auth/account-link/`, `/api/auth/setup-account/`, `/api/auth/password-reset/`, `/api/auth/password-reset/confirm/` | link monouso: primo accesso del proprietario e password dimenticata (`api/account_views.py`) | Django |
+| `/api/v1/users/onboarding/status/` | riconciliazione dell'onboarding per ELEFIX (guida §10.4, header `X-Elefix-Auth-Token`) | Django |
 | `/api/vetrina/` | evento in vetrina e tema per la home ([`VETRINA.md`](VETRINA.md)) | Django |
 | `/api/giochi/` | giochi, classifiche, obiettivo di comunità ([`API_GIOCHI.md`](API_GIOCHI.md)) | Django |
 | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` | programma PR ([`PROGRAMMA_PR.md`](PROGRAMMA_PR.md)) | Django |
@@ -121,12 +123,12 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | GA4 | raccolta sul sito **non** caricata: serve prima un banner cookie (Garante privacy). Il pannello può leggere la dashboard aggregata di ELEFIX da `GET /api/elefix/analytics/` (solo staff, `backend/elefix_analytics.py`, guida §7.5) | `{"available": false, "reason": …}` |
 | Staging: email | ogni email di Django passa da `backend/staging_email.py` con `ELEFIX_ENVIRONMENT=staging`: solo `STAGING_EMAIL_ALLOWLIST` e `@example.test` (guida §36.4) | — |
 | Staging: copia dei dati | hook `anonymize` = `python manage.py elefix_anonymize` (guida §36.5), vedi sotto | senza hook ELEFIX non copia |
-| Onboarding magic-link | **non** implementato: hook `issue_magic_link: ""` | primo admin creato a mano |
+| Onboarding magic-link | hook `issue_magic_link` = `python manage.py issue_magic_link`, pagina `/setup-account`, callback e riconciliazione (guida §10), vedi "La prima volta" | `createsuperuser` a mano |
 | Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
 | Google Maps | add-on ELEFIX `google_maps`, autocomplete degli indirizzi nel pannello (`backend/luoghi/`, env `GOOGLE_MAPS_*` del layer core), vedi sotto | campo indirizzo di testo semplice, senza suggerimenti né coordinate |
 
 Audit completo funzione per funzione, con ciò che resta da decidere (login
-Google, magic-link, reset password, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
+Google, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
 
 Regola ELEFIX "fallback obbligatorio senza add-on": ogni funzione legata a un
 add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
@@ -149,7 +151,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `DJANGO_ENV=prod` | rende obbligatoria `SECRET_KEY` |
 | `SECRET_KEY` | chiave Django |
 | `DEBUG` | `0` in produzione (se manca: spento) |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato (senza `DB_NAME`: SQLite) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Postgres dedicato. Obbligatorie con `DJANGO_ENV=prod` (senza `DB_NAME` il container non parte); in sviluppo senza `DB_NAME` si usa SQLite |
 | `CACHE_URL` | cache Redis di Django, condivisa dai worker gunicorn: ci contano i limiti di richieste di DRF (giochi). Obbligatoria con `DJANGO_ENV=prod` (senza, il container non parte) |
 | `ALLOWED_HOSTS` | subdominio ELEFIX, dominio personalizzato, `localhost`, `127.0.0.1` |
 | `CORS_ALLOWED_ORIGINS` | URL dell'istanza (stessa origine: CORS resta chiuso) |
@@ -360,8 +362,16 @@ solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
 - Mittente di default: `DEFAULT_FROM_EMAIL`, altrimenti
   `ELEFIX_EMAIL_FROM_DEFAULT`.
 - Con `ELEFIX_ENVIRONMENT=staging` le email vanno mandate solo a indirizzi di
-  prova (guida §36.4): la coda della biglietteria manda solo a
-  `STAGING_EMAIL_ALLOWLIST`; le altre email di Django (reset password) no.
+  prova (guida §36.4): la coda manda solo a `STAGING_EMAIL_ALLOWLIST` e
+  `@example.test`, e così il filtro davanti a ogni altra email di Django.
+- **Password dimenticata**: `POST /api/auth/password-reset/` mette in coda una
+  riga `OutboxEmail` di tipo `password_reset` (solo se l'account esiste e
+  è attivo; la risposta è sempre la stessa). Il link
+  `{FRONTEND_URL}/reimposta-password?token=…` nasce all'invio, dura
+  `PASSWORD_RESET_MINUTES` (60) e vale una volta; l'email va sempre come
+  `category: account`, qualunque sia `BIGLIETTERIA_EMAIL_CATEGORY`. Cambiata la
+  password, i JWT emessi prima non valgono più (`backend/auth_tokens.py`).
+  Limiti: `AUTH_RATE_RESET_IP` (10/ora) e `AUTH_RATE_RESET_EMAIL` (3/ora).
 
 ## Staging: anonimizzazione dei dati
 
@@ -474,12 +484,37 @@ Finché il dominio è `pending`, `SITE_URL` resta il subdominio ELEFIX.
 3. `extra_env` dell'istanza: `SITE_NAME`, `SITE_DESCRIPTION`,
    `SITE_OG_IMAGE`, eventuale `SENTRY_DSN`; poi **Ricrea container**.
 4. Attesa del provisioning: build, DB, Redis, app, healthcheck, migrate.
-5. Primo amministratore (il magic-link non c'è ancora), dal terminale
-   dell'istanza nel portale o sul server:
+5. **Primo amministratore: lo fa ELEFIX col magic-link** (guida §10).
+   Finito il provisioning, ELEFIX genera un token ed esegue nel container
+
+   ```sh
+   python manage.py issue_magic_link --email <owner_email> --token <token> --days 7
+   ```
+
+   Il comando crea l'account del proprietario (o ritrova quello con la stessa
+   email) col ruolo **Super Admin** (più `is_staff`/`is_superuser`, per
+   `/admin/`), senza password; salva lo sha256 del token con la scadenza e
+   chiude i link precedenti per la stessa email. Stampa una riga, senza token:
+
+   ```
+   issue_magic_link ok: email=owner@example.com account=creato scade=2027-01-03T12:00:00Z
+   ```
+
+   ELEFIX guarda solo il codice d'uscita (diverso da 0 = errore, con l'output
+   nell'onboarding dell'istanza) e manda al proprietario l'email con
+   `https://<dominio>/setup-account?token=<token>`. Lì il proprietario sceglie
+   la password (stessi controlli di `AUTH_PASSWORD_VALIDATORS`), entra subito e
+   arriva su `/gestione/`; l'istanza chiama
+   `POST {ELEFIX_BASE_URL}/api/v1/instances/onboarding-callback/`. Se la
+   chiamata si perde, ELEFIX ogni 10 minuti chiede
+   `GET /api/v1/users/onboarding/status/?email=` (vero quando il proprietario ha
+   una password ed è Super Admin). Link scaduto o perso: **Reinvia** l'invito
+   dal portale ELEFIX (un nuovo link chiude il precedente); se il proprietario
+   ha già una password, usa "Password dimenticata?" su `/login`.
+   Senza ELEFIX (sviluppo, istanza esterna) il primo admin resta a mano:
    ```sh
    docker exec -it inst_<slug>_app python manage.py createsuperuser
    ```
-   L'utente entra su `/gestione/login` e su `/admin/`.
 6. **Ruolo Base**: chi si registra sul sito riceve il ruolo `Base`, che di
    default ha `events.create` (GetInvolved nasce multi-organizzatore). Su
    busthorror.com un cliente qualsiasi potrebbe creare e pubblicare eventi

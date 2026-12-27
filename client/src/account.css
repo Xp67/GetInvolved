@@ -135,6 +135,13 @@ textarea.acc-field__input { min-height: 96px; resize: vertical; }
 }
 .acc-auth__switch a[aria-current="page"] { background: var(--a-primary); color: var(--a-on-primary); }
 @media (min-width: 768px) { .acc-auth { padding-top: var(--s-10); } }
+/* link monouso (primo accesso, nuova password): niente scelta Accedi / Crea */
+.acc-auth__box--solo .acc-lead { margin-bottom: var(--s-6); }
+/* "Password dimenticata?" sotto il campo password, a destra, bersaglio da 44px */
+.acc-auth__forgot { display: flex; justify-content: flex-end; margin-top: var(--s-1); }
+.acc-auth__forgot a { min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-14); }
+.acc-auth__after { margin-top: var(--s-6); text-align: center; }
+.acc-auth__after a { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* profilo: tab scorrevoli sul telefono, colonna da tablet in su */
 .acc-profile { display: block; }

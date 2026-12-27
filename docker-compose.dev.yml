@@ -1,0 +1,111 @@
+# docker-compose.dev.yml: istanza locale ELEFIX (guida ELEFIX §33.5).
+#
+# Lanciato da ELEFIX Desktop ("Esegui in locale") come
+#   docker compose -p elefix-<slug> -f docker-compose.dev.yml --env-file .env.elefix up -d --build
+# A mano si fa lo stesso, con .env.elefix scaricato dalla pagina dell'istanza
+# locale nel pannello ELEFIX (è nel .gitignore: contiene il token dell'istanza).
+#
+# Come in produzione c'è un solo ingresso, la porta del sito:
+#   http://localhost:${PORT}/            sito (Vite, ricarica a caldo)
+#   http://localhost:${PORT}/gestione/   pannello (Vite, tramite il proxy del sito)
+#   http://localhost:${PORT}/api/...     Django (tramite il proxy del sito)
+# Django risponde anche direttamente su http://localhost:${BACKEND_PORT}/.
+#
+# Il database è un Postgres di questo compose: niente dati condivisi con ELEFIX.
+# Il primo amministratore:
+#   docker compose -p elefix-<slug> -f docker-compose.dev.yml exec backend python manage.py createsuperuser
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile.dev
+  env_file:
+    - path: .env.elefix          # contratto ELEFIX: token, broker, add-on
+      required: false            # ps, down e logs anche senza il file
+  environment: &backend-env
+    DJANGO_ENV: dev
+    DEBUG: "1"
+    SECRET_KEY: dev-only-not-secret
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_NAME: getinvolved
+    DB_USER: getinvolved
+    DB_PASSWORD: getinvolved
+    # Il proxy del sito chiama Django per nome di servizio.
+    ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  volumes:
+    - ./backend:/app/backend     # bind mount: StatReloader di Django va già a polling
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: getinvolved
+      POSTGRES_USER: getinvolved
+      POSTGRES_PASSWORD: getinvolved
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U getinvolved -d getinvolved"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    <<: *backend
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "${BACKEND_PORT}:8000"
+
+  # Job pianificati (coda email dei biglietti, scadenza ordini...), come il
+  # processo a parte dell'entrypoint di produzione.
+  scheduler:
+    <<: *backend
+    command: python manage.py run_scheduler
+    depends_on:
+      backend:
+        condition: service_started
+
+  admin:
+    image: node:22-alpine
+    working_dir: /repo/admin
+    command: sh -c "npm install --no-audit --no-fund && npx vite --host 0.0.0.0 --port 3000 --strictPort"
+    environment:
+      VITE_API_URL: ""              # API sulla stessa origine, come in produzione
+      VITE_CLIENT_URL: ""
+      VITE_ADMIN_URL: /gestione/
+      VITE_HMR_CLIENT_PORT: ${PORT}
+      VITE_USE_POLLING: "1"         # bind mount su Windows/macOS
+    volumes:
+      - ./admin:/repo/admin
+      - ./shared:/repo/shared
+      - admin_node_modules:/repo/admin/node_modules
+
+  client:
+    image: node:22-alpine
+    working_dir: /repo/client
+    command: sh -c "npm install --no-audit --no-fund && npx vite --host 0.0.0.0 --port ${PORT} --strictPort"
+    environment:
+      VITE_API_URL: ""
+      VITE_CLIENT_URL: ""
+      VITE_ADMIN_URL: /gestione/
+      VITE_USE_POLLING: "1"
+      BACKEND_INTERNAL_URL: http://backend:8000   # NON 127.0.0.1: è un altro container
+      DEV_PROXY_BACKEND: http://backend:8000
+      DEV_PROXY_PANEL: http://admin:3000
+    volumes:
+      - ./client:/repo/client
+      - ./shared:/repo/shared
+      - client_node_modules:/repo/client/node_modules
+    ports:
+      - "${PORT}:${PORT}"
+    depends_on:
+      - backend
+      - admin
+
+volumes:
+  pgdata:
+  admin_node_modules:
+  client_node_modules:

@@ -44,6 +44,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'site.about_manage'
         ],
         // --- fine chi siamo ---
+        // --- giochi (gestione evento, sezione Giochi) ---
+        giochi: [
+            'games.manage'
+        ],
+        // --- fine giochi ---
         // --- programma PR ---
         pr: [
             'pr.manage'

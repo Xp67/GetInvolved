@@ -6,11 +6,12 @@ from .models import Gioco, ObiettivoComunita, Partita, ProfiloGiocatore, Puntegg
 
 @admin.register(Gioco)
 class GiocoAdmin(admin.ModelAdmin):
-    list_display = ["nome", "slug", "attivo", "modalita_classifica", "punteggio_max", "durata_min_s", "verificatore"]
-    list_filter = ["attivo", "modalita_classifica"]
+    list_display = ["nome", "slug", "evento", "attivo", "modalita_classifica", "punteggio_max", "durata_min_s", "verificatore"]
+    list_filter = ["evento", "attivo", "modalita_classifica"]
+    list_select_related = ["evento"]
     prepopulated_fields = {"slug": ["nome"]}
     fieldsets = [
-        (None, {"fields": ["nome", "slug", "attivo", "modalita_classifica"]}),
+        (None, {"fields": ["evento", "nome", "slug", "attivo", "modalita_classifica"]}),
         ("Limiti della partita", {"fields": ["punteggio_min", "punteggio_max", "durata_min_s", "durata_max_s", "caramelle_max_partita", "peso_caramella"]}),
         ("Limiti per utente", {"fields": ["partite_max_minuto", "partite_max_giorno"]}),
         ("Controlli specifici", {"fields": ["versione_regole", "verificatore"]}),
@@ -54,7 +55,7 @@ def ripristina(modeladmin, request, queryset):
 @admin.register(Partita)
 class PartitaAdmin(admin.ModelAdmin):
     list_display = ["id", "gioco", "utente", "stato", "punteggio", "caramelle", "durata_misurata_s", "verificata", "iniziata_il", "ip"]
-    list_filter = ["gioco", "stato", "verificata"]
+    list_filter = ["gioco__evento", "gioco", "stato", "verificata"]
     search_fields = ["utente__email", "utente__profilo_giochi__nickname", "ip"]
     date_hierarchy = "iniziata_il"
     actions = [annulla, ripristina]
@@ -84,7 +85,7 @@ def ricalcola(modeladmin, request, queryset):
 @admin.register(PunteggioMigliore)
 class PunteggioMiglioreAdmin(admin.ModelAdmin):
     list_display = ["gioco", "utente", "nickname", "punteggio", "ottenuto_il"]
-    list_filter = ["gioco"]
+    list_filter = ["gioco__evento", "gioco"]
     search_fields = ["utente__email", "utente__profilo_giochi__nickname"]
     ordering = ["gioco", "-punteggio", "ottenuto_il"]
     readonly_fields = ["gioco", "utente", "punteggio", "partita", "ottenuto_il"]
@@ -106,8 +107,8 @@ class TraguardoInline(admin.TabularInline):
 
 @admin.register(ObiettivoComunita)
 class ObiettivoAdmin(admin.ModelAdmin):
-    list_display = ["titolo", "gioco", "metrica", "soglia", "avanzamento", "inizio", "fine", "attivo"]
-    list_filter = ["attivo", "metrica", "gioco"]
+    list_display = ["titolo", "evento", "gioco", "metrica", "soglia", "avanzamento", "inizio", "fine", "attivo"]
+    list_filter = ["evento", "attivo", "metrica", "gioco"]
     inlines = [TraguardoInline]
 
     @admin.display(description="Valore attuale")

@@ -351,7 +351,21 @@ export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}
             </div>
         );
     }
-    const { obiettivi, giochi, loggato, nickname } = stato.dati;
+    const { evento, obiettivi, giochi, loggato, nickname } = stato.dati;
+    if (evento === null) {
+        return (
+            <div className="gch-pagina">
+                <Apertura contesto={CONTESTO} titolo="Giochi" />
+                <div className="gch-in">
+                    <div className="gch-vuota gch-nessun-evento" role="status">
+                        <h2 className="gch-h3">Nessuna festa in programma, per ora</h2>
+                        <p className="gch-muted">I giochi e le classifiche sono di ogni festa: tornano, da zero, con la prossima.</p>
+                        <Link className="gch-btn gch-btn--ghost" to="/chi-siamo">Scopri chi siamo</Link>
+                    </div>
+                </div>
+            </div>
+        );
+    }
     const [principale, ...altri] = obiettivi;
     const conClassifica = giochi.filter((g) => g.stato === 'giocabile' && g.attivoSulServer);
     return (
@@ -379,6 +393,7 @@ export default function GiochiView({ stato, loginHref, registerHref, ambiti = {}
                         {conClassifica.length > 0 && (
                             <section className="gch-sezione" aria-labelledby="gch-classifiche">
                                 <h2 id="gch-classifiche" className="gch-h2">{conClassifica.length === 1 ? 'Classifica' : 'Classifiche'}</h2>
+                                {evento && <p className="gch-muted gch-small">Le classifiche di {evento.titolo}: ogni festa riparte da zero.</p>}
                                 <div className="gch-classifiche">
                                     {conClassifica.map((g) => (
                                         <ClassificaView key={g.slug} g={g} ambito={ambiti[g.slug] ?? 'generale'} cAmici={amici[g.slug]}

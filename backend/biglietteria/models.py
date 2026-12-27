@@ -194,9 +194,12 @@ class OutboxEmail(models.Model):
     sent later by `manage.py send_outbox`."""
     KIND_ORDER_TICKETS = 'order_tickets'
     KIND_ORDER_NO_CAPACITY = 'order_no_capacity'
+    # Reset della password (api/account_tokens.py): il link si crea all'invio.
+    KIND_PASSWORD_RESET = 'password_reset'
     KIND_CHOICES = [
         (KIND_ORDER_TICKETS, 'Biglietti dell\'ordine'),
         (KIND_ORDER_NO_CAPACITY, 'Pagamento arrivato a posti esauriti'),
+        (KIND_PASSWORD_RESET, 'Reimpostazione della password'),
     ]
     STATUS_PENDING = 'pending'
     STATUS_SENDING = 'sending'

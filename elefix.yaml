@@ -41,11 +41,10 @@ resources:
 hooks:
   # WORKDIR del container = /app/backend, dove sta manage.py.
   migrate: "python manage.py migrate --noinput"
-  # TODO: onboarding magic-link (guida §10) non ancora implementato:
-  # management command `issue_magic_link`, pagina /setup-account e callback
-  # verso ELEFIX. Finché manca, ELEFIX salta l'invio e il primo admin si crea
-  # a mano (docs/ELEFIX.md, "La prima volta").
-  issue_magic_link: ""
+  # Onboarding magic-link (guida §10): ELEFIX appende --email --token --days.
+  # Crea il proprietario Super Admin e il link per /setup-account
+  # (api/management/commands/issue_magic_link.py, docs/ELEFIX.md "La prima volta").
+  issue_magic_link: "python manage.py issue_magic_link"
   # Copia dei dati della produzione sullo staging (guida §36.5): anonimizza
   # utenti, ordini, PR, giochi; se fallisce ELEFIX svuota lo staging.
   anonymize: "python manage.py elefix_anonymize"

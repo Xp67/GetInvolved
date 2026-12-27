@@ -365,7 +365,8 @@ class ProductionSettingsTests(TestCase):
 
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("DJANGO_", "CACHE_", "DB_"))}
-        env.update({"DJANGO_ENV": "prod", "SECRET_KEY": "x" * 50, "DEBUG": "0"}, **extra_env)
+        env.update({"DJANGO_ENV": "prod", "SECRET_KEY": "x" * 50, "DEBUG": "0", "DB_NAME": "x",
+                    "DB_USER": "x", "DB_PASSWORD": "x", "DB_HOST": "inst_x_db"}, **extra_env)
         code = (
             "import json, django; from django.conf import settings; "
             "print(json.dumps([settings.CACHES['default']['BACKEND'], "

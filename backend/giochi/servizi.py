@@ -159,8 +159,11 @@ def valore_obiettivo(obiettivo):
     partite = Partita.objects.filter(
         stato=Partita.VALIDA, terminata_il__gte=obiettivo.inizio, terminata_il__lt=obiettivo.fine
     )
+    # Un obiettivo conta le partite del suo gioco o, se è globale, di tutti i giochi del suo evento.
     if obiettivo.gioco_id:
         partite = partite.filter(gioco_id=obiettivo.gioco_id)
+    else:
+        partite = partite.filter(gioco__evento_id=obiettivo.evento_id)
 
     if obiettivo.metrica == ObiettivoComunita.PARTITE:
         return partite.count()
@@ -174,6 +177,10 @@ def valore_obiettivo(obiettivo):
     versamenti = Versamento.objects.filter(creato_il__gte=obiettivo.inizio, creato_il__lt=obiettivo.fine)
     if obiettivo.gioco_id:
         versamenti = versamenti.filter(gioco_id=obiettivo.gioco_id)
+    else:
+        # Quelli di un gioco seguono l'evento del gioco; quelli senza gioco (premi manuali)
+        # contano negli obiettivi globali del loro periodo, come prima.
+        versamenti = versamenti.filter(Q(gioco__isnull=True) | Q(gioco__evento_id=obiettivo.evento_id))
     return dalle_partite + (versamenti.aggregate(t=Sum("caramelle"))["t"] or 0)
 
 

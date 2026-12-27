@@ -45,6 +45,10 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Ogni token porta l'impronta della password: cambiandola (reset, primo
+    # accesso) i token già emessi non valgono più. Il refresh lo controlla in
+    # backend/auth_tokens.py.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 
@@ -299,7 +303,14 @@ AUTH_RATES = {
     "login_target": os.getenv("AUTH_RATE_LOGIN_TARGET") or "10/min",
     "register_ip": os.getenv("AUTH_RATE_REGISTER_IP") or "20/hour",
     "refresh_ip": os.getenv("AUTH_RATE_REFRESH_IP") or "120/min",
+    # "Password dimenticata?" e link monouso (api/account_views.py)
+    "reset_ip": os.getenv("AUTH_RATE_RESET_IP") or "10/hour",
+    "reset_email": os.getenv("AUTH_RATE_RESET_EMAIL") or "3/hour",
+    "account_token_ip": os.getenv("AUTH_RATE_ACCOUNT_TOKEN_IP") or "30/min",
+    "account_token_target": os.getenv("AUTH_RATE_ACCOUNT_TOKEN_TARGET") or "10/min",
 }
+# Validità del link "Password dimenticata?" (quello di ELEFIX la decide ELEFIX, --days).
+PASSWORD_RESET_MINUTES = int(os.getenv("PASSWORD_RESET_MINUTES") or "60")
 SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
 CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)
@@ -313,6 +324,11 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Il pannello mostra l'anteprima della pagina evento in un iframe della stessa origine.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 
+# Contratto ELEFIX: in un'istanza il database è sempre il Postgres dedicato
+# (DB_* nel layer core). Senza DB_NAME si finirebbe su un SQLite dentro il
+# layer effimero del container, perso al primo recreate: meglio non partire.
+if IS_PRODUCTION and not DB_NAME:
+    raise ImproperlyConfigured("DB_NAME (Postgres) è obbligatoria in produzione (DJANGO_ENV=prod).")
 if DB_NAME:
     DATABASES["default"]["PORT"] = DB_PORT or "5432"
     DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE") or "60")
@@ -382,6 +398,7 @@ APP_VERSION = os.getenv("APP_VERSION") or "dev"
 WIDGET_SRC = os.getenv("WIDGET_SRC", "")
 WIDGET_ENDPOINT = os.getenv("WIDGET_ENDPOINT", "")
 WIDGET_TOKEN = os.getenv("WIDGET_TOKEN", "")
+WIDGET_PROJECT = os.getenv("WIDGET_PROJECT", "")  # solo per i log
 STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
 
 # Email: broker ELEFIX se disponibile, altrimenti SMTP se configurato,
@@ -402,11 +419,20 @@ elif EMAIL_HOST:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-DEFAULT_FROM_EMAIL = (
-    os.getenv("DEFAULT_FROM_EMAIL")
-    or os.getenv("ELEFIX_EMAIL_FROM_DEFAULT")
-    or f"{SITE_NAME} <noreply@localhost>"
-)
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or ""
+if not DEFAULT_FROM_EMAIL:
+    # Guida ELEFIX §22.9: il nome del mittente è il brand del sito, mai
+    # "ELEFIX". ELEFIX_EMAIL_FROM_DEFAULT è "ELEFIX <no-reply@...>": se ne tiene
+    # l'indirizzo (dominio verificato) e il nome diventa SITE_NAME (che ripiega
+    # su ELEFIX_INSTANCE_DISPLAY_NAME).
+    # Niente formataddr: con lettere accentate codificherebbe il nome in
+    # =?utf-8?...?=, e il broker lo riceverebbe così. Django lo codifica da sé
+    # quando spedisce via SMTP.
+    from email.utils import parseaddr  # noqa: E402
+
+    _from_addr = parseaddr(os.getenv("ELEFIX_EMAIL_FROM_DEFAULT") or "")[1] or "noreply@localhost"
+    _from_name = SITE_NAME.replace("\\", "").replace('"', "'")
+    DEFAULT_FROM_EMAIL = f'"{_from_name}" <{_from_addr}>'
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # Job pianificati: in produzione girano in un processo a parte

@@ -49,6 +49,10 @@ class Perms:
     SITE_ABOUT_MANAGE = 'site.about_manage'
     # --- fine Sito ---
 
+    # --- Giochi (app giochi): giochi e obiettivi di comunità di un evento ---
+    GAMES_MANAGE = 'games.manage'
+    # --- fine Giochi ---
+
 
 # Seed data used by the RBAC migration.
 # Each entry: (category_name, [(display_name, codename), ...])
@@ -97,6 +101,11 @@ PERMISSION_SEED = [
         ('Chi siamo: intro e tappe della storia', Perms.SITE_ABOUT_MANAGE),
     ]),
     # --- fine Sito ---
+    # --- Giochi: giochi dell'evento e obiettivi di comunità. Solo Super Admin. ---
+    ('Giochi', [
+        ('Giochi e obiettivi di comunità dell\'evento', Perms.GAMES_MANAGE),
+    ]),
+    # --- fine Giochi ---
 ]
 
 # Permissions assigned to the 'Base' role by default.

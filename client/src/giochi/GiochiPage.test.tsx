@@ -42,6 +42,7 @@ function finto(risposte: Record<string, unknown>, errori: string[] = []) {
 }
 
 const base = (over: Record<string, unknown> = {}) => ({
+    '/api/giochi/evento/': { evento: { id: 7, titolo: 'Busthorror', data: '2027-10-31' } },
     '/api/giochi/': [{ slug: 'zucco', nome: 'La fuga di Zucco', attivo: true, modalita_classifica: 'migliore' }],
     '/api/giochi/obiettivi/': [cesto],
     '/api/giochi/zucco/classifica/': classifica(),
@@ -153,6 +154,29 @@ describe('pagina /giochi', () => {
         expect(html).toContain('Classifica non ancora aperta.');
         expect(html).not.toContain('Classifiche');
         expect(chiamate.some((c) => c.includes('/classifica/'))).toBe(false);
+    });
+
+    it("le classifiche sono dell'evento in vetrina", async () => {
+        const { html, dati } = await pagina(false);
+        expect(dati.evento?.titolo).toBe('Busthorror');
+        expect(html).toContain('Le classifiche di Busthorror: ogni festa riparte da zero.');
+    });
+
+    it('senza evento in vetrina: stato vuoto, nessun gioco né classifica chiesti', async () => {
+        const { html, chiamate, dati } = await pagina(true, base({ '/api/giochi/evento/': { evento: null } }));
+        expect(dati.evento).toBeNull();
+        expect(chiamate).toEqual(['/api/giochi/evento/']);
+        expect(html).toContain('Nessuna festa in programma, per ora');
+        expect(html).toContain('href="/chi-siamo"');
+        expect(html).not.toContain('href="/giochi/zucco"');
+        expect(html).not.toContain('Scegli il tuo nickname');
+    });
+
+    it("evento che non risponde: la pagina si carica lo stesso", async () => {
+        const { html, dati } = await pagina(false, base(), ['/api/giochi/evento/']);
+        expect(dati.evento).toBeUndefined();
+        expect(html).toContain('href="/giochi/zucco"');
+        expect(html).not.toContain('Le classifiche di');
     });
 
     it('caricamento ed errore', () => {

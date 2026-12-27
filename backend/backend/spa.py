@@ -32,7 +32,10 @@ MONTHS_IT = [
     "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
     "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
 ]
-NOINDEX_PREFIXES = ("/login", "/register", "/profile", "/onboarding", "/logout")
+NOINDEX_PREFIXES = (
+    "/login", "/register", "/profile", "/onboarding", "/logout",
+    "/setup-account", "/password-dimenticata", "/reimposta-password",
+)
 EVENT_RE = re.compile(r"^/event/(\d+)/?$")
 GAMES_RE = re.compile(r"^/giochi(?:/.*)?$")
 
@@ -264,6 +267,11 @@ def widget_tag() -> str:
             )
             _widget_warned = True
         return ""
+    if not _widget_warned:
+        # Una riga per processo anche nel caso buono (guida §6.5): "non lo
+        # vedo" con questa riga nei log vuol dire guardare la console del browser.
+        log.info("Widget ELEFIX attivo nel pannello (src=%s, progetto=%s)", src, settings.WIDGET_PROJECT or "-")
+        _widget_warned = True
     attrs = [
         f'src="{escape(src)}"',
         "defer",

@@ -9,12 +9,24 @@ App Django `backend/giochi/`. Serve i giochi da browser di busthorror.com (La fu
 
 Specifiche: `14_Giochi_e_Community/README.md` del progetto Halloween 2027.
 
+## I giochi sono dell'evento
+
+Il sito è di un evento alla volta, e i giochi seguono l'evento: ogni `Gioco` ha il suo `evento` e lo slug è unico **dentro l'evento** (ogni festa ha il suo `zucco`). Partite, punteggi, versamenti e quindi classifiche (generale e amici) sono del gioco, cioè dell'evento; anche gli obiettivi di comunità hanno l'evento, e un obiettivo senza gioco conta **tutti i giochi del suo evento**. Un evento nuovo parte con giochi nuovi, classifiche vuote e cesto vuoto; quelli vecchi tengono la loro storia. Il profilo (nickname) resta dell'utente, uguale in tutti gli eventi.
+
+- Le API pubbliche lavorano nell'**evento in vetrina** (`vetrina.services.showcase_event`: pubblicato o concluso). Senza evento in vetrina elenco e obiettivi sono liste vuote, classifica e avvio partita danno `404 nessun_evento`.
+- Lo **staff** (`is_staff_member`) può aggiungere `?evento=<id>` alle letture (elenco, evento, classifica, obiettivi) per vedere un altro evento, per esempio nelle anteprime del pannello. Per gli altri il parametro non conta. Le partite si aprono solo nell'evento in vetrina.
+- Una partita aperta resta del suo gioco: se la vetrina cambia mentre si gioca, il risultato va comunque nella classifica dell'evento in cui è iniziata.
+- I giochi si aggiungono all'evento dal pannello (Gestione evento, sezione **Giochi**, permesso `games.manage`) o con `crea_giochi`. Il catalogo è `GIOCHI` di `giochi/management/commands/crea_giochi.py` (configurazione iniziale) più `giochi/catalogo.py` (descrizioni, giocabile o in arrivo); il sito ha le schede in `client/src/giochi/catalogo.ts` e i file in `client/public/giochi/<slug>/`.
+- Migrazione (giochi 0002-0004): i giochi e gli obiettivi creati prima vanno all'evento in vetrina; se non c'è, all'evento più recente (data della festa più recente, poi l'ultimo creato); se non esiste nessun evento restano senza evento e non compaiono sul sito finché un admin non li assegna dall'admin Django.
+- I versamenti senza gioco (premi manuali) contano negli obiettivi globali di qualunque evento il cui periodo li comprende: per legarli a un evento solo, dagli un gioco di quell'evento.
+
 ## Avvio
 
 ```sh
 cd backend
 python manage.py migrate
-python manage.py crea_giochi      # crea "zucco" e "escape-room" (spento) se mancano
+python manage.py crea_giochi      # nell'evento in vetrina crea "zucco" e "escape-room" (spento) se mancano
+python manage.py crea_giochi --evento 7   # nello stesso modo, in un altro evento
 python manage.py test giochi      # con Node nel PATH rigioca anche partite vere di Zucco
 node giochi/tests/js/sdk.test.mjs # prova del client JavaScript
 node giochi/verificatori/zucco/aggiorna.mjs --controlla  # copia delle regole di Zucco integra
@@ -37,12 +49,16 @@ Prefisso: `/api/giochi/`. Tutte le risposte sono JSON. Gli errori hanno la forma
 
 ### `GET /api/giochi/`
 
-I giochi attivi.
+I giochi attivi dell'evento in vetrina (lista vuota senza evento).
 
 ```json
 [{"slug": "zucco", "nome": "La fuga di Zucco", "attivo": true, "modalita_classifica": "migliore",
   "punteggio_min": 0, "punteggio_max": 400000, "durata_min_s": 3, "durata_max_s": 1800}]
 ```
+
+### `GET /api/giochi/evento/`
+
+L'evento di cui il sito mostra giochi e classifiche: `{"evento": {"id": 7, "titolo": "Busthorror", "data": "2027-10-31"}}`, oppure `{"evento": null}` se non c'è un evento in vetrina (la pagina `/giochi` mostra allora uno stato vuoto).
 
 ### `GET /api/giochi/profilo/` · `PUT /api/giochi/profilo/`
 
@@ -68,7 +84,8 @@ Corpo vuoto. Risposta `201`:
 | Errore | Quando |
 |---|---|
 | `401` | Senza accesso |
-| `404` | Gioco inesistente o spento |
+| `404 nessun_evento` | Nessun evento in vetrina |
+| `404 gioco_inesistente` | L'evento in vetrina non ha questo gioco, o è spento |
 | `409 nickname_mancante` | L'utente non ha ancora un nickname |
 | `429 troppe_partite` | Oltre `partite_max_minuto` o `partite_max_giorno` del gioco (contati sul database), o oltre `PARTITE_MAX_IP_GIORNO` dallo stesso IP |
 | `429` | Oltre i limiti di richieste `avvio_utente` / `avvio_ip` |
@@ -135,12 +152,13 @@ Risposta `200`:
 - `partecipanti`: quanti sono in questa classifica (con `ambito=amici`, fra te e i tuoi amici). `altri`: ci sono posizioni dopo questa pagina.
 - `tua` c'è solo con l'accesso e se l'utente è in classifica, anche fuori dalla pagina chiesta: il sito lo usa per "Vai alla mia posizione" (carica la pagina con `offset` intorno a `tua.posizione`).
 - Le partite annullate e gli utenti con `escluso_classifiche` non compaiono.
+- `evento`: l'evento della classifica (`id`, `titolo`, `data`). La classifica è quella del gioco nell'evento in vetrina: `404 nessun_evento` senza evento, `404 gioco_inesistente` se l'evento non ha il gioco.
 
 **Sul sito.** `/giochi` mostra per ogni gioco le prime 10 posizioni con le schede **Generale** e **Amici** (la seconda si carica alla prima apertura; da sloggato invita ad accedere) e il link alla **classifica completa** `/giochi/<slug>/classifica` (`?ambito=amici` per la scheda Amici, `client/src/giochi/ClassificaPage.tsx`): 50 posizioni per pagina con "Carica altri", la propria posizione evidenziata, una barra in fondo con "Vai alla mia posizione" e "Carica i precedenti" per risalire. È una pagina e non un dialog: sul telefono è già a tutto schermo, ha un indirizzo da condividere e il tasto Indietro funziona.
 
 ### `GET /api/giochi/obiettivi/?gioco=zucco`
 
-Gli obiettivi attivi; con `gioco`, quelli del gioco più quelli globali.
+Gli obiettivi attivi dell'evento in vetrina (lista vuota senza evento); con `gioco`, quelli del gioco più quelli globali dell'evento.
 
 ```json
 [{"id": 1, "titolo": "Il cesto della comunità", "descrizione": "", "gioco": null, "metrica": "caramelle",
@@ -150,7 +168,7 @@ Gli obiettivi attivi; con `gioco`, quelli del gioco più quelli globali.
   "inizio": "2027-09-01T00:00:00Z", "fine": "2027-10-31T22:00:00Z", "fase": "in_corso"}]
 ```
 
-Metriche, contate sulle partite **valide** finite nel periodo dell'obiettivo (e del suo gioco, se ne ha uno):
+Metriche, contate sulle partite **valide** finite nel periodo dell'obiettivo, del suo gioco se ne ha uno, altrimenti di tutti i giochi del suo evento:
 
 | `metrica` | Valore |
 |---|---|
@@ -165,13 +183,28 @@ Il premio (dell'obiettivo o di un traguardo) è `null` finché è nascosto e non
 
 | Modello | Cosa contiene |
 |---|---|
-| `Gioco` | slug, nome, attivo, modalità della classifica, limiti di punteggio, durata (min e max), caramelle per partita e loro peso nel cesto, partite al minuto e al giorno, versione delle regole, verificatore |
+| `Gioco` | evento, slug (unico nell'evento), nome, attivo, modalità della classifica, limiti di punteggio, durata (min e max), caramelle per partita e loro peso nel cesto, partite al minuto e al giorno, versione delle regole, verificatore |
 | `ProfiloGiocatore` | nickname pubblico (unico), esclusione dalle classifiche |
 | `Partita` | gioco, utente, token (id), seme, stato (`aperta`, `valida`, `rifiutata`, `scaduta`, `annullata`), inizio, scadenza, fine, punteggio, caramelle, durate dichiarata e misurata, dati, verificata, motivo, IP |
 | `PunteggioMigliore` | il punteggio di classifica di ogni utente per gioco (migliore o somma); si ricalcola dalle partite valide |
-| `ObiettivoComunita` | titolo, gioco (vuoto = globale), metrica, soglia, inizio e fine, premio a testo, premio nascosto |
+| `ObiettivoComunita` | evento, titolo, gioco (vuoto = tutti i giochi dell'evento), metrica, soglia, inizio e fine, premio a testo, premio nascosto |
 | `Traguardo` | traguardo intermedio di un obiettivo, con il suo premio |
 | `Versamento` | caramelle nel cesto da fonti diverse dalle partite: rompicapi dell'escape room, biglietti, premi manuali |
+
+### Pannello: `/api/giochi/gestione/`
+
+Per la sezione **Giochi** della gestione evento (`admin/src/giochi/`). Permesso `games.manage` (categoria "Giochi"; solo il Super Admin lo ha in partenza, gli altri ruoli lo ricevono dalla gestione dei ruoli).
+
+| Endpoint | |
+|---|---|
+| `GET catalogo/` | I giochi che il sito sa far giocare: `slug`, `nome`, `descrizione`, `sul_sito` (`giocabile` / `in_arrivo`), `attivo_alla_creazione` |
+| `GET eventi/<id>/giochi/` | I giochi dell'evento, con `partite_valide` e `giocatori` |
+| `POST eventi/<id>/giochi/` | `{"slug": "zucco"}`: crea il gioco del catalogo nell'evento, con la sua configurazione iniziale. `400 fuori_catalogo`, `409 gia_presente` |
+| `PATCH giochi/<id>/` | `attivo` (accendi / spegni) e `nome`; il resto si cambia dall'admin Django. I giochi non si cancellano: portano con sé partite e classifica |
+| `GET` / `POST eventi/<id>/obiettivi/` | Gli obiettivi dell'evento (anche spenti, con `valore` attuale) / crea un obiettivo |
+| `PATCH` / `DELETE obiettivi/<id>/` | Modifica (con `traguardi` riscrive la lista) / elimina, con i traguardi |
+
+Un obiettivo vuole `titolo`, `metrica`, `soglia`, `inizio`, `fine`, `premio`; facoltativi `descrizione`, `gioco` (id di un gioco dello stesso evento, `null` = tutti), `premio_nascosto`, `attivo`, `ordine`, `traguardi` (`[{"soglia", "premio", "premio_nascosto"}]`, soglie diverse e sotto quella dell'obiettivo).
 
 ### Admin
 

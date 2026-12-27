@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
 import Field from '../components/form/Field';
@@ -55,6 +55,10 @@ function Login() {
                     value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
                 <Field label="Password" type="password" autoComplete="current-password"
                     value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} />
+                {/* l'email già scritta passa nello stato della navigazione, non nell'URL */}
+                <div className="acc-auth__forgot">
+                    <Link className="acc-link" to="/password-dimenticata" state={{ email: email.trim() }}>Password dimenticata?</Link>
+                </div>
                 <button type="submit" className="acc-btn acc-btn--block" disabled={loading}>
                     {loading ? 'Accesso in corso...' : 'Accedi'}
                 </button>

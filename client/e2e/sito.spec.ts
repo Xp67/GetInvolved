@@ -101,3 +101,36 @@ test.describe('Chi siamo', () => {
         await expect(page.getByText('Nasce il nome')).toBeVisible();
     });
 });
+
+test.describe('giochi dell\'evento', () => {
+    const classifica = {
+        gioco: 'zucco', periodo: 'sempre', ambito: 'generale', offset: 0, n: 10, partecipanti: 1, altri: false,
+        voci: [{ posizione: 1, nickname: 'Lanterna Viola', punteggio: 201330 }], tua: null,
+        evento: { id: 3, titolo: 'Busthorror', data: '2027-10-31' },
+    };
+
+    test('le classifiche sono dell\'evento in vetrina', async ({ page }) => {
+        await mockBaseApi(page);
+        await page.route('**/api/giochi/evento/', (r) => json(r, 200, { evento: classifica.evento }));
+        await page.route('**/api/giochi/', (r) => json(r, 200, [{ slug: 'zucco', nome: 'La fuga di Zucco', attivo: true, modalita_classifica: 'migliore' }]));
+        await page.route('**/api/giochi/obiettivi/', (r) => json(r, 200, []));
+        await page.route('**/api/giochi/zucco/classifica/**', (r) => json(r, 200, classifica));
+        await page.goto('/giochi');
+        await expect(page.getByText('Le classifiche di Busthorror: ogni festa riparte da zero.')).toBeVisible();
+        await expect(page.getByText('Lanterna Viola')).toBeVisible();
+        await page.goto('/giochi/zucco/classifica');
+        await expect(page.getByText('Classifica generale di Busthorror: 1 giocatore.')).toBeVisible();
+    });
+
+    test('senza evento in vetrina: stato vuoto', async ({ page }) => {
+        await mockBaseApi(page);
+        await page.route('**/api/giochi/evento/', (r) => json(r, 200, { evento: null }));
+        await page.route('**/api/giochi/zucco/classifica/**', (r) => json(r, 404, { codice: 'nessun_evento', errore: 'Nessun evento in vetrina.' }));
+        await page.goto('/giochi');
+        await expect(page.getByRole('heading', { level: 1, name: 'Giochi' })).toBeVisible();
+        await expect(page.getByText('Nessuna festa in programma, per ora')).toBeVisible();
+        await expect(page.getByRole('link', { name: /Gioca a/ })).toHaveCount(0);
+        await page.goto('/giochi/zucco/classifica');
+        await expect(page.getByText('Nessuna festa in vetrina, per ora')).toBeVisible();
+    });
+});

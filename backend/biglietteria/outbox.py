@@ -54,6 +54,8 @@ class Message:
     text: str
     html: str
     attachments: list = field(default_factory=list)  # [(filename, bytes, content_type)]
+    # Categoria del broker ELEFIX; vuota = BIGLIETTERIA_EMAIL_CATEGORY
+    category: str = ''
 
 
 # --- Enqueue --------------------------------------------------------------------
@@ -64,6 +66,11 @@ def enqueue_order_tickets(order):
 
 def enqueue_order_no_capacity(order):
     return OutboxEmail.objects.create(kind=OutboxEmail.KIND_ORDER_NO_CAPACITY, to=order.buyer_email, order=order)
+
+
+def enqueue_password_reset(to):
+    # In coda solo l'indirizzo: il link (token in chiaro) nasce all'invio, build_password_reset.
+    return OutboxEmail.objects.create(kind=OutboxEmail.KIND_PASSWORD_RESET, to=to)
 
 
 # --- Build ----------------------------------------------------------------------
@@ -131,9 +138,19 @@ def build_order_no_capacity(email):
                    text=text, html='<p>' + html.escape(text).replace('\n', '<br>') + '</p>')
 
 
+def build_password_reset(email):
+    from api.account_tokens import build_password_reset_email
+    content = build_password_reset_email(email.to)
+    if content is None:
+        raise PermanentEmailError('Account non più attivo')
+    # Email di servizio: sempre categoria account (guida ELEFIX §22.1), mai a pagamento.
+    return Message(category='account', **content)
+
+
 BUILDERS = {
     OutboxEmail.KIND_ORDER_TICKETS: build_order_tickets,
     OutboxEmail.KIND_ORDER_NO_CAPACITY: build_order_no_capacity,
+    OutboxEmail.KIND_PASSWORD_RESET: build_password_reset,
 }
 
 
@@ -153,7 +170,7 @@ def send_via_elefix(message):
         'subject': message.subject,
         'html': message.html,
         'text': message.text,
-        'category': settings.BIGLIETTERIA_EMAIL_CATEGORY,
+        'category': message.category or settings.BIGLIETTERIA_EMAIL_CATEGORY,
         'attachments': [
             {'filename': name, 'content_type': ctype, 'content_base64': base64.b64encode(data).decode()}
             for name, data, ctype in message.attachments
@@ -199,7 +216,7 @@ def send_via_django(message):
     mail.attach_alternative(message.html, 'text/html')
     for name, data, ctype in message.attachments:
         mail.attach(name, data, ctype)
-    if settings.BIGLIETTERIA_EMAIL_CATEGORY == 'notification':
+    if (message.category or settings.BIGLIETTERIA_EMAIL_CATEGORY) == 'notification':
         mail.extra_headers['X-Elefix-Email-Category'] = 'notification'
     try:
         mail.send()

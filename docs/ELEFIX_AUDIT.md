@@ -36,8 +36,8 @@ equivalente, o c'è un motivo per tenerlo nostro.
 | Analytics: numeri nel pannello | Dashboard GA4 §7.5 | **integrato ora (backend)** | `GET /api/elefix/analytics/` (solo staff) fa da tramite a `self/dashboard/`; risposte sempre 200 con `available`. Manca la scheda nel pannello (sotto) |
 | Analytics: raccolta dati sul sito | GA4 gtag.js §7.2 | **da decidere** | ELEFIX inietta `GA4_MEASUREMENT_ID`, ma gtag mette cookie: in Italia serve prima il consenso (Garante). Vedi sotto |
 | Login / registrazione / JWT | Login social Google §29 | **da decidere** | vedi sotto |
-| Primo amministratore | Onboarding magic-link §10 | **da decidere** | oggi `createsuperuser` a mano; vedi sotto |
-| Reset password | Email `account` §22 | **da decidere** (manca del tutto) | GetInvolved non ha "password dimenticata". Il canale c'è già (email `account`, gratuita); serve la funzione. Vedi sotto |
+| Primo amministratore | Onboarding magic-link §10 | **integrato ora** (branch `v3/magic-link`) | hook `issue_magic_link` (`api/management/commands/issue_magic_link.py`): proprietario Super Admin, link monouso hashato; pagina `/setup-account` → login → `/gestione/`; `onboarding-callback` e `GET /api/v1/users/onboarding/status/`. Vedi sotto |
+| Reset password | Email `account` §22 | **integrato ora** (branch `v3/magic-link`) | "Password dimenticata?" in `/login`, stessa risposta con o senza account, email `account` dalla coda `OutboxEmail`, link monouso di 60 minuti su `/reimposta-password`, JWT precedenti invalidati, limiti per IP e per email. Vedi sotto |
 | Ruoli e permessi | Pattern §24 | in casa | GetInvolved ha già il suo registro (`AppPermission`, `Role`), simile al pattern; §24 è un modello di codice, non un servizio |
 | Notifiche push | App Android §26 (add-on) | **da decidere** | non esiste un'app; il sito resta l'esperienza completa |
 | Promemoria via WhatsApp | WhatsApp §18 (add-on) | non usato | nessuna funzione oggi la richiede |
@@ -107,26 +107,35 @@ equivalente, o c'è un motivo per tenerlo nostro.
   registrazione va chiesto lo stesso.
 - Non sostituisce la password: si aggiunge.
 
-### Primo amministratore con magic-link (§10)
+### Primo amministratore con magic-link (§10) — fatto
 
-- **Cosa servirebbe**: modello `MagicLinkToken`, comando
-  `issue_magic_link --email --token --days`, pagina
-  `/gestione/setup-account?token=` (password + creazione dell'utente con
-  ruolo Super Admin), callback `POST /api/v1/instances/onboarding-callback/`,
-  `GET /api/v1/users/onboarding/status/` per la riconciliazione;
-  `hooks.issue_magic_link` in `elefix.yaml`.
-- **Pro**: un'istanza nuova si consegna senza terminale; la mail la manda
-  ELEFIX. **Contro**: una pagina nuova nel pannello e un flusso di sicurezza
-  da testare; per un solo sito (busthorror) `createsuperuser` basta.
+- `issue_magic_link --email --token --days` crea o ritrova il proprietario
+  (ruolo Super Admin, `is_staff`, `is_superuser`), salva lo sha256 del token
+  (modello `api.AccountToken`, uso `setup`) con la scadenza e chiude i link
+  precedenti; stesso token rilanciato = idempotente. Esce con una riga
+  `issue_magic_link ok: email=… account=creato|esistente scade=…Z`, senza token;
+  ELEFIX legge solo il codice d'uscita.
+- La pagina è `/setup-account` del **sito** (il percorso lo fissa ELEFIX in
+  `_magic_link_url`), non `/gestione/setup-account`: un solo accesso
+  (docs/DESIGN.md). Dopo la password il proprietario entra e va al pannello.
+- Callback `POST /api/v1/instances/onboarding-callback/` best effort (timeout
+  3+5 s); la riconciliazione §10.4 copre i callback persi.
 
-### Reset password
+### Reset password — fatto
 
-- Non esiste. Il canale è già pronto (email `account`, gratuita, broker
-  ELEFIX). Servirebbe `POST /api/auth/password-reset/` (risposta uguale che
-  l'email esista o no, limite di frequenza), token Django
-  `default_token_generator`, pagina "nuova password" nel sito (e nel
-  pannello). Sullo staging l'email passa già dal filtro degli indirizzi di
-  prova. Va fatta insieme alle pagine di login (altro agente).
+- Stesso meccanismo del magic-link (`api.AccountToken`, uso `reset`), non
+  `default_token_generator`: link monouso davvero (consumo con UPDATE
+  condizionato), scadenza propria (`PASSWORD_RESET_MINUTES`), un link nuovo
+  chiude i precedenti.
+- L'email passa dalla coda `OutboxEmail` (tipo `password_reset`): ritmo entro
+  i limiti del broker, ritentativi, filtro dello staging, e la risposta non
+  cambia di tempo che l'account esista o no. Il token nasce all'invio: nel DB
+  c'è solo l'hash.
+- Sessioni: `SIMPLE_JWT["CHECK_REVOKE_TOKEN"]` + refresh che controlla
+  l'impronta (`backend/auth_tokens.py`) invece della lista nera di simplejwt
+  (che qui non è installata). I refresh emessi prima di questa versione,
+  senza impronta, valgono fino alla scadenza (7 giorni).
+- Pannello: nessuna pagina propria, il login è uno solo (quello del sito).
 
 ### Notifiche push (App Android §26)
 
@@ -146,3 +155,141 @@ equivalente, o c'è un motivo per tenerlo nostro.
   Nel codice dell'`admin/` dove si carica il profilo.
 - **Sito pubblico**: nessuna riga da aggiungere per il widget (non va montato,
   vedi tabella).
+
+## Requisiti dei prodotti ELEFIX
+
+Stato al 27 dicembre 2026, branch `v3/requisiti-elefix`. Ogni requisito che
+ELEFIX pone ai prodotti a catalogo (guida `PRODUCT_INTEGRATION_GUIDE.md`,
+checklist §15, `RUNTIME_CONTRACT.md`), con la prova nel codice. ELEFIX non ha
+un validatore del manifest: ne fa le veci
+`backend/backend/tests_elefix_requisiti.py`, che legge `elefix.yaml`,
+`CHANGELOG.md`, `Dockerfile` ed entrypoint con le stesse regole di ELEFIX.
+Onboarding magic-link (§10, hook `issue_magic_link`, `/setup-account`) e reset
+password li segue un altro branch (`v3/magic-link`): qui non sono valutati.
+
+Legenda: **ok** · **fatto ora** (mancava o era parziale, implementato in
+questo giro) · **piattaforma** (va fatto in ELEFIX, non nel prodotto).
+
+### Obbligatori
+
+- [x] **ok** Manifest `elefix.yaml` alla radice, `apiVersion: elefix.v1`,
+  `kind: Product`, slug, immagine senza tag (§2) — `elefix.yaml:3-19`.
+- [x] **ok** Porta `services.app.port: 8000` = `EXPOSE 8000` = gunicorn
+  (`elefix.yaml:24`, `Dockerfile:75,81`, `docker-entrypoint.sh:18`).
+- [x] **ok** Volume media `media_path: /app/backend/media` = `MEDIA_ROOT`
+  (§3.2) — `elefix.yaml:27`, `Dockerfile:74`, `settings.py` (`MEDIA_ROOT`).
+- [x] **ok** `HEALTHCHECK` nel Dockerfile (§3) — `Dockerfile:83`;
+  `/api/health` risponde 200 con DB raggiungibile (e in produzione build
+  presenti), 503 altrimenti — `backend/spa.py:45`. Non controlla le
+  migrazioni apposta: ELEFIX lancia `migrate` *dopo* l'healthcheck (§3.1).
+- [x] **ok** `WORKDIR` finale = cartella di `manage.py` (§3.1) — `Dockerfile:70`.
+- [x] **ok** Entrypoint con `dos2unix` e `exec "$@"` con argomenti, nessun
+  `migrate` all'avvio (§3.1) — `Dockerfile:59`, `docker-entrypoint.sh:14-16`.
+- [x] **ok** Dockerfile ordinato per la cache (§3.3): `# syntax` 1.6, cache
+  mount di npm e pip, `APP_VERSION` in fondo, `COPY --chown` — `Dockerfile:1,20-21,62,86`.
+- [x] **ok** Hook `migrate` esplicito, `anonymize` per lo staging (§3.1,
+  §36.5) — `elefix.yaml:43,51`; comando `api/management/commands/elefix_anonymize.py`.
+- [x] **ok** Migrazioni committate (§5) — `makemigrations --check` pulito.
+- [x] **ok** `.gitignore` con `.env.elefix` e senza cartelle-app escluse per
+  nome nudo (§15 Repo, §33.3) — `.gitignore` (`.env.elefix`; `env/` non è
+  un'app).
+- [x] **ok** `CHANGELOG.md` con `## [vX.Y.Z] - data` e `### Riepilogo` per
+  ogni tag (§14.5) — controllato da `ChangelogTests` con la regex di ELEFIX.
+- [x] **ok** Settings dal contratto: `SECRET_KEY` (obbligatoria in prod),
+  `DEBUG`, `ALLOWED_HOSTS`, `CACHE_URL` (obbligatoria in prod),
+  `CORS_ALLOWED_ORIGINS`, `SITE_URL*`, `ELEFIX_*`, `WIDGET_*` (§4, §9) —
+  `settings.py:229-391`.
+- [x] **fatto ora** `DB_*` obbligatorie in produzione: senza `DB_NAME` il
+  container ripiegava in silenzio su SQLite dentro il layer effimero (dati
+  persi al primo recreate). Ora non parte — `settings.py:316-321`, test
+  `ProductionSettingsTests`.
+- [x] **ok** Cookie e proxy: `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`,
+  `SECURE_PROXY_SSL_HEADER`, `SESSION_COOKIE_DOMAIN=None` per più domini
+  (§9, §24.9) — `settings.py:273,303-305`. Intestazioni: HSTS, referrer
+  policy, `X-Frame-Options: SAMEORIGIN`, `nosniff` (default Django).
+- [x] **ok** Niente credenziali nel codice (§15) — l'unica chiave scritta è
+  quella di sviluppo Django, rifiutata con `DJANGO_ENV=prod`.
+- [x] **ok** Widget feedback (§6, obbligatorio): `elefix_widget.enabled: true`
+  (`elefix.yaml:207`), script con `data-elefix-token` solo se c'è
+  `WIDGET_TOKEN` (`backend/spa.py:251`), montato una volta nel layout del
+  pannello (`admin_spa`) e mai nel sito pubblico (test `WidgetPlacementTests`).
+- [x] **fatto ora** Riga nei log anche col widget montato (§6.5): prima solo
+  il ramo "non montato" lasciava traccia; ora una riga per processo in
+  entrambi i casi, con `WIDGET_PROJECT` — `backend/spa.py`, `WidgetLogTests`.
+- [ ] **da coordinare** Widget fuori dalle pagine con token monouso (§6.2,
+  checklist §15): oggi il pannello non ne ha. Le pagine `/setup-account` e
+  reset password del branch `v3/magic-link`, se staranno sotto `/gestione/`,
+  devono essere escluse in `admin_spa`/`widget_tag`.
+- [x] **ok** Reverse proxy interno: un solo processo Django serve sito,
+  pannello e `/api` sulla stessa origine (§15 Networking) — `backend/urls.py:84-91`.
+- [x] **ok** Email via broker solo con `ELEFIX_EMAIL_ENABLED=1`, `account`
+  gratuite, `notification` con l'add-on e `402/403` come stati (§22.8) —
+  `settings.py:401-410`, `backend/elefix_email.py`, `biglietteria/outbox.py`.
+- [x] **fatto ora** Mittente col brand del sito (§22.9): `DEFAULT_FROM_EMAIL`
+  era `ELEFIX_EMAIL_FROM_DEFAULT` così com'è, cioè "ELEFIX <no-reply@…>", e
+  il broker riceveva `from_name: "ELEFIX"` per le email di Django fuori dalla
+  coda dei biglietti. Ora si tiene l'indirizzo e il nome è `SITE_NAME` (→
+  `ELEFIX_INSTANCE_DISPLAY_NAME` → "GetInvolved") — `settings.py:411-424`.
+- [x] **ok** Staging: email solo a indirizzi di prova con
+  `ELEFIX_ENVIRONMENT=staging` (§36.4) — `backend/staging_email.py`.
+- [x] **ok** Fallback senza add-on documentato e implementato (Servizi e
+  Add-on, §15 Documentazione): Google Maps, Wallet, Servizio email —
+  `docs/ELEFIX.md`, "Servizi ELEFIX usati".
+- [x] **ok** Standby (§35): SIGTERM pulito di gunicorn e scheduler
+  (`docker-entrypoint.sh:48-68`, `run_scheduler.py:52`), riconnessione al DB
+  (`CONN_HEALTH_CHECKS`, `connect_timeout`, `settings.py:322-325`), Redis solo
+  cache, job tolleranti al ritardo dichiarati in `docs/ELEFIX.md`.
+- [x] **ok** Log su stdout (§13) — `settings.py` (`LOGGING`), access log di gunicorn.
+- [x] **ok** Env extra del manifest documentate (§15 Documentazione) —
+  `docs/ELEFIX.md`, `docs/API_BIGLIETTERIA.md`, `.env.example`; ora lo
+  controlla un test.
+- [x] **fatto ora** README con l'istanza locale e `.env.elefix` (§15
+  Documentazione, §33): mancava. Sezione "Istanza locale ELEFIX" nel README.
+- [x] **fatto ora** Compose di sviluppo `docker-compose.dev.yml` (§33.5):
+  pubblica solo `${PORT}` e `${BACKEND_PORT}`, `.env.elefix` con
+  `required: false`, bind mount con ricarica a caldo e polling, `node_modules`
+  in volumi, Postgres proprio, `backend/Dockerfile.dev`. Il sito fa da
+  ingresso unico come in produzione (`DEV_PROXY_*` in `client/vite.config.js`,
+  `VITE_HMR_CLIENT_PORT` in `admin/vite.config.js`). Docker era spento: provati
+  `docker compose config` e, senza container, i tre server con il proxy
+  (sito, `/api`, `/gestione/`, ricarica a caldo del pannello attraverso il
+  proxy) in Edge headless.
+- [x] **fatto ora** `CLAUDE.md` con le regole del changelog di ELEFIX (§15
+  Documentazione): mancavano.
+
+### Facoltativi
+
+- [x] **fatto ora** Identità dell'utente al widget nel pannello (§6.2):
+  posizione del pulsante per persona (postazione condivisa all'ingresso) e
+  autore della segnalazione — `admin/src/elefixWidget.ts`, chiamato da
+  `usePanelSession.ts` dopo il profilo; test `tests/unit/elefixWidget.test.ts`.
+- [x] **ok** Dashboard GA4 dell'istanza (§7.5) — `GET /api/elefix/analytics/`.
+- [x] **ok** Stripe Connect, alert in pull (§8, §8.6.1), Google Maps (§25),
+  Google Wallet (§37): integrati (tabella sopra).
+- [ ] **da decidere** Raccolta GA4 sul sito (§7.2-7.3), con consenso cookie:
+  vedi "Analytics sul sito" sopra.
+- [ ] **da decidere** Login con Google (§29): vedi sopra.
+- [ ] **da decidere** PageSpeed nel pannello (§23): un tramite come quello
+  degli analytics (`GET /api/v1/pagespeed/self/`). Pro: punteggi senza
+  chiavi Google. Contro: serve una scheda nel pannello; ha senso accanto a
+  quella delle visite.
+- [ ] **da decidere** ui-flags e listing add-on (§19, §20): oggi ogni sezione
+  legge la sua env (`GOOGLE_MAPS_ENABLED`…). Pro: il cliente potrebbe
+  nascondere sezioni dal portale. Contro: una chiamata a ELEFIX in più per
+  pagina del pannello (con cache e fail-open), nessuna sezione oggi lo chiede.
+- [ ] **non applicabile** App Android (§26), App desktop (§31), SDI (§16),
+  Booking (§17), WhatsApp (§18), Firma (§27), Open Banking (§28), AI (§30):
+  nessuna funzione le usa; capability `push`/`desktop` non dichiarate.
+- [ ] **non toccato** anime.js (§32): raccomandazione, non requisito.
+
+### Da fare sulla piattaforma (ELEFIX)
+
+- `Project.allowed_origins` del progetto collegato all'istanza deve
+  contenere anche `https://busthorror.com` (§6.4): ELEFIX aggiunge da solo
+  solo l'URL del primo provisioning; senza, il widget risponde `403` dal
+  dominio personalizzato.
+- Per usare l'istanza locale (§33) va creata in ELEFIX un'istanza "Locale —
+  Docker sul mio PC" del prodotto: `docker-compose.dev.yml` arriva al
+  catalogo col prossimo tag.
+- `WIDGET_TOKEN` vuoto = istanza senza progetto collegato (§6.5): collegare
+  il progetto e poi "Ricrea container".

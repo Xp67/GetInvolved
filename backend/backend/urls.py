@@ -20,6 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.static import serve
 from api.views import CreateUserView
+from api import account_views
 from backend.auth_throttles import ThrottledTokenObtainPairView, ThrottledTokenRefreshView
 from django.http import HttpResponse
 # --- biglietteria ---
@@ -40,6 +41,15 @@ urlpatterns = [
     path('api/token/', ThrottledTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', ThrottledTokenRefreshView.as_view(), name='token_refresh'),
     path('api-auth/', include('rest_framework.urls')),
+    # Link monouso: primo accesso del proprietario (ELEFIX §10) e password dimenticata
+    path('api/auth/account-link/', account_views.AccountLinkView.as_view(), name='account-link'),
+    path('api/auth/setup-account/', account_views.SetupAccountView.as_view(), name='setup-account'),
+    path('api/auth/password-reset/', account_views.PasswordResetRequestView.as_view(), name='password-reset'),
+    path('api/auth/password-reset/confirm/', account_views.PasswordResetConfirmView.as_view(),
+         name='password-reset-confirm'),
+    # Percorso fisso del contratto ELEFIX (§10.4): riconciliazione dell'onboarding
+    path('api/v1/users/onboarding/status/', account_views.OnboardingStatusView.as_view(),
+         name='elefix-onboarding-status'),
     # --- biglietteria ---
     path('api/biglietteria/', include('biglietteria.urls')),
     # Fixed path of the ELEFIX contract (payment confirmations from the Stripe Connect broker)

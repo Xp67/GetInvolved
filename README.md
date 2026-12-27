@@ -107,7 +107,9 @@ docker exec inst_<slug>_app curl -s localhost:8000/api/health
 
 -- Admin
 cd backend && .venv/Scripts/python manage.py createsuperuser                  # locale
-docker exec -it inst_<slug>_app python manage.py createsuperuser              # istanza ELEFIX
+# Istanza ELEFIX: il primo admin arriva col magic-link di ELEFIX (/setup-account, docs/ELEFIX.md).
+# Per reinviarlo: "Reinvia" dal portale ELEFIX; a mano, in emergenza:
+docker exec -it inst_<slug>_app python manage.py createsuperuser
 # Pannello organizzatore: /gestione/login   Admin Django: /admin/
 
 -- Backup
@@ -122,8 +124,31 @@ le chiamate sono relative: gli URL di base stanno in `shared/src/env.ts`
 
 Biglietteria in locale: con `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` di test
 nel `.env` paga con Stripe diretto, su ELEFIX passa dal broker (vedi
-`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi si creano con
-`manage.py crea_giochi` (vedi `docs/API_GIOCHI.md`).
+`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi sono dell'evento e si
+aggiungono dal pannello (Gestione evento, sezione Giochi) o con
+`manage.py crea_giochi [--evento <id>]` (vedi `docs/API_GIOCHI.md`).
+
+### Istanza locale ELEFIX (`.env.elefix`)
+
+Per provare in locale le funzioni che passano da ELEFIX (email, widget,
+pagamenti, Google Maps, Wallet) con il token di un'istanza vera (guida ELEFIX
+§33): nel pannello ELEFIX si crea un'istanza **locale** del prodotto
+`getinvolved`, poi ELEFIX Desktop ("Esegui in locale", cartella di questo
+repo) scrive `.env.elefix` nella radice e lancia `docker-compose.dev.yml`.
+A mano, con `.env.elefix` scaricato dalla pagina dell'istanza:
+
+```
+docker compose -p elefix-<slug> -f docker-compose.dev.yml --env-file .env.elefix up -d --build
+# sito http://localhost:<PORT>/   pannello http://localhost:<PORT>/gestione/   API anche su :<BACKEND_PORT>
+docker compose -p elefix-<slug> -f docker-compose.dev.yml exec backend python manage.py createsuperuser
+docker compose -p elefix-<slug> -f docker-compose.dev.yml down                # i dati restano nel volume
+```
+
+`.env.elefix` contiene il token dell'istanza ed è nel `.gitignore`. Il compose
+ha un Postgres suo (niente dati condivisi con ELEFIX), Django con ricarica a
+caldo, il processo dei job, e i due server Vite: il sito sulla porta `PORT`
+fa da ingresso unico come in produzione (`/api`, `/media`, `/admin` a Django,
+`/gestione/` al server del pannello; `DEV_PROXY_*` in `client/vite.config.js`).
 
 Il vecchio self-hosting con `docker-compose.yml` e sottodomini `api.`/`admin.`
 non è più supportato: vedi "File e codice legacy" in `docs/ELEFIX.md`.

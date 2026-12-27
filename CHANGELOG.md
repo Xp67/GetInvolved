@@ -3,6 +3,100 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [v0.3.0] - 2026-12-27
+
+### Riepilogo
+- I giochi sono dell'evento: ogni festa ha i suoi giochi, la sua classifica
+  generale, quella fra amici e il suo cesto della comunità, che partono da
+  zero. Quelli degli eventi passati restano com'erano.
+- Nel pannello, in Gestione evento, la sezione **Giochi** (permesso "Giochi
+  e obiettivi di comunità dell'evento", solo Super Admin in partenza): si
+  aggiungono i giochi del sito all'evento, si accendono e si spengono, e si
+  creano gli obiettivi di comunità con i loro traguardi.
+- Sul sito la pagina Giochi e le classifiche sono quelle dell'evento in
+  vetrina e lo dicono; senza evento in vetrina la pagina dice che i giochi
+  tornano con la prossima festa.
+- Le email del sito arrivano col nome del sito come mittente, non più con
+  «ELEFIX».
+- Un sito nuovo si consegna senza terminale: ELEFIX manda al proprietario il
+  link per scegliere la password (`/setup-account`), che lo porta dritto nel
+  pannello come Super Admin.
+- "Password dimenticata?" nella pagina di accesso: arriva un link valido
+  un'ora e una volta sola per sceglierne una nuova; la risposta è la stessa
+  che l'email abbia un account o no, e le sessioni aperte altrove si chiudono.
+
+### Changed
+- `giochi.Gioco` e `giochi.ObiettivoComunita` hanno l'evento (`evento`, FK
+  `api.Event`); lo slug è unico dentro l'evento (vincolo
+  `giochi_slug_unico_per_evento`), non più in tutto il sito. Partite,
+  punteggi e versamenti seguono il gioco. Un obiettivo senza gioco conta
+  tutti i giochi del suo evento (più i versamenti senza gioco del periodo).
+- Migrazioni giochi 0002-0004: i giochi e gli obiettivi che esistono vanno
+  all'evento in vetrina; se non c'è, all'evento più recente (data della
+  festa, poi ultimo creato); senza eventi restano senza evento e non si
+  vedono sul sito.
+- `GET /api/giochi/`, `/obiettivi/`, `/<slug>/classifica/` e
+  `POST /<slug>/partite/` lavorano nell'evento in vetrina: senza evento lista
+  vuota, oppure `404 nessun_evento`; un gioco che l'evento non ha dà
+  `404 gioco_inesistente`. Lo staff può leggere un altro evento con
+  `?evento=<id>`. La classifica ha il campo `evento` (`id`, `titolo`, `data`).
+- `manage.py crea_giochi` crea i giochi nell'evento in vetrina o in quello di
+  `--evento <id>`; errore chiaro se non c'è un evento.
+
+### Added
+- `GET /api/giochi/evento/`: l'evento di giochi e classifiche
+  (`{"evento": null}` se non c'è).
+- API del pannello `/api/giochi/gestione/` (permesso `games.manage`,
+  categoria "Giochi"): catalogo dei giochi del sito, giochi dell'evento con
+  partite e giocatori, aggiunta dal catalogo, acceso/spento, obiettivi di
+  comunità con traguardi (crea, modifica, elimina).
+- Pannello: sezione "Giochi" della gestione evento
+  (`admin/src/giochi/`).
+- Istanza locale ELEFIX (guida ELEFIX §33.5): `docker-compose.dev.yml` e
+  `backend/Dockerfile.dev`, con `.env.elefix` facoltativo; il sito sulla porta
+  `PORT` fa da ingresso unico (`DEV_PROXY_BACKEND`/`DEV_PROXY_PANEL` in
+  `client/vite.config.js`, `VITE_HMR_CLIENT_PORT` e `VITE_USE_POLLING` nei
+  due `vite.config.js`). Istruzioni nel README.
+- Pannello: identità dell'utente al widget ELEFIX dopo il profilo
+  (`admin/src/elefixWidget.ts`, guida §6.2): posizione del pulsante per
+  persona e autore della segnalazione.
+- `backend/backend/tests_elefix_requisiti.py`: i requisiti ELEFIX dei
+  prodotti come test (manifest, CHANGELOG con la regex di ELEFIX, Dockerfile,
+  entrypoint, compose di sviluppo, settings di produzione). Checklist in
+  `docs/ELEFIX_AUDIT.md`, "Requisiti dei prodotti ELEFIX".
+- Riga nei log anche col widget montato (`Widget ELEFIX attivo nel
+  pannello`, con `WIDGET_PROJECT`).
+- Onboarding magic-link ELEFIX (guida §10): `manage.py issue_magic_link
+  --email --token --days` (hook `issue_magic_link` in `elefix.yaml`, prima
+  vuoto), pagina `/setup-account`, `POST /api/auth/setup-account/`, callback
+  `onboarding-callback` verso ELEFIX e `GET /api/v1/users/onboarding/status/`
+  per la riconciliazione.
+- Password dimenticata: pagine `/password-dimenticata` e
+  `/reimposta-password`, `POST /api/auth/password-reset/` e
+  `/api/auth/password-reset/confirm/`, `POST /api/auth/account-link/` per
+  verificare un link. Email `account` dalla coda (`OutboxEmail` tipo
+  `password_reset`, migrazione biglietteria 0002).
+- Modello `api.AccountToken` (migrazione api 0023): link monouso di primo
+  accesso e reset, solo sha256 nel DB, scadenza, una volta sola.
+  `elefix_anonymize` li cancella.
+- Limiti `AUTH_RATE_RESET_IP`, `AUTH_RATE_RESET_EMAIL`,
+  `AUTH_RATE_ACCOUNT_TOKEN_IP`, `AUTH_RATE_ACCOUNT_TOKEN_TARGET`; durata del
+  link di reset `PASSWORD_RESET_MINUTES` (60).
+
+### Fixed
+- Con `DJANGO_ENV=prod` senza `DB_NAME` il container non parte più: prima
+  ripiegava su SQLite nel layer effimero (dati persi al primo recreate).
+- `DEFAULT_FROM_EMAIL` ricavato da `ELEFIX_EMAIL_FROM_DEFAULT` tiene
+  l'indirizzo e prende come nome `SITE_NAME` (guida §22.9): il broker
+  riceveva `from_name: "ELEFIX"`.
+
+### Security
+- I JWT portano l'impronta della password (`CHECK_REVOKE_TOKEN`) e il rinnovo
+  la controlla (`backend/auth_tokens.py`): dopo un reset o il primo accesso i
+  token emessi prima non valgono più. I refresh senza impronta (emessi prima
+  di questa versione) restano validi fino alla scadenza, così l'aggiornamento
+  non fa uscire nessuno. Un refresh di un utente cancellato dà 401 invece di 500.
+
 ## [v0.2.0] - 2026-12-27
 
 ### Riepilogo
