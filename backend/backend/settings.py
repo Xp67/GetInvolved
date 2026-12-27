@@ -404,6 +404,8 @@ ELEFIX_INSTANCE_AUTH_TOKEN = os.getenv("ELEFIX_INSTANCE_AUTH_TOKEN", "")
 ELEFIX_ENVIRONMENT = os.getenv("ELEFIX_ENVIRONMENT") or "production"
 APP_VERSION = os.getenv("APP_VERSION") or "dev"
 WIDGET_SRC = os.getenv("WIDGET_SRC", "")
+# Banner dei cookie di ELEFIX (guida §38): lo script carica GA4 solo col consenso.
+CONSENT_SRC = os.getenv("CONSENT_SRC", "")
 WIDGET_ENDPOINT = os.getenv("WIDGET_ENDPOINT", "")
 WIDGET_TOKEN = os.getenv("WIDGET_TOKEN", "")
 WIDGET_PROJECT = os.getenv("WIDGET_PROJECT", "")  # solo per i log

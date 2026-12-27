@@ -239,3 +239,20 @@ class WidgetPlacementTests(TestCase):
                 if any(m in text for m in self.MARKERS):
                     offenders.append(str(f.relative_to(REPO)))
         self.assertEqual(offenders, [], "il widget ELEFIX non va montato sul sito pubblico (pagine d'acquisto)")
+
+
+class BannerCookieTests(TestCase):
+    """Banner ELEFIX (guida §38): sul sito pubblico se c'è CONSENT_SRC, mai gtag diretto."""
+
+    def test_senza_consent_src_niente_banner(self):
+        from backend.spa import consent_tag
+        with self.settings(CONSENT_SRC=''):
+            self.assertEqual(consent_tag(), '')
+
+    def test_con_consent_src_script_e_tema(self):
+        from backend.spa import consent_tag
+        with self.settings(CONSENT_SRC='https://elefix.example/api/v1/consent/consent.js?i=festa&x="<'):
+            tag = consent_tag()
+        self.assertIn('<script src="https://elefix.example/api/v1/consent/consent.js?i=festa&amp;x=&quot;&lt;" async></script>', tag)
+        self.assertIn('--elefix-consent-accent:var(--v-accent', tag)
+        self.assertNotIn('googletagmanager', tag)

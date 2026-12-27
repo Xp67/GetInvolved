@@ -15,7 +15,7 @@ from .models import Event, Role, AppPermission, PermissionCategory, Ticket, Tick
 from .permissions import HasAppPermission, EventPermission, IsEventOwnerOrHasPermission, can_manage_event_tickets, can_access_ticket
 from .permission_registry import Perms
 from .serializers import (
-    UserSerializer, EventSerializer, RoleSerializer,
+    UserSerializer, ProfiloSerializer, RuoliUtenteSerializer, EventSerializer, RoleSerializer,
     PermissionCategorySerializer, AppPermissionSerializer,
     RegisterSerializer, AffiliateSerializer, TicketCategorySerializer,
     TicketSerializer, OnboardingSerializer, EventProgramSerializer, EventProgramItemSerializer,
@@ -165,7 +165,7 @@ class OnboardingView(generics.UpdateAPIView):
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
-    serializer_class = UserSerializer
+    serializer_class = ProfiloSerializer
     permission_classes = [IsAuthenticated]
 
     def get_object(self):
@@ -234,7 +234,7 @@ class UserList(generics.ListAPIView):
 
 class UserUpdate(generics.UpdateAPIView):
     queryset = User.objects.all()
-    serializer_class = UserSerializer
+    serializer_class = RuoliUtenteSerializer
     permission_classes = [HasAppPermission]
     required_permission = Perms.USERS_ASSIGN_ROLES
 

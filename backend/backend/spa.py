@@ -288,6 +288,32 @@ def widget_tag() -> str:
 
 # ─── view ────────────────────────────────────────────────────────────────────
 
+
+# I colori e il font del banner seguono l'allestimento dell'evento (--v-*),
+# con i valori di ELEFIX se il tema manca.
+_CONSENT_TEMA = (
+    ":root{"
+    "--elefix-consent-bg:var(--v-surface,#fff);"
+    "--elefix-consent-fg:var(--v-on-surface,#1f2937);"
+    "--elefix-consent-accent:var(--v-accent,#1f2937);"
+    "--elefix-consent-accent-fg:var(--v-on-accent,#fff);"
+    "--elefix-consent-border:var(--v-border,rgba(0,0,0,.14));"
+    "--elefix-consent-font:var(--v-body-font,system-ui,sans-serif);"
+    "}"
+)
+
+
+def consent_tag() -> str:
+    """Banner dei cookie di ELEFIX (guida §38), solo sul sito pubblico.
+
+    GA4 lo carica il banner, e solo dopo il consenso: il sito non carica
+    gtag da sé. Senza ``CONSENT_SRC`` (sviluppo, test) niente banner.
+    """
+    src = getattr(settings, "CONSENT_SRC", "")
+    if not src:
+        return ""
+    return f'<style id="elefix-consent-tema">{_CONSENT_TEMA}</style>\n  <script src="{escape(src)}" async></script>'
+
 def client_spa(request, *args, **kwargs):
     if _looks_like_file(request.path):
         raise Http404
@@ -298,7 +324,7 @@ def client_spa(request, *args, **kwargs):
     vetrina = showcase_head(request)
     if vetrina:
         head = f"{head}\n  {vetrina}"
-    return _html_response(inject_head(html, head_start=head))
+    return _html_response(inject_head(html, head_start=head, head_end=consent_tag()))
 
 
 def showcase_head(request) -> str:
