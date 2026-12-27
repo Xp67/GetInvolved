@@ -118,10 +118,15 @@ l'istanza (`mode: off`) o il job va spostato su un trigger esterno.
 | Log ed eventi | log su stdout (`docker logs inst_<slug>_app`, portale ELEFIX) | — |
 | Broker email | backend Django `backend.elefix_email.ElefixEmailBackend` | SMTP se `EMAIL_HOST`, altrimenti console |
 | Stripe Connect | usato dalla biglietteria (`biglietteria/payments.py`), vedi sotto | `409`: "vendite online non ancora attive"; il biglietto con QR resta valido |
-| GA4 | **non** caricato: serve prima un banner cookie (Garante privacy) | nessuna analytics |
+| GA4 | raccolta sul sito **non** caricata: serve prima un banner cookie (Garante privacy). Il pannello può leggere la dashboard aggregata di ELEFIX da `GET /api/elefix/analytics/` (solo staff, `backend/elefix_analytics.py`, guida §7.5) | `{"available": false, "reason": …}` |
+| Staging: email | ogni email di Django passa da `backend/staging_email.py` con `ELEFIX_ENVIRONMENT=staging`: solo `STAGING_EMAIL_ALLOWLIST` e `@example.test` (guida §36.4) | — |
+| Staging: copia dei dati | hook `anonymize` = `python manage.py elefix_anonymize` (guida §36.5), vedi sotto | senza hook ELEFIX non copia |
 | Onboarding magic-link | **non** implementato: hook `issue_magic_link: ""` | primo admin creato a mano |
 | Google Wallet | add-on ELEFIX, client in `biglietteria/wallet.py` (env `GOOGLE_WALLET_*` del layer core) | pulsante nascosto; PDF e QR del biglietto |
 | Google Maps | add-on ELEFIX `google_maps`, autocomplete degli indirizzi nel pannello (`backend/luoghi/`, env `GOOGLE_MAPS_*` del layer core), vedi sotto | campo indirizzo di testo semplice, senza suggerimenti né coordinate |
+
+Audit completo funzione per funzione, con ciò che resta da decidere (login
+Google, magic-link, reset password, GA4 sul sito): [`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md).
 
 Regola ELEFIX "fallback obbligatorio senza add-on": ogni funzione legata a un
 add-on deve funzionare anche senza (guida, "Servizi e Add-on"). Per
@@ -159,7 +164,7 @@ errori 500 finiscono comunque nei log con traceback.
 | `STRIPE_PUBLISHABLE_KEY` | chiave pubblica Stripe (dichiarata in `elefix.yaml`, risolta da ELEFIX) |
 | `APP_VERSION` | versione installata (health, Sentry) |
 | `GOOGLE_MAPS_ENABLED`, `GOOGLE_MAPS_STATUS`, `GOOGLE_MAPS_AUTOCOMPLETE_URL`, `GOOGLE_MAPS_PLACE_URL` | add-on Google Maps: suggerimenti degli indirizzi (`GOOGLE_MAPS_TILES_URL` e `GOOGLE_MAPS_SUBSCRIBE_URL` non servono ancora) |
-| `GA4_*` | ignorate per ora |
+| `GA4_*` | non lette: la dashboard passa da ELEFIX col token dell'istanza; gtag sul sito è da decidere ([`ELEFIX_AUDIT.md`](ELEFIX_AUDIT.md)) |
 
 ### Dichiarate in `elefix.yaml` (layer 2, valori per istanza in `extra_env`)
 
@@ -357,6 +362,20 @@ solo il nome) e il `reply_to`. Allegati (PDF del biglietto) come tuple Django
 - Con `ELEFIX_ENVIRONMENT=staging` le email vanno mandate solo a indirizzi di
   prova (guida §36.4): la coda della biglietteria manda solo a
   `STAGING_EMAIL_ALLOWLIST`; le altre email di Django (reset password) no.
+
+## Staging: anonimizzazione dei dati
+
+Se GetInvolved passa ai rami (guida §36) e dallo staging si chiede «Copia i
+dati dalla produzione», ELEFIX esegue `python manage.py elefix_anonymize` nel
+container dello staging dopo ripristino e migrate. Il comando
+(`api/management/commands/elefix_anonymize.py`) riscrive utenti
+(`utente-<id>@example.test`), organizzatori, titolari, email degli ordini, id
+Stripe, dati di pagamento dei PR, nickname e IP dei giochi, e cancella coda
+email, pass Wallet e sessioni, in una transazione. Fuori dallo staging rifiuta
+di partire (`--force` solo su un DB di prova). Password: tutte uguali a
+`STAGING_ANONYMIZE_PASSWORD` (segreta, `extra_env` dello staging) oppure
+inutilizzabili. Un campo personale nuovo in un modello fa fallire
+`backend/tests_elefix_servizi.py` finché non è aggiunto al comando.
 
 ## Indirizzi: add-on Google Maps
 

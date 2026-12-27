@@ -9,6 +9,8 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Nel pannello gli indirizzi si cercano con Google Maps (add-on di ELEFIX):
   si scrive la via, si sceglie il suggerimento e il luogo arriva completo di
   coordinate. Senza l'add-on il campo resta di testo libero.
+- Sullo staging nessuna email arriva a persone vere, e i dati copiati dalla
+  produzione vengono anonimizzati.
 
 ### Changed
 - Autocomplete degli indirizzi: via l'OpenStreetMap Nominatim chiamato dal
@@ -16,6 +18,20 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   (`/api/luoghi/stato/`, `/api/luoghi/suggerimenti/`, `/api/luoghi/dettaglio/`,
   app `luoghi`). Un solo componente in `shared/`, con session token per
   contenere i costi e "Powered by Google" sotto i suggerimenti.
+
+### Added
+- Audit delle funzioni di GetInvolved rispetto ai servizi ELEFIX
+  (`docs/ELEFIX_AUDIT.md`).
+- Hook ELEFIX `anonymize`: `manage.py elefix_anonymize` per la copia dei dati
+  sullo staging (guida §36.5), con `STAGING_ANONYMIZE_PASSWORD` facoltativa.
+- `GET /api/elefix/analytics/` (solo staff): dashboard GA4 dell'istanza letta
+  da ELEFIX (guida §7.5), sempre 200 con `available`.
+- Test: il widget ELEFIX non compare nei sorgenti del sito pubblico.
+
+### Fixed
+- Staging: anche le email fuori dalla coda dei biglietti (per esempio quelle
+  dell'admin Django) vanno solo a `STAGING_EMAIL_ALLOWLIST` e `@example.test`
+  (guida §36.4).
 
 ## [v0.1.0] - 2026-12-26
 

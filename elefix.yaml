@@ -46,6 +46,9 @@ hooks:
   # verso ELEFIX. Finché manca, ELEFIX salta l'invio e il primo admin si crea
   # a mano (docs/ELEFIX.md, "La prima volta").
   issue_magic_link: ""
+  # Copia dei dati della produzione sullo staging (guida §36.5): anonimizza
+  # utenti, ordini, PR, giochi; se fallisce ELEFIX svuota lo staging.
+  anonymize: "python manage.py elefix_anonymize"
 
 env:
   # Testi di titolo e anteprime social (backend/spa.py).
@@ -181,6 +184,10 @@ env:
     description: Email al giorno inviate dalla coda (ELEFIX ne consente 1000)
     required: false
     default: "950"
+  - name: STAGING_ANONYMIZE_PASSWORD
+    description: "Solo staging: password uguale per tutti gli utenti dopo elefix_anonymize (accesso con utente-<id>@example.test). Vuota = password inutilizzabili. Segreta, in extra_env"
+    required: false
+    default: ""
   - name: STAGING_EMAIL_ALLOWLIST
     description: "Con ELEFIX_ENVIRONMENT=staging, csv degli unici indirizzi a cui si mandano email"
     required: false
