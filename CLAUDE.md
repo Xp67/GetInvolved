@@ -50,3 +50,16 @@ Run `/graphify query "refactoring candidates"` to trace the graph and identify c
 - **RBAC**: `Role` → `AppPermission` → `PermissionCategory` — highly connected, changes cascade everywhere
 - **Tickets**: `TicketCategory` → `Ticket` → QR/PDF generation stack (qrcode + reportlab + Pillow)
 - **Background jobs**: `jobs.py` auto-concludes past events — coupled to `Event` model across boundaries
+
+## CHANGELOG (regole di ELEFIX)
+
+ELEFIX legge `CHANGELOG.md` dal tag a ogni sync (guida prodotti ELEFIX §14.5):
+
+- il lavoro non ancora rilasciato va sotto `## [Non rilasciato]`; al tag la
+  sezione diventa `## [vX.Y.Z] - AAAA-MM-GG` (versione col `v`, come il tag);
+- ogni sezione comincia con `### Riepilogo`: righe per chi usa il sito, senza
+  nomi di file, le sole che il catalogo ELEFIX mostra di default;
+- sotto, `### Added` / `### Changed` / `### Fixed` / `### Removed` con i
+  dettagli tecnici (file, API, migrazioni);
+- un tag senza la sua sezione arriva in ELEFIX senza note: lo controlla
+  `backend/backend/tests_elefix_requisiti.py`, insieme al manifest `elefix.yaml`.
