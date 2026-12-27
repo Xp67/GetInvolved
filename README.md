@@ -4,11 +4,26 @@ Sito dell'evento con biglietteria e pannello per gli organizzatori. Prodotto a
 catalogo **ELEFIX**: ogni sito (per primo `busthorror.com`) è un'istanza
 ELEFIX. Come gira in produzione, variabili e servizi ELEFIX: [`docs/ELEFIX.md`](docs/ELEFIX.md).
 
+## Un solo evento per sito
+
+GetInvolved era nata come vetrina dove chiunque poteva creare e pubblicare
+eventi. Da dicembre 2026 è un'altra cosa: ogni istanza vende i biglietti di **un
+solo evento** (il primo è la festa di Halloween del 31 ottobre 2027 su
+`busthorror.com`) e ha parti che esistono solo lì: giochi con classifiche,
+programma PR, pagine e grafica dell'evento.
+
+- **Eventi:** li creano, modificano ed eliminano solo gli admin. Chi si registra
+  riceve il ruolo `Base`, che non ha più `events.create`, `events.edit_own` e
+  `events.delete_own` (migrazione `api` 0018, test in `backend/api/tests.py`).
+- **Resti della vetrina, da convertire:** la home (`client/src/pages/Home.tsx`)
+  elenca gli eventi pubblici con `EventCard` invece di essere la pagina
+  dell'evento; l'onboarding chiede la città "per consigliarti eventi vicino a
+  te"; `/event/:id` e `/api/event/public/` ragionano ancora su più eventi.
+
 | Cartella | Cosa | In produzione |
 |---|---|---|
 | `backend/` | Django + DRF (app `api`, ruoli e permessi in `api/permission_registry.py`) | `/api/`, `/admin/`, `/media/` |
 | `backend/biglietteria/` | biglietteria: ordini, pagamento (broker Stripe Connect ELEFIX), QR, PDF, email, Wallet, scanner, rimborsi. API: [`docs/API_BIGLIETTERIA.md`](docs/API_BIGLIETTERIA.md) | `/api/biglietteria/` |
-| `backend/pr/` | programma PR: codici e link `?pr=`, sconti, provvigioni, classifica, pagamenti. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/` |
 | `backend/giochi/` | giochi del sito: partite, classifiche, obiettivo di comunità, SDK JS. API: [`docs/API_GIOCHI.md`](docs/API_GIOCHI.md) | `/api/giochi/`, `/static/giochi/giochi-sdk.js` |
 | `backend/pr/` | programma PR: codici e link dei PR, sconti e provvigioni per evento, classifica, pagamenti ai PR. Regole e API: [`docs/PROGRAMMA_PR.md`](docs/PROGRAMMA_PR.md) | `/api/pr/`, `/api/biglietteria/pr-codes/validate/` |
 | `client/` | sito pubblico, React + Vite + TS | `/` |

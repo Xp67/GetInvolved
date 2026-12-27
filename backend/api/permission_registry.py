@@ -93,9 +93,16 @@ PERMISSION_SEED = [
     ]),
 ]
 
-# Permissions assigned to the 'Base' role by default
+# Permissions assigned to the 'Base' role by default.
+# Il ruolo Base lo riceve chiunque si registri. GetInvolved vende i biglietti di
+# un solo evento: creare, modificare ed eliminare eventi spetta solo agli admin
+# (Super Admin, o un ruolo a cui l'admin assegna i permessi events.*).
 BASE_ROLE_PERMISSIONS = [
     Perms.EVENTS_VIEW_OWN,
+]
+
+# Permessi tolti al ruolo Base dalla migrazione api 0018.
+BASE_ROLE_REVOKED_PERMISSIONS = [
     Perms.EVENTS_CREATE,
     Perms.EVENTS_EDIT_OWN,
     Perms.EVENTS_DELETE_OWN,

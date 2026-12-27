@@ -8,6 +8,8 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 ### Riepilogo
 - Prima versione di GetInvolved come prodotto a catalogo ELEFIX.
 - Sito, pannello organizzatori (`/gestione/`) e API sullo stesso dominio.
+- Un sito vende i biglietti di un solo evento: gli eventi li crea solo
+  l'admin, chi si registra può comprare ma non creare eventi.
 - Biglietti in vendita sul sito: scegli la fascia, paghi con carta e ricevi
   i biglietti con QR per email, in PDF e su Google Wallet.
 - Fasce di prezzo in sequenza (early bird, prevendite), posti tenuti per
