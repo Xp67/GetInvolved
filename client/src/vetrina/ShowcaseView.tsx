@@ -58,7 +58,7 @@ const STATUS_LABEL: Record<string, string> = {
 export function SiteFooter({ adminUrl, siteName }: { adminUrl?: string; siteName?: string }) {
     return (
         <footer className="vetrina-footer">
-            <span>© {new Date().getFullYear()} {siteName || 'GetInvolved'}</span>
+            <span>© {new Date().getFullYear()} {siteName}</span>
             {adminUrl && <a href={adminUrl}>Area organizzatori</a>}
         </footer>
     );
