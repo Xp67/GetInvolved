@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-    IconButton, Skeleton, Stack, TextField, Typography,
+    Alert, Box, Button, Checkbox, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogContentText,
+    DialogTitle, FormControlLabel, IconButton, Radio, RadioGroup, Skeleton, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -22,6 +22,12 @@ import {
 } from '../../biglietteria/selection';
 import type { Offer, OfferCategory, PrValidation } from '../../biglietteria/types';
 import PendingOrdersNotice, { pendingOrderIds } from './PendingOrdersNotice';
+// --- add-on documenti: bonifico e fattura al checkout ---
+import FatturaForm from '../../documenti/FatturaForm';
+import {
+    erroriDalServer, fatturaVuota, haErrori, normalizzaFattura, validaFattura, type DatiFattura, type ErroriFattura,
+} from '../../documenti/fattura';
+// --- fine add-on documenti ---
 
 interface Props {
     eventId: number;
@@ -61,6 +67,14 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
     const [prPreview, setPrPreview] = useState<PrValidation | null>(null);
     const [prChecking, setPrChecking] = useState(false);
     const [profileName, setProfileName] = useState('');
+    // --- add-on documenti ---
+    const [metodo, setMetodo] = useState<'carta' | 'bonifico'>('carta');
+    const [vuoleFattura, setVuoleFattura] = useState(false);
+    const [fattura, setFattura] = useState<DatiFattura>(() => fatturaVuota());
+    const [fatturaErrors, setFatturaErrors] = useState<ErroriFattura>({});
+    const bonificoOk = !!config?.bonifico_available;
+    const metodoScelto = bonificoOk ? metodo : 'carta';
+    // --- fine add-on documenti ---
     const keyRef = useRef<{ key: string; fingerprint: string } | null>(null);
     const loggedIn = hasUsableSession();
     const problemRef = useRef<HTMLDivElement>(null);
@@ -161,10 +175,20 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
             if (first) document.getElementById(`holder-${first.replace(':', '-')}`)?.focus();
             return;
         }
+        const erroriFattura = vuoleFattura ? validaFattura(fattura) : {};
+        setFatturaErrors(erroriFattura);
+        if (haErrori(erroriFattura)) {
+            document.getElementById(`fattura-${Object.keys(erroriFattura)[0]}`)?.focus();
+            return;
+        }
         if (!hasUsableSession()) { goToAuth('/login'); return; }
 
+        const extra = {
+            ...(metodoScelto === 'bonifico' ? { metodo: 'bonifico' as const } : {}),
+            ...(vuoleFattura ? { fattura: normalizzaFattura(fattura) } : {}),
+        };
         // Stessa chiave solo se si ripete lo stesso tentativo (doppio clic, rete caduta).
-        const fingerprint = JSON.stringify(buildCheckoutRequest(eventId, selection, ''));
+        const fingerprint = JSON.stringify({ ...buildCheckoutRequest(eventId, selection, ''), metodo: metodoScelto });
         if (!keyRef.current || keyRef.current.fingerprint !== fingerprint) {
             keyRef.current = { key: newIdempotencyKey(), fingerprint };
         }
@@ -172,7 +196,7 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
         saveDraft(eventId, selection, safeSessionStorage());
         setSubmitting(true);
         try {
-            const res = await checkout(buildCheckoutRequest(eventId, selection, keyRef.current.key));
+            const res = await checkout({ ...buildCheckoutRequest(eventId, selection, keyRef.current.key), ...extra });
             keyRef.current = null;
             clearDraft(eventId, safeSessionStorage());
             navigate(`/ordini/${res.order.id}`, { state: { checkout: res } });
@@ -191,6 +215,13 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
         if (p.code === 'tier_changed') {
             const tc = getTierChange(p);
             if (tc) { setTierChange(tc); loadOffer(); return; }
+        }
+        if (p.code === 'fattura_non_valida') {
+            const e = erroriDalServer(p.data);
+            setFatturaErrors(e);
+            setVuoleFattura(true);
+            setTimeout(() => document.getElementById(`fattura-${Object.keys(e)[0] ?? 'denominazione'}`)?.focus(), 0);
+            return;
         }
         if (p.code === 'codice_pr_invalid') {
             setPrError(p.message);
@@ -242,7 +273,8 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
     const canBuyAnything = offer.sales_open && offer.categories.some(isBuyable);
     const chosen = sortedCats.filter((c) => (sel.quantities[c.id] ?? 0) > 0);
     const prValid = prPreview?.valid ? prPreview : null;
-    const submitLabel = submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti' : 'Vai al pagamento';
+    const submitLabel = submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti'
+        : metodoScelto === 'bonifico' ? 'Prenota e paga con bonifico' : 'Vai al pagamento';
     const ticketsLabel = `${total} ${total === 1 ? 'biglietto' : 'biglietti'}`;
 
     // Impaginazione (docs/tavole/Biglietti-*.dc.html): a sinistra fasce, nomi e codice PR;
@@ -328,6 +360,39 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
                         />
                     </div>
                 )}
+
+                {/* --- add-on documenti --- */}
+                {canBuyAnything && total > 0 && bonificoOk && (
+                    <div className="tp-metodo">
+                        <h3 className="tp-sottotitolo" id="tp-metodo-titolo">Come paghi</h3>
+                        <RadioGroup aria-labelledby="tp-metodo-titolo" value={metodo}
+                            onChange={(e) => setMetodo(e.target.value as 'carta' | 'bonifico')}>
+                            <FormControlLabel value="carta" control={<Radio />} label="Carta, subito online" />
+                            <FormControlLabel value="bonifico" control={<Radio />}
+                                label={`Bonifico bancario: i posti restano tuoi per ${config?.bonifico_days ?? 3} giorni`} />
+                        </RadioGroup>
+                        {metodo === 'bonifico' && (
+                            <p className="tp-nota">I biglietti arrivano quando il bonifico ci raggiunge: nel prossimo passo trovi IBAN e causale.</p>
+                        )}
+                    </div>
+                )}
+                {canBuyAnything && total > 0 && (
+                    <div className="tp-fattura">
+                        <FormControlLabel
+                            control={<Checkbox checked={vuoleFattura} onChange={(e) => setVuoleFattura(e.target.checked)} />}
+                            label="Mi serve la fattura"
+                        />
+                        <Collapse in={vuoleFattura} unmountOnExit>
+                            <Box sx={{ pt: 1 }}>
+                                <FatturaForm value={fattura} errors={fatturaErrors} onChange={(next, campo) => {
+                                    setFattura(next);
+                                    if (fatturaErrors[campo]) setFatturaErrors((e) => { const n = { ...e }; delete n[campo]; return n; });
+                                }} />
+                            </Box>
+                        </Collapse>
+                    </div>
+                )}
+                {/* --- fine add-on documenti --- */}
             </div>
 
             <aside className="tp-ordine gi-stub" aria-labelledby="tp-ordine-titolo">
@@ -408,7 +473,9 @@ export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) 
 
                     {canBuyAnything && (
                         <p className="tp-nota tp-ordine__tempo">
-                            Dopo questo passo i posti restano tuoi per {config?.reservation_minutes ?? 30} minuti mentre paghi.
+                            {metodoScelto === 'bonifico'
+                                ? `Dopo questo passo i posti restano tuoi per ${config?.bonifico_days ?? 3} giorni, il tempo di fare il bonifico.`
+                                : `Dopo questo passo i posti restano tuoi per ${config?.reservation_minutes ?? 30} minuti mentre paghi.`}
                         </p>
                     )}
                 </div>
