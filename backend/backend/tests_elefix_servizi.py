@@ -21,7 +21,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.management.commands.elefix_anonymize import COVERED
-from api.models import OrganizerProfile, Role, User
+from api.models import Role, User
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -77,11 +77,7 @@ class AnonymizeTests(TestCase):
     def setUp(self):
         self.mario = User.objects.create_user(
             username="mario", email="mario.rossi@gmail.com", password="segreta",
-            first_name="Mario", last_name="Rossi", phone_number="3331234567", location="Roma",
-        )
-        OrganizerProfile.objects.update_or_create(
-            user=self.mario,
-            defaults=dict(company_name="Rossi srl", vat_number="IT123", fiscal_code="RSSMRA80A01H501U"),
+            first_name="Mario", last_name="Rossi", phone_number="3331234567",
         )
         # Un utente vero che si chiama già come il valore anonimo di un altro.
         self.omonimo = User.objects.create_user(
@@ -95,20 +91,14 @@ class AnonymizeTests(TestCase):
         self.assertEqual(self.mario.email, "mario.rossi@gmail.com")
 
     @override_settings(ELEFIX_ENVIRONMENT="staging")
-    def test_anonymizes_users_and_organizers(self):
+    def test_anonymizes_users(self):
         call_command("elefix_anonymize", stdout=mock.Mock())
         self.mario.refresh_from_db()
         self.assertEqual(self.mario.email, f"utente-{self.mario.pk}@example.test")
         self.assertEqual(self.mario.username, f"utente-{self.mario.pk}")
         self.assertEqual((self.mario.first_name, self.mario.last_name), ("Utente", str(self.mario.pk)))
         self.assertIsNone(self.mario.phone_number)
-        self.assertIsNone(self.mario.location)
         self.assertFalse(self.mario.check_password("segreta"))
-        org = self.mario.organizer_profile
-        org.refresh_from_db()
-        self.assertIsNone(org.vat_number)
-        self.assertIsNone(org.fiscal_code)
-        self.assertNotIn("Rossi", org.company_name)
         self.omonimo.refresh_from_db()
         self.assertEqual(self.omonimo.email, f"utente-{self.omonimo.pk}@example.test")
 

@@ -7,10 +7,9 @@ dello staging (meglio vuoto che con dati veri). Tutto in una transazione:
 o si anonimizza tutto o niente.
 
 - utenti: email ``utente-<id>@example.test``, username, nome, telefono, bio,
-  avatar, luogo; password tutte uguali a ``STAGING_ANONYMIZE_PASSWORD`` se
+  avatar; password tutte uguali a ``STAGING_ANONYMIZE_PASSWORD`` se
   impostata (così il team entra con ``utente-<id>@example.test``), altrimenti
   inutilizzabili;
-- organizzatori: ragione sociale, indirizzo, partita IVA, nome, codice fiscale;
 - ordini e biglietti: email dell'acquirente, nomi dei titolari, id dei
   pagamenti e dei rimborsi Stripe, errori di pagamento;
 - PR: dati per i pagamenti (nome, codice fiscale, indirizzo, IBAN);
@@ -41,10 +40,7 @@ from django.db.models.functions import Cast, Concat
 COVERED = {
     ("api.User", "email"), ("api.User", "username"), ("api.User", "first_name"),
     ("api.User", "last_name"), ("api.User", "phone_number"), ("api.User", "bio"),
-    ("api.User", "avatar"), ("api.User", "location"), ("api.User", "password"),
-    ("api.OrganizerProfile", "company_name"), ("api.OrganizerProfile", "company_address"),
-    ("api.OrganizerProfile", "vat_number"), ("api.OrganizerProfile", "first_name_org"),
-    ("api.OrganizerProfile", "last_name_org"), ("api.OrganizerProfile", "fiscal_code"),
+    ("api.User", "avatar"), ("api.User", "password"),
     ("api.Ticket", "holder_name"),
     ("biglietteria.Order", "buyer_email"), ("biglietteria.Order", "stripe_payment_intent_id"),
     ("biglietteria.Order", "last_payment_error"),
@@ -88,7 +84,7 @@ class Command(BaseCommand):
         self.stdout.write(f"anonimizzazione completata: {summary}")
 
     def _anonymize(self) -> dict:
-        from api.models import OrganizerProfile, Ticket, User
+        from api.models import Ticket, User
         from biglietteria.models import (
             FiscalTitle, Order, OrderLine, OutboxEmail, PaymentRecord, Refund, WalletPass,
         )
@@ -106,12 +102,8 @@ class Command(BaseCommand):
             username=_pk_text("utente-"),
             first_name=Value("Utente"),
             last_name=Cast("pk", CharField()),
-            phone_number=None, bio=None, avatar=None, location=None,
+            phone_number=None, bio=None, avatar=None,
             password=make_password(password or None),
-        )
-        counts["organizzatori"] = OrganizerProfile.objects.update(
-            company_name=_pk_text("Organizzatore "), company_address=None, vat_number=None,
-            first_name_org=None, last_name_org=None, fiscal_code=None,
         )
         counts["biglietti"] = Ticket.objects.exclude(holder_name="").update(holder_name=_pk_text("Titolare "))
         counts["ordini"] = Order.objects.update(
