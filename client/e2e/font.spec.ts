@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { eventPublic, json, mockBaseApi } from './mocks';
 
 // Font dell'allestimento: titoli e testo in font diversi, caricati solo se servono.
@@ -52,4 +53,36 @@ test('finestra dell’anteprima: si ricarica quando il pannello salva', async ({
     ]);
     await expect(page.getByRole('heading', { level: 1, name: 'Halloween 2027' })).toBeVisible();
     expect(calls).toBeGreaterThan(prima);
+});
+
+test('font scaricati nei media (Google Fonts o indirizzo): file dal sito, mai da Google', async ({ page }, info) => {
+    const woff2 = readFileSync(new URL('../node_modules/@fontsource/creepster/files/creepster-latin-400-normal.woff2', import.meta.url));
+    const richieste: string[] = [];
+    page.on('request', (r) => richieste.push(r.url()));
+    await mockBaseApi(page);
+    await page.route('**/media/vetrina/font/**', (r) => r.fulfill({ status: 200, contentType: 'font/woff2', body: woff2 }));
+    const descrittore = (name: string, file: string, weight: string) => ({
+        family: `"${name}", Impact, system-ui, sans-serif`, name, label: name.split(' GI')[0], source: 'google', license: 'OFL',
+        files: [{ url: `/media/vetrina/font/${file}`, weight, style: 'normal', format: 'woff2', unicode_range: 'U+0000-00FF', preload: true }],
+    });
+    await page.route(/\/api\/vetrina\/(\?.*)?$/, (r) => json(r, 200, {
+        event: { ...eventPublic, status: 'PUBLISHED' },
+        theme: {
+            ...theme,
+            fonts: { heading: descrittore('Rubik Glitch GIabc123', 'abc/00-latin-400-normal.woff2', '400'), body: descrittore('Strega GIdef456', 'def/00-latin-400-700-normal.woff2', '400 700') },
+        },
+        preview: false,
+    }));
+    await page.goto('/');
+    const h1 = page.getByRole('heading', { level: 1, name: 'Halloween 2027' });
+    await expect(h1).toHaveCSS('font-family', /Rubik Glitch GIabc123/);
+    await expect(page.getByTestId('vetrina')).toHaveCSS('font-family', /Strega GIdef456/);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.fonts.check('16px "Rubik Glitch GIabc123"') && document.fonts.check('16px "Strega GIdef456"'))).toBe(true);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/font/scaricati-${info.project.name}.png` });
+    expect(richieste.filter((u) => /googleapis|gstatic/.test(u))).toEqual([]);
+    // i font in bundle della chiave (Nosifer, Lora) non servono
+    expect(richieste.filter((u) => /\/(nosifer|lora)-/.test(u))).toEqual([]);
+    expect(richieste.some((u) => u.includes('/media/vetrina/font/abc/'))).toBe(true);
 });

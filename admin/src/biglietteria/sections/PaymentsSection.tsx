@@ -103,7 +103,7 @@ export default function PaymentsSection() {
     useEffect(() => {
         load().then(s => {
             // Dal link nelle email di Stripe: apre subito la parte giusta
-            if (s && surface && s.state === 'connected') setEmbedded('management');
+            if (s && surface && s.state === 'connected' && !s.platform_account) setEmbedded('management');
             if (s && surface && s.state === 'incomplete') setEmbedded('onboarding');
         });
     }, [load, surface]);
@@ -117,6 +117,9 @@ export default function PaymentsSection() {
             setEmbedded('onboarding');
         } catch (e) {
             setError(apiErrorMessage(e, 'Collegamento non avviato.'));
+            // ELEFIX può aver creato l'account anche se la risposta non è arrivata:
+            // ricaricando lo stato compare "Completa il collegamento"
+            await load();
         } finally {
             setBusy(false);
         }
@@ -144,7 +147,14 @@ export default function PaymentsSection() {
                         <StatusPill tone={toneOf(view.color)} label={view.label} testId="payments-state" />
                     </Stack>
 
-                    {status.state === 'connected' && (
+                    {status.state === 'connected' && status.platform_account && (
+                        <Typography data-testid="payments-platform">
+                            Pagamenti attivi sull'account Stripe di ELEFIX: niente da collegare e nessuna commissione
+                            sulle vendite. Incassi, bonifici e rimborsi si vedono nella dashboard Stripe di ELEFIX.
+                        </Typography>
+                    )}
+
+                    {status.state === 'connected' && !status.platform_account && (
                         <>
                             <Typography sx={{ mb: 2 }}>
                                 Pagamenti attivi{status.payouts_enabled ? ' e bonifici abilitati' : ', bonifici non ancora abilitati'}.

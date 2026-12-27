@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import vetrinaFontMap from './vetrinaFontMap.js'
 
 // Istanza locale ELEFIX (docker-compose.dev.yml, guida ELEFIX §33.5): fuori dal
 // PC si pubblica una sola porta per il sito. Come in produzione, il sito fa da
@@ -20,7 +21,8 @@ if (devPanel) {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  // vetrinaFontMap: i font del tema per l'index.html servito da Django (backend/vetrina/head.py)
+  plugins: [react(), vetrinaFontMap()],
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, '../shared/src'),

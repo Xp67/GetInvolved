@@ -1,0 +1,33 @@
+{
+  "theme": {
+    "background_color": "#0b0b0f",
+    "surface_color": "#17171F",
+    "text_color": "#F5F5F5",
+    "primary_color": "#E11D48",
+    "accent_color": "rosso",
+    "heading_font": "creepster",
+    "body_font": "inter",
+    "background_image": "/media/vetrina/sfondi/notte \"1\".jpg",
+    "hero_image": "events/heroes/h.jpg",
+    "poster_image": null,
+    "logo": null,
+    "og_image": null
+  },
+  "vars": {
+    "--v-bg": "#0B0B0F",
+    "--v-surface": "#17171F",
+    "--v-text": "#F5F5F5",
+    "--v-text-muted": "rgba(245, 245, 245, 0.72)",
+    "--v-border": "rgba(245, 245, 245, 0.16)",
+    "--v-primary": "#E11D48",
+    "--v-on-primary": "#FFFFFF",
+    "--v-accent": "#F59E0B",
+    "--v-on-accent": "#000000",
+    "--v-on-surface": "#F5F5F5",
+    "--v-heading-font": "Creepster, Impact, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--v-body-font": "\"Inter Variable\", Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--v-body-numeric": "normal",
+    "--v-bg-image": "url(\"/media/vetrina/sfondi/notte %221%22.jpg\")",
+    "--v-hero-image": "url(\"/events/heroes/h.jpg\")"
+  }
+}

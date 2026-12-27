@@ -9,15 +9,116 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Nell'allestimento della vetrina si carica il **logo dell'evento**: compare
   in cima alla home, sopra la riga con la data. Il logo dell'organizzatore
   resta sui biglietti e non va più sulla home.
+- "Collega Stripe" non dà più «Il servizio pagamenti non risponde» quando
+  Stripe è lento; se l'errore capita lo stesso, la pagina mostra subito
+  "Completa il collegamento" con l'account già creato.
+- Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
+  lo dice e non chiede più di collegare un account.
 
 ### Added
-- `vetrina.EventTheme.logo` (migrazione `vetrina/0003_logo_evento`),
+- `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
   scrivibile da `PATCH /api/vetrina/eventi/<id>/tema/` con `remove_logo`.
 - Campo "Logo dell'evento" in `admin/src/vetrina/ThemeEditor.tsx`.
+- `platform_account` nello stato dei pagamenti (`is_platform` di ELEFIX, guida §8.1.2):
+  il pannello mostra "Pagamenti attivi sull'account Stripe di ELEFIX" senza
+  componenti di onboarding o gestione.
 
 ### Changed
 - `theme.logo` del sito pubblico viene dal tema, non più da
   `Event.organizer_logo`; `.gi-apertura__logo` più grande (fino a 128px).
+
+### Fixed
+- `biglietteria/connect.py`: attesa delle chiamate a ELEFIX da 10 a 30 secondi.
+- `PaymentsSection.tsx`: dopo un errore di "Collega Stripe" lo stato si ricarica.
+
+## [v0.3.1] - 2026-12-27
+
+### Riepilogo
+- La home si apre molto più in fretta col telefono: i colori dell'evento ci
+  sono da subito, titolo, data e conto alla rovescia compaiono senza
+  "Caricamento…" e il font dell'evento arriva insieme alla pagina.
+- Nell'allestimento dell'evento il font dei titoli e quello del testo si
+  possono scegliere anche da **Google Fonts** (ricerca per nome, categorie,
+  anteprima col titolo dell'evento) o **da un indirizzo** (un CSS o un file di
+  font). Il sito li scarica una volta e li serve da sé: chi visita la pagina non
+  contatta Google.
+- Nel pannello la sezione **Statistiche** (permesso "Statistiche: visite del
+  sito", solo Super Admin in partenza): visitatori, visite e pagine viste
+  degli ultimi 7 o 30 giorni, andamento giorno per giorno, pagine più viste
+  e da dove arrivano i visitatori, dai dati di Google Analytics che ELEFIX
+  raccoglie per il sito. Finché i visitatori non accettano i cookie dal
+  banner del consenso (in arrivo) o se Google Analytics non è attivo, la
+  sezione lo spiega invece di mostrare numeri vuoti.
+- Accanto, i numeri della festa che non chiedono cookie: biglietti venduti,
+  incasso, ingressi, partite e giocatori per gioco dell'evento corrente
+  (per chi vede vendite e giochi).
+
+### Added
+- Permesso `site.stats_view` (categoria Sito), dato al Super Admin dal seed
+  di `vetrina` dopo ogni `migrate`.
+- `admin/src/statistiche/`: `dati.ts` (risposta di `/api/elefix/analytics/`
+  → vista: stati, periodo, giorni senza visite a zero, quote) e
+  `StatisticheSection.tsx`; voce `statistiche` in `DashboardConfig` e
+  `permissionsConfig`.
+- Test: `admin/tests/unit/statistiche.test.ts`,
+  `admin/tests/e2e/statistiche.spec.js`, permessi in
+  `backend/backend/tests_elefix_servizi.py`.
+
+### Changed
+- `GET /api/elefix/analytics/` chiede `site.stats_view` oltre a essere
+  staff (prima bastava essere staff).
+- `client_spa` (`backend/spa.py`) mette in `<head>` di ogni pagina del sito,
+  con `backend/vetrina/head.py`: la risposta pubblica di `GET /api/vetrina/`
+  in `<script type="application/json" id="vetrina-iniziale">` (stessa cache e
+  invalidazione, escape di `json_script`), le variabili `--v-*` del tema su
+  `:root` più lo sfondo su `html` (`<style id="vetrina-tema">`), il preload dei
+  `.woff2` latin dei due font del tema e le loro regole `@font-face` in linea.
+  Niente di tutto questo con `?anteprima=<id>`; un errore non ferma la pagina.
+- Build del sito: il plugin `client/vetrinaFontMap.js` scrive
+  `dist/.vite/vetrina-font.json` (famiglia, `@font-face` con gli URL con hash e
+  `.woff2` da precaricare per ogni chiave di font, letti dai caricatori di
+  `client/src/vetrina/fonts.ts`). Senza la mappa niente font in `<head>`.
+- Sito: `SiteEventProvider` parte dai dati della pagina
+  (`client/src/vetrina/iniziale.ts`), applica il tema sulla radice prima del
+  primo render, rifà la richiesta in background e cambia la pagina solo se i
+  dati sono diversi; poi toglie lo stile del server.
+- Sito: solo la pagina Evento nel bundle principale (682 → 399 kB, gzip 220 →
+  134 kB); accesso, profilo, Biglietti, Chi siamo, ordine, onboarding e
+  `ProtectedRoute` (Material UI, Stripe, QR) si caricano con `React.lazy`.
+- `backend/wsgi.py` importa le URL all'avvio del worker di gunicorn, non alla
+  prima richiesta di un visitatore.
+- Font della vetrina da Google Fonts o da un indirizzo: modello
+  `vetrina.FontCaricato` (migrazione `vetrina` 0003) e campi
+  `heading_font_custom` / `body_font_custom` di `EventTheme`, che vincono sulle
+  chiavi in bundle. Il server scarica i file in `media/vetrina/font/<hash>/`
+  (Google: latin e latin-ext; titoli un peso, testo 400 e 700 o l'intervallo
+  variabile) e il tema pubblico porta `theme.fonts.heading` / `body` con i
+  descrittori sui media, usati da `head.py` (preload e `@font-face`) e dal sito
+  (`shared/src/vetrina/fontDescriptor.ts`). Con un font scaricato per il testo
+  `--v-body-numeric` è `normal`. Chiave della cache pubblica `vetrina:pubblica:v3`.
+- Nuove API (`site.showcase_manage`): `GET/POST /api/vetrina/font/google/`
+  (catalogo in cache 24 ore dalla Developer API con `GOOGLE_FONTS_API_KEY`,
+  facoltativa, o dai metadati pubblici di fonts.google.com; scaricamento di una
+  famiglia) e `POST /api/vetrina/font/indirizzo/`. Limiti per utente
+  `VETRINA_FONT_CATALOG_RATE` (120/min) e `VETRINA_FONT_DOWNLOAD_RATE` (20/ora).
+- Download sicuri (`vetrina/rete.py`): solo https sulla 443, IP pubblici dopo il
+  DNS e a ogni redirect (al massimo 3) con connessione all'IP controllato,
+  timeout, 2 MB per file e 6 MB per font, primi byte di woff2/woff/ttf/otf; del
+  CSS solo `@font-face` campo per campo, mai salvato né servito così com'è.
+- Pannello: selettore del font con le schede "Consigliati", "Google Fonts" e "Da
+  indirizzo" (`admin/src/vetrina/FontSourcePicker.tsx`, logica in
+  `fontPicker.ts`); anteprime del catalogo da fonts.googleapis.com solo nel
+  pannello. Tipi MIME dei font registrati per i media.
+- Test: `vetrina/tests_font.py` (catalogo con rete finta, CSS di Google, download,
+  blocchi SSRF, limiti, byte sbagliati, permessi, limite di richieste, `<head>`
+  coi file nei media), fixture `shared/fixtures/vetrina-tema-font.json` controllata
+  da backend e Vitest, unit `vetrinaFontPicker.test.ts`, e2e del pannello
+  (`vetrina-font-google.spec.js`) e del sito (`font.spec.ts`).
+- Test: `vetrina/tests_head.py` (escape, nessun evento, bozza, invalidazione
+  della cache, anteprima, mappa dei font assente o rotta), Vitest
+  `vetrina/iniziale.test.ts` (dati della pagina, variabili uguali al server su
+  `shared/fixtures/vetrina-tema.json`, mappa dei font), e2e della home coi dati
+  nella pagina e dell'anteprima.
 
 ## [v0.3.0] - 2026-12-27
 

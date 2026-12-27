@@ -194,6 +194,8 @@ export interface PaymentsStatus {
     reason?: string;
     detail?: string;
     connected?: boolean;
+    /** L'istanza incassa sull'account Stripe di ELEFIX: niente da collegare. */
+    platform_account?: boolean;
     stripe_account_id?: string | null;
     charges_enabled?: boolean;
     payouts_enabled?: boolean;

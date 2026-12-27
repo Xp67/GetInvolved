@@ -4,9 +4,10 @@ from __future__ import annotations
 from django.conf import settings
 from django.core.cache import cache
 
+from . import font_caricati
 from .models import SHOWCASE_VISIBLE_STATUSES, EventTheme, SiteSettings
 
-CACHE_KEY = 'vetrina:pubblica:v2'
+CACHE_KEY = 'vetrina:pubblica:v3'
 
 
 def cache_seconds() -> int:
@@ -36,7 +37,7 @@ def showcase_event():
         return None
     return (
         Event.objects.filter(pk=event_id, status__in=SHOWCASE_VISIBLE_STATUSES)
-        .select_related('theme', 'organizer')
+        .select_related('theme', 'theme__heading_font_custom', 'theme__body_font_custom', 'organizer')
         .first()
     )
 
@@ -75,6 +76,12 @@ def theme_payload(event) -> dict:
         'on_accent_color': contrast_color(theme.accent_color),
         'heading_font': theme.heading_font,
         'body_font': theme.body_font,
+        # font scaricati nei media (font_caricati.py): se ci sono vincono sulle
+        # chiavi qui sopra, nel sito e in head.py
+        'fonts': {
+            'heading': font_caricati.descriptor(theme.heading_font_custom),
+            'body': font_caricati.descriptor(theme.body_font_custom),
+        },
         'background_image': _url(theme.background_image),
         'hero_image': _url(event.hero_image),
         'poster_image': _url(event.poster_image),
