@@ -3,21 +3,21 @@ import {
     Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
 } from '@mui/material';
 import EventPicker from './EventPicker';
+import { SectionHeader, tabular } from './panel';
 
 /** Sezione legata a un evento: dall'editor dell'evento arriva `event`, dalla dashboard si sceglie. */
-export function EventScoped({ event, title, intro, children }: {
+export function EventScoped({ event, title, intro, actions, children }: {
     event?: { id: number; title?: string } | null;
     title: string;
     intro?: ReactNode;
+    actions?: ReactNode;
     children: (eventId: number) => ReactNode;
 }) {
     const [picked, setPicked] = useState<number | null>(null);
     const eventId = event?.id ?? picked;
     return (
         <Box>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>{title}</Typography>
-            {intro && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{intro}</Typography>}
-            {!event && <EventPicker value={picked} onChange={setPicked} />}
+            <SectionHeader title={title} intro={intro} actions={actions ?? (!event ? <EventPicker value={picked} onChange={setPicked} /> : undefined)} />
             {eventId ? <Box key={eventId}>{children(eventId)}</Box> : null}
         </Box>
     );
@@ -41,8 +41,8 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger = tr
     const [reason, setReason] = useState('');
     return (
         <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs"
-            TransitionProps={{ onExited: () => setReason('') }}>
-            <DialogTitle>{title}</DialogTitle>
+            TransitionProps={{ onExited: () => setReason('') }} aria-labelledby="gi-confirm-title">
+            <DialogTitle id="gi-confirm-title" sx={{ fontSize: '1.25rem', fontWeight: 700 }}>{title}</DialogTitle>
             <DialogContent>
                 <Box sx={{ mb: withReason ? 2 : 0 }}>{children}</Box>
                 {withReason && (
@@ -50,8 +50,8 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger = tr
                         inputProps={{ maxLength: 200, 'data-testid': 'confirm-reason' }} />
                 )}
             </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose} disabled={busy}>Annulla</Button>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: 'wrap', '& > .MuiButton-root': { minHeight: 44 } }}>
+                <Button onClick={onClose} disabled={busy} color="inherit">Annulla</Button>
                 <Button variant="contained" color={danger ? 'error' : 'primary'} disabled={busy} data-testid="confirm-ok"
                     onClick={() => onConfirm(reason.trim())} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>
                     {confirmLabel}
@@ -64,10 +64,10 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger = tr
 /** Numero grande con etichetta, per vendite e contatori. */
 export function BigNumber({ label, value, hint, color }: { label: string; value: ReactNode; hint?: ReactNode; color?: string }) {
     return (
-        <Box sx={{ p: 2, borderRadius: 3, border: '1px solid', borderColor: 'divider', minWidth: 0, height: '100%' }}>
-            <Typography variant="body2" color="text.secondary">{label}</Typography>
-            <Typography sx={{ fontSize: { xs: 26, sm: 32 }, fontWeight: 800, lineHeight: 1.15, color }}>{value}</Typography>
-            {hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}
+        <Box sx={{ p: 2, borderRadius: '10px', border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0, height: '100%' }}>
+            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>{label}</Typography>
+            <Typography sx={{ ...tabular, fontSize: { xs: '1.5625rem', md: '1.953rem' }, fontWeight: 720, fontStretch: '108%', lineHeight: 1.15, mt: 0.5, color, overflowWrap: 'anywhere' }}>{value}</Typography>
+            {hint && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, ...tabular }}>{hint}</Typography>}
         </Box>
     );
 }

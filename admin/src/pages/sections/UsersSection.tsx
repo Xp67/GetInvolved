@@ -1,4 +1,5 @@
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
+import { SectionHeader } from "../../biglietteria/components/panel";
 import UsersManagement from "../../components/UsersManagement";
 
 interface UsersSectionProps {
@@ -8,9 +9,7 @@ interface UsersSectionProps {
 export default function UsersSection({ userPermissions }: UsersSectionProps) {
     return (
         <Box>
-            <Box sx={{ mb: 4 }}>
-                <Typography variant="h4" fontWeight="bold">Gestione Utenti</Typography>
-            </Box>
+            <SectionHeader title="Utenti e ruoli" intro="Chi può entrare nel pannello e con quale ruolo." />
             <UsersManagement userPermissions={userPermissions} />
         </Box>
     );

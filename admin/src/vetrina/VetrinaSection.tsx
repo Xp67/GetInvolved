@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     Paper, Stack, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../biglietteria/api';
 import { getShowcaseSettings, setShowcaseEvent } from './api';
 import type { ShowcaseEventRow, ShowcaseSettings } from './types';
 import ThemeEditor from './ThemeEditor';
+import { BlockTitle, DataTable, RowCard, SectionHeader, StatusPill, toneOf } from '../biglietteria/components/panel';
 
 const STATUS: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'info' | 'error' }> = {
     DRAFT: { label: 'Bozza', color: 'default' },
@@ -36,9 +37,38 @@ function formatDate(date: string | null): string {
 
 type Pending = { event: ShowcaseEventRow | null } | null;
 
+function VetrinaPills({ ev }: { ev: ShowcaseEventRow }) {
+    return (
+        <Box sx={{ display: 'inline-flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {ev.is_showcase && <StatusPill tone="info" label="In vetrina" />}
+            <StatusPill tone={toneOf(STATUS[ev.status]?.color)} label={STATUS[ev.status]?.label ?? ev.status} />
+        </Box>
+    );
+}
+
+function VetrinaActions({ ev, phone, onEdit, onShowcase }: {
+    ev: ShowcaseEventRow; phone: boolean; onEdit: (ev: ShowcaseEventRow) => void; onShowcase: (ev: ShowcaseEventRow) => void;
+}) {
+    const h = phone ? 44 : 36;
+    return (
+        <Box sx={{ display: 'inline-flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end', width: phone ? '100%' : undefined, '& > *': phone ? { flex: '1 1 auto' } : {} }}>
+            <Button size="small" startIcon={<PaletteIcon />} onClick={() => onEdit(ev)} sx={{ minHeight: h }}>Allestimento</Button>
+            <Button size="small" startIcon={<VisibilityIcon />} href={previewUrl(ev.id)} target="_blank" rel="noopener" sx={{ minHeight: h }}>Anteprima</Button>
+            {!ev.is_showcase && (
+                <Button size="small" variant="contained" disabled={!ev.can_showcase} sx={{ minHeight: h }}
+                    title={ev.can_showcase ? '' : 'Solo gli eventi pubblicati possono andare in vetrina'}
+                    onClick={() => onShowcase(ev)}>
+                    Metti in vetrina
+                </Button>
+            )}
+        </Box>
+    );
+}
+
 export default function VetrinaSection() {
     const theme = useTheme();
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const phone = useMediaQuery(theme.breakpoints.down('md'));
     const [settings, setSettings] = useState<ShowcaseSettings | null>(null);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -81,28 +111,29 @@ export default function VetrinaSection() {
 
     return (
         <Box>
-            <Typography variant="h4" fontWeight="bold" gutterBottom>Vetrina del sito</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-                La home del sito mostra un evento alla volta, con il suo allestimento. Prepara colori e immagini
-                del prossimo evento e guardali in anteprima: il pubblico continua a vedere quello in vetrina.
-            </Typography>
+            <SectionHeader title="Vetrina del sito"
+                intro="La home del sito mostra un evento alla volta, con il suo allestimento. Prepara colori e immagini del prossimo evento e guardali in anteprima: il pubblico continua a vedere quello in vetrina."
+                actions={<Button variant="outlined" href={`${siteBase}/`} target="_blank" rel="noopener" sx={{ minHeight: 44 }}>Apri il sito</Button>} />
 
             {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
             {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
 
             {settings && (
                 <>
-                    <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, mb: 3, borderRadius: 3 }}>
+                    <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3, borderColor: current ? 'primary.main' : 'divider' }} data-testid="vetrina-corrente">
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-                            <StorefrontIcon color="primary" sx={{ fontSize: 40 }} />
-                            <Box sx={{ flexGrow: 1 }}>
-                                <Typography variant="overline" color="text.secondary">In vetrina ora</Typography>
+                            <StorefrontIcon color="primary" sx={{ fontSize: 32, display: { xs: 'none', sm: 'block' } }} />
+                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>In vetrina ora</Typography>
                                 {current ? (
                                     <>
-                                        <Typography variant="h6" fontWeight="bold">{current.title}</Typography>
+                                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                                            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700 }}>{current.title}</Typography>
+                                            <StatusPill tone={toneOf(STATUS[current.status]?.color)} label={STATUS[current.status]?.label ?? current.status} />
+                                        </Stack>
                                         <Typography variant="body2" color="text.secondary">
-                                            {formatDate(current.date)} · {STATUS[current.status]?.label ?? current.status}
-                                            {settings.updated_by_name && ` · scelto da ${settings.updated_by_name}`}
+                                            {formatDate(current.date)}
+                                            {settings.updated_by_name && `, scelto da ${settings.updated_by_name}`}
                                         </Typography>
                                         {current.status !== 'PUBLISHED' && (
                                             <Typography variant="body2" color="warning.main">
@@ -113,13 +144,10 @@ export default function VetrinaSection() {
                                         )}
                                     </>
                                 ) : (
-                                    <Typography variant="h6">Nessun evento: il sito mostra "prossimo evento in arrivo"</Typography>
+                                    <Typography sx={{ fontSize: '1.25rem', fontWeight: 700 }}>Nessun evento: il sito mostra "prossimo evento in arrivo"</Typography>
                                 )}
                             </Box>
                             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                                <Button variant="outlined" href={`${siteBase}/`} target="_blank" rel="noopener" sx={{ minHeight: 44 }}>
-                                    Apri il sito
-                                </Button>
                                 {current && (
                                     <Button color="error" onClick={() => setPending({ event: null })} sx={{ minHeight: 44 }}>
                                         Togli dalla vetrina
@@ -129,65 +157,37 @@ export default function VetrinaSection() {
                         </Stack>
                     </Paper>
 
-                    <Typography variant="h6" fontWeight="bold" sx={{ mb: 1.5 }}>Eventi e allestimenti</Typography>
-                    {settings.events.length === 0 && <Typography color="text.secondary">Nessun evento: crealo dalla sezione Eventi.</Typography>}
-                    <Stack spacing={1.5}>
-                        {settings.events.map((ev) => (
-                            <Paper key={ev.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }} data-testid={`vetrina-evento-${ev.id}`}>
-                                <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
-                                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                                            <Typography fontWeight="bold" noWrap>{ev.title}</Typography>
-                                            <Chip size="small" label={STATUS[ev.status]?.label ?? ev.status} color={STATUS[ev.status]?.color ?? 'default'} />
-                                            {ev.is_showcase && <Chip size="small" color="primary" icon={<StorefrontIcon />} label="In vetrina" />}
-                                        </Stack>
-                                        <Typography variant="body2" color="text.secondary">
-                                            {formatDate(ev.date)} · {ev.theme_updated_at ? 'allestimento personalizzato' : 'allestimento predefinito'}
-                                        </Typography>
-                                    </Box>
-                                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                                        <Button startIcon={<PaletteIcon />} onClick={() => setEditing(ev)} sx={{ minHeight: 44 }}>
-                                            Allestimento
-                                        </Button>
-                                        <Button startIcon={<VisibilityIcon />} href={previewUrl(ev.id)} target="_blank" rel="noopener" sx={{ minHeight: 44 }}>
-                                            Anteprima
-                                        </Button>
-                                        {!ev.is_showcase && (
-                                            <Button
-                                                variant="contained"
-                                                disabled={!ev.can_showcase}
-                                                title={ev.can_showcase ? '' : 'Solo gli eventi pubblicati possono andare in vetrina'}
-                                                onClick={() => setPending({ event: ev })}
-                                                sx={{ minHeight: 44 }}
-                                            >
-                                                Metti in vetrina
-                                            </Button>
-                                        )}
-                                    </Stack>
-                                </Stack>
-                                {!ev.can_showcase && !ev.is_showcase && (
-                                    <Typography variant="caption" color="text.secondary">
-                                        Va in vetrina solo quando è pubblicato.
-                                    </Typography>
-                                )}
-                            </Paper>
-                        ))}
-                    </Stack>
+                    <BlockTitle>Eventi e allestimenti</BlockTitle>
+                    <DataTable rows={settings.events} rowKey={(ev) => ev.id} rowTestId={(ev) => `vetrina-evento-${ev.id}`}
+                        empty="Nessun evento: crealo dalla sezione Eventi." minWidth={720}
+                        columns={[
+                            { key: 'title', label: 'Evento', render: (ev) => <Typography variant="body2" fontWeight={700}>{ev.title}</Typography> },
+                            { key: 'date', label: 'Data', nowrap: true, render: (ev) => formatDate(ev.date) },
+                            { key: 'status', label: 'Stato', render: (ev) => <VetrinaPills ev={ev} /> },
+                            { key: 'theme', label: 'Allestimento', render: (ev) => ev.theme_updated_at ? 'Personalizzato' : 'Predefinito' },
+                            { key: 'act', label: 'Azioni', align: 'right', nowrap: true, render: (ev) => <VetrinaActions ev={ev} phone={phone} onEdit={setEditing} onShowcase={(e) => setPending({ event: e })} /> },
+                        ]}
+                        card={(ev) => (
+                            <RowCard title={ev.title} status={<VetrinaPills ev={ev} />}
+                                lines={[formatDate(ev.date), ev.theme_updated_at ? 'Allestimento personalizzato' : 'Allestimento predefinito',
+                                    !ev.can_showcase && !ev.is_showcase ? 'Va in vetrina solo quando è pubblicato.' : null]}
+                                action={<VetrinaActions ev={ev} phone={phone} onEdit={setEditing} onShowcase={(e) => setPending({ event: e })} />} />
+                        )} />
                 </>
             )}
 
             <Dialog open={!!pending} onClose={() => !saving && setPending(null)} fullScreen={fullScreen}>
-                <DialogTitle>{pending?.event ? 'Cambiare evento in vetrina?' : 'Togliere l\'evento dalla vetrina?'}</DialogTitle>
+                <DialogTitle>{pending?.event ? `Metti in vetrina "${pending.event.title}"?` : 'Togli dalla vetrina?'}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
                         {pending?.event ? (
                             <>
-                                La home del sito mostrerà subito <strong>{pending.event.title}</strong> con il suo allestimento
+                                Metti in vetrina <strong>{pending.event.title}</strong>: la home del sito lo mostrerà subito con il suo allestimento
                                 {current ? <> al posto di <strong>{current.title}</strong></> : null}, per tutti i visitatori.
                                 Le anteprime sui social si aggiornano alla prossima condivisione.
                             </>
                         ) : (
-                            <>La home del sito mostrerà la pagina "prossimo evento in arrivo" finché non scegli un altro evento.</>
+                            <>Togli dalla vetrina <strong>{current?.title}</strong>: la home del sito mostrerà la pagina "prossimo evento in arrivo" finché non scegli un altro evento.</>
                         )}
                     </DialogContentText>
                     {pending?.event && (
@@ -197,7 +197,7 @@ export default function VetrinaSection() {
                     )}
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setPending(null)} disabled={saving} sx={{ minHeight: 44 }}>Annulla</Button>
+                    <Button onClick={() => setPending(null)} disabled={saving} color="inherit" sx={{ minHeight: 44 }}>Annulla</Button>
                     <Button
                         variant="contained"
                         color={pending?.event ? 'primary' : 'error'}
@@ -205,7 +205,7 @@ export default function VetrinaSection() {
                         disabled={saving}
                         sx={{ minHeight: 44 }}
                     >
-                        {pending?.event ? 'Sì, metti in vetrina' : 'Sì, togli'}
+                        {pending?.event ? 'Metti in vetrina' : 'Togli dalla vetrina'}
                     </Button>
                 </DialogActions>
             </Dialog>

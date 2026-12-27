@@ -58,7 +58,7 @@ export default function EventPicker({ value, onChange }: EventPickerProps) {
     if (!events.length) return <Typography color="text.secondary" sx={{ py: 2 }}>Nessun evento disponibile.</Typography>;
 
     return (
-        <TextField select label="Evento" value={value ?? ''} size="small" sx={{ minWidth: 260, mb: 3 }}
+        <TextField select label="Evento" value={value ?? ''} size="small" sx={{ minWidth: { xs: '100%', sm: 260 } }}
             onChange={e => {
                 const id = Number(e.target.value) || null;
                 if (id) localStorage.setItem(STORAGE_KEY, String(id));

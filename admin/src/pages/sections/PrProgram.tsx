@@ -14,6 +14,8 @@ import DownloadIcon from "@mui/icons-material/Download";
 import InfoIcon from "@mui/icons-material/Info";
 import PaidIcon from "@mui/icons-material/Paid";
 import api from "../../api";
+import { BigNumber } from "../../biglietteria/components/common";
+import { BlockTitle, DataTable, FilterBar, KpiGrid, RowCard, SectionHeader, StatusPill, tabular } from "../../biglietteria/components/panel";
 
 const euro = (cents: number) => (cents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("it-IT") : "-");
@@ -35,6 +37,17 @@ interface ProfileRow {
 interface EventBrief { id: number; title: string; date: string | null; status?: string; programme_enabled?: boolean }
 
 // --- PR -----------------------------------------------------------------------
+
+function PrPills({ row }: { row: ProfileRow }) {
+    return (
+        <Box sx={{ display: "inline-flex", gap: 0.5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {row.status === "active"
+                ? <StatusPill tone="ok" label="Attivo" />
+                : <StatusPill tone="warn" label="Sospeso" title={row.suspended_reason || undefined} />}
+            {row.payout_requested_at && <StatusPill tone="info" label="Chiede il pagamento" />}
+        </Box>
+    );
+}
 
 function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boolean }) {
     const [rows, setRows] = useState<ProfileRow[]>([]);
@@ -75,9 +88,9 @@ function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boo
     return (
         <Box>
             {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>{error}</Alert>}
-            <Box sx={{ display: "flex", gap: 2, mb: 2, flexWrap: "wrap" }}>
-                <TextField size="small" label="Cerca (codice, username, email)" value={search}
-                    onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 240, flex: isMobile ? 1 : undefined }} />
+            <FilterBar>
+                <TextField className="gi-grow" size="small" label="Cerca (codice, username, email)" value={search}
+                    onChange={(e) => setSearch(e.target.value)} />
                 <FormControl size="small" sx={{ minWidth: 150 }}>
                     <InputLabel>Stato</InputLabel>
                     <Select label="Stato" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -93,61 +106,56 @@ function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boo
                         {events.map((ev) => <MenuItem key={ev.id} value={String(ev.id)}>{ev.title}</MenuItem>)}
                     </Select>
                 </FormControl>
-            </Box>
-            <TableContainer component={Paper} elevation={0} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
-                <Table size="small" sx={{ minWidth: 760 }}>
-                    <TableHead sx={{ bgcolor: "action.hover" }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: "bold" }}>PR</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }}>Codice</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }}>Stato</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Clic</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Biglietti</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Maturata</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Da pagare</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Pagata</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Azioni</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4 }}><CircularProgress size={24} /></TableCell></TableRow>
-                        ) : rows.length === 0 ? (
-                            <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4 }}>Nessun PR.</TableCell></TableRow>
-                        ) : rows.map((row) => (
-                            <TableRow key={row.id} hover>
-                                <TableCell>
-                                    <Typography variant="body2" fontWeight="bold">{row.nickname || row.username}</Typography>
-                                    <Typography variant="caption" color="text.secondary">{row.email}</Typography>
-                                </TableCell>
-                                <TableCell sx={{ fontFamily: "monospace" }}>{row.code}</TableCell>
-                                <TableCell>
-                                    {row.status === "active"
-                                        ? <Chip size="small" color="success" label="Attivo" />
-                                        : <Tooltip title={row.suspended_reason || ""}><Chip size="small" color="warning" label="Sospeso" /></Tooltip>}
-                                    {row.payout_requested_at && <Chip size="small" color="info" label="Chiede il pagamento" sx={{ ml: 0.5 }} />}
-                                </TableCell>
-                                <TableCell align="right">{row.clicks_total}</TableCell>
-                                <TableCell align="right">{row.tickets_sold}</TableCell>
-                                <TableCell align="right">{euro(row.commission_accrued_cents)}</TableCell>
-                                <TableCell align="right">{euro(row.commission_payable_cents)}</TableCell>
-                                <TableCell align="right">{euro(row.commission_paid_cents)}</TableCell>
-                                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                                    <Tooltip title="Dettaglio"><IconButton size="small" onClick={() => openDetail(row)}><InfoIcon fontSize="small" /></IconButton></Tooltip>
-                                    {row.status === "active" ? (
-                                        <Tooltip title="Sospendi"><IconButton size="small" color="warning" onClick={() => { setReason(""); setSuspendFor(row); }}><BlockIcon fontSize="small" /></IconButton></Tooltip>
-                                    ) : (
-                                        <Tooltip title="Riattiva"><IconButton size="small" color="success" onClick={() => reactivate(row)}><CheckCircleIcon fontSize="small" /></IconButton></Tooltip>
-                                    )}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+            </FilterBar>
+            {!loading && rows.length > 0 && (
+                <KpiGrid>
+                    <BigNumber label="PR attivi" value={rows.filter((r) => r.status === "active").length} hint={`su ${rows.length}`} />
+                    <BigNumber label="Biglietti venduti" value={rows.reduce((t, r) => t + r.tickets_sold, 0)} />
+                    <BigNumber label="Da pagare" value={euro(rows.reduce((t, r) => t + r.commission_payable_cents, 0))}
+                        hint={`${rows.filter((r) => r.payout_requested_at).length} chiedono il pagamento`} />
+                </KpiGrid>
+            )}
+            <DataTable rows={rows} loading={loading} rowKey={(r) => r.id} empty="Nessun PR." minWidth={760}
+                columns={[
+                    { key: "pr", label: "PR", render: (row) => <><Typography variant="body2" fontWeight={700}>{row.nickname || row.username}</Typography><Typography variant="caption" color="text.secondary">{row.email}</Typography></> },
+                    { key: "code", label: "Codice", render: (row) => <Box component="span" sx={{ fontFamily: "monospace" }}>{row.code}</Box> },
+                    { key: "status", label: "Stato", render: (row) => <PrPills row={row} /> },
+                    { key: "clicks", label: "Clic", numeric: true, render: (row) => row.clicks_total },
+                    { key: "tickets", label: "Biglietti", numeric: true, render: (row) => row.tickets_sold },
+                    { key: "accrued", label: "Maturata", numeric: true, render: (row) => euro(row.commission_accrued_cents) },
+                    { key: "payable", label: "Da pagare", numeric: true, render: (row) => euro(row.commission_payable_cents) },
+                    { key: "paid", label: "Pagata", numeric: true, render: (row) => euro(row.commission_paid_cents) },
+                    { key: "act", label: "Azioni", align: "right", nowrap: true, render: (row) => (
+                        <>
+                            <Tooltip title="Dettaglio"><IconButton size="small" aria-label="Dettaglio" onClick={() => openDetail(row)}><InfoIcon fontSize="small" /></IconButton></Tooltip>
+                            {row.status === "active" ? (
+                                <Tooltip title="Sospendi"><IconButton size="small" aria-label="Sospendi" color="warning" onClick={() => { setReason(""); setSuspendFor(row); }}><BlockIcon fontSize="small" /></IconButton></Tooltip>
+                            ) : (
+                                <Tooltip title="Riattiva"><IconButton size="small" aria-label="Riattiva" color="success" onClick={() => reactivate(row)}><CheckCircleIcon fontSize="small" /></IconButton></Tooltip>
+                            )}
+                        </>
+                    ) },
+                ]}
+                card={(row) => (
+                    <RowCard
+                        title={<>{row.nickname || row.username} <Box component="span" sx={{ fontFamily: "monospace", fontWeight: 400, color: "text.secondary" }}>{row.code}</Box></>}
+                        status={<PrPills row={row} />}
+                        lines={[
+                            `${row.tickets_sold} biglietti, ${row.clicks_total} clic`,
+                            `Maturata ${euro(row.commission_accrued_cents)}, pagata ${euro(row.commission_paid_cents)}`,
+                        ]}
+                        aside={<Box sx={{ textAlign: "right" }}><Typography variant="caption" color="text.secondary" display="block">da pagare</Typography>{euro(row.commission_payable_cents)}</Box>}
+                        action={<>
+                            <Button variant="outlined" size="small" sx={{ minHeight: 44 }} onClick={() => openDetail(row)}>Dettaglio</Button>
+                            {row.status === "active"
+                                ? <Button color="warning" size="small" sx={{ minHeight: 44 }} onClick={() => { setReason(""); setSuspendFor(row); }}>Sospendi</Button>
+                                : <Button color="success" size="small" sx={{ minHeight: 44 }} onClick={() => reactivate(row)}>Riattiva</Button>}
+                        </>}
+                    />
+                )} />
 
             <Dialog open={!!suspendFor} onClose={() => setSuspendFor(null)} fullWidth maxWidth="xs">
-                <DialogTitle>Sospendi {suspendFor?.code}</DialogTitle>
+                <DialogTitle>Sospendi il PR {suspendFor?.code}?</DialogTitle>
                 <DialogContent>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                         Link e codice smettono di funzionare subito. Le vendite già pagate restano; le provvigioni dei pagamenti
@@ -156,8 +164,8 @@ function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boo
                     <TextField fullWidth label="Motivo (lo vede il PR)" value={reason} onChange={(e) => setReason(e.target.value)} />
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setSuspendFor(null)}>Annulla</Button>
-                    <Button color="warning" variant="contained" onClick={suspend}>Sospendi</Button>
+                    <Button onClick={() => setSuspendFor(null)} color="inherit">Annulla</Button>
+                    <Button color="warning" variant="contained" onClick={suspend}>Sospendi il PR</Button>
                 </DialogActions>
             </Dialog>
 
@@ -166,12 +174,12 @@ function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boo
                 <DialogContent>
                     {detail && (
                         <Box>
-                            <Typography variant="body2">{detail.name || detail.username} · {detail.email} · iscritto il {date(detail.joined_at)}</Typography>
+                            <Typography variant="body2">{detail.name || detail.username}, {detail.email}. Iscritto il {date(detail.joined_at)}.</Typography>
                             <Typography variant="body2" sx={{ mt: 1 }}>
                                 Codici: {detail.codes.map((c: any) => `${c.code}${c.retired_at ? " (ritirato)" : ""}`).join(", ")}
                             </Typography>
-                            <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Per evento</Typography>
-                            <Table size="small">
+                            <Box sx={{ mt: 2 }}><BlockTitle>Per evento</BlockTitle></Box>
+                            <TableContainer sx={{ overflowX: "auto" }}><Table size="small" sx={{ minWidth: 560, ...tabular }}>
                                 <TableHead>
                                     <TableRow>
                                         <TableCell>Evento</TableCell><TableCell align="right">Biglietti</TableCell>
@@ -190,17 +198,17 @@ function ProfilesTab({ events, isMobile }: { events: EventBrief[]; isMobile: boo
                                         </TableRow>
                                     ))}
                                 </TableBody>
-                            </Table>
-                            <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Dati per il pagamento</Typography>
+                            </Table></TableContainer>
+                            <Box sx={{ mt: 2 }}><BlockTitle>Dati per il pagamento</BlockTitle></Box>
                             {detail.payout_details ? (
                                 <Typography variant="body2">
-                                    {detail.payout_details.full_name} · CF {detail.payout_details.fiscal_code} · {detail.payout_details.address}<br />
-                                    IBAN {detail.payout_details.iban} · prestazione occasionale accettata il {date(detail.payout_details.occasional_work_accepted_at)}
+                                    {detail.payout_details.full_name}, CF {detail.payout_details.fiscal_code}, {detail.payout_details.address}<br />
+                                    IBAN {detail.payout_details.iban}. Prestazione occasionale accettata il {date(detail.payout_details.occasional_work_accepted_at)}.
                                 </Typography>
                             ) : <Typography variant="body2" color="text.secondary">Non ancora chiesti (il PR non ha chiesto il pagamento).</Typography>}
                             {detail.payouts.length > 0 && (
                                 <>
-                                    <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Pagamenti</Typography>
+                                    <Box sx={{ mt: 2 }}><BlockTitle>Pagamenti</BlockTitle></Box>
                                     {detail.payouts.map((p: any) => (
                                         <Typography key={p.id} variant="body2">
                                             {p.status === "paid" ? `Pagato ${euro(p.amount_cents)} il ${date(p.paid_at)} ${p.reference ? `(${p.reference})` : ""}` : `Richiesto il ${date(p.requested_at)}`}
@@ -285,7 +293,7 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
 
     return (
         <Box>
-            <FormControl size="small" sx={{ minWidth: 260, mb: 3 }}>
+            <FormControl size="small" sx={{ minWidth: { xs: "100%", sm: 260 }, mb: 3 }}>
                 <InputLabel>Evento</InputLabel>
                 <Select label="Evento" value={eventId} onChange={(e) => setEventId(e.target.value)}>
                     {events.map((ev) => <MenuItem key={ev.id} value={String(ev.id)}>{ev.title} {ev.date ? `(${date(ev.date)})` : ""}</MenuItem>)}
@@ -293,34 +301,27 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
             </FormControl>
 
             {summary && (
-                <Grid container spacing={2} sx={{ mb: 3 }}>
+                <>
+                <KpiGrid sx={{ mb: summary.commission_reversed_after_payout > 0 ? 1.5 : 3 }}>
                     {[
                         ["Biglietti con PR", summary.tickets_with_pr], ["Biglietti senza PR", summary.tickets_without_pr],
                         ["PR che hanno venduto", summary.active_prs], ["Sconti dati", euro(summary.discount_given_cents)],
                         ["Provvigioni maturate", euro(summary.commission_accrued_cents)], ["Provvigioni pagate", euro(summary.commission_paid_cents)],
-                    ].map(([label, value]) => (
-                        <Grid key={String(label)} size={{ xs: 6, md: 2 }}>
-                            <Paper elevation={0} sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
-                                <Typography variant="caption" color="text.secondary">{label}</Typography>
-                                <Typography variant="h6" fontWeight="bold">{value}</Typography>
-                            </Paper>
-                        </Grid>
-                    ))}
+                    ].map(([label, value]) => <BigNumber key={String(label)} label={String(label)} value={value} />)}
+                </KpiGrid>
                     {summary.commission_reversed_after_payout > 0 && (
-                        <Grid size={12}>
-                            <Alert severity="warning">
+                            <Alert severity="warning" sx={{ mb: 3 }}>
                                 {summary.commission_reversed_after_payout} provvigioni già pagate sono state stornate (biglietto rimborsato dopo il pagamento al PR): da recuperare a mano.
                             </Alert>
-                        </Grid>
                     )}
-                </Grid>
+                </>
             )}
 
-            <Paper elevation={0} sx={{ p: 3, border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
+            <Paper sx={{ p: { xs: 2, md: 3 } }}>
                 <FormControlLabel control={<Switch checked={rule.enabled} onChange={(e) => setRule({ ...rule, enabled: e.target.checked })} />}
                     label="Programma PR aperto per questo evento" />
 
-                <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2, mb: 1 }}>Sconto per il cliente</Typography>
+                <Box sx={{ mt: 2 }}><BlockTitle>Sconto per il cliente</BlockTitle></Box>
                 <Grid container spacing={2}>
                     <Grid size={{ xs: 12, md: 4 }}>
                         <FormControl fullWidth size="small">
@@ -333,13 +334,13 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
                         </FormControl>
                     </Grid>
                     {rule.discount_type !== "none" && (
-                        <Grid size={{ xs: 6, md: 2 }}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <TextField fullWidth size="small" label={rule.discount_type === "percent" ? "%" : "€"} value={rule.discount_value}
                                 onChange={(e) => setRule({ ...rule, discount_value: e.target.value })} />
                         </Grid>
                     )}
                     {rule.discount_type === "fixed" && (
-                        <Grid size={{ xs: 6, md: 2 }}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <FormControl fullWidth size="small">
                                 <InputLabel>Per</InputLabel>
                                 <Select label="Per" value={rule.fixed_scope} onChange={(e) => setRule({ ...rule, fixed_scope: e.target.value as Rule["fixed_scope"] })}>
@@ -351,11 +352,11 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
                     )}
                     {rule.discount_type !== "none" && (
                         <>
-                            <Grid size={{ xs: 6, md: 2 }}>
+                            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                                 <TextField fullWidth size="small" label="Massimo per ordine € (0 = nessuno)" value={maxDiscount}
                                     onChange={(e) => setMaxDiscount(e.target.value)} />
                             </Grid>
-                            <Grid size={{ xs: 6, md: 2 }}>
+                            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                                 <TextField fullWidth size="small" type="number" label="Ordini scontati per PR (0 = senza limite)"
                                     value={rule.max_discounted_orders_per_pr}
                                     onChange={(e) => setRule({ ...rule, max_discounted_orders_per_pr: Math.max(0, parseInt(e.target.value) || 0) })} />
@@ -367,9 +368,9 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
                     )}
                 </Grid>
 
-                <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 3, mb: 1 }}>Provvigione per il PR</Typography>
+                <Box sx={{ mt: 3 }}><BlockTitle>Provvigione per il PR</BlockTitle></Box>
                 <Grid container spacing={2}>
-                    <Grid size={{ xs: 6, md: 3 }}>
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                         <TextField fullWidth size="small" label="€ per biglietto" value={commission} onChange={(e) => setCommission(e.target.value)} />
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
@@ -380,7 +381,7 @@ function RulesTab({ events, onSaved }: { events: EventBrief[]; onSaved: () => vo
                     Livelli: dal biglietto n° in poi (contando i biglietti di quel PR su questo evento) la provvigione diventa quella indicata.
                 </Typography>
                 {rule.commission_levels.map((lvl, i) => (
-                    <Box key={i} sx={{ display: "flex", gap: 2, mt: 1, alignItems: "center" }}>
+                    <Box key={i} sx={{ display: "flex", gap: 1.5, mt: 1.5, alignItems: "center", flexWrap: "wrap", "& .MuiTextField-root": { flex: "1 1 140px" } }}>
                         <TextField size="small" type="number" label="Dal biglietto n°" value={lvl.from_ticket}
                             onChange={(e) => {
                                 const levels = [...rule.commission_levels];
@@ -453,40 +454,32 @@ function PayoutsTab() {
                 I PR possono chiedere il pagamento da {euro(data.threshold_cents)} e solo allora lasciano codice fiscale e IBAN.
             </Typography>
             {/* TODO legale: ritenuta d'acconto e ricevuta della prestazione occasionale da confermare con il commercialista. */}
+            <KpiGrid>
+                <BigNumber label="PR da pagare" value={data.results.length} />
+                <BigNumber label="Totale da pagare" value={euro(data.results.reduce((t: number, r: any) => t + r.amount_cents, 0))} />
+            </KpiGrid>
             <Button variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} sx={{ mb: 2 }}>Esporta CSV da pagare</Button>
-            <TableContainer component={Paper} elevation={0} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
-                <Table size="small" sx={{ minWidth: 640 }}>
-                    <TableHead sx={{ bgcolor: "action.hover" }}>
-                        <TableRow>
-                            <TableCell sx={{ fontWeight: "bold" }}>PR</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }}>Codice</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Biglietti</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Importo</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }}>Richiesta</TableCell>
-                            <TableCell sx={{ fontWeight: "bold" }} align="right">Azioni</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {data.results.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}>Niente da pagare.</TableCell></TableRow>
-                        ) : data.results.map((r: any) => (
-                            <TableRow key={r.profile_id}>
-                                <TableCell>{r.nickname || r.email}{r.status !== "active" && <Chip size="small" color="warning" label="Sospeso" sx={{ ml: 1 }} />}</TableCell>
-                                <TableCell sx={{ fontFamily: "monospace" }}>{r.code}</TableCell>
-                                <TableCell align="right">{r.tickets}</TableCell>
-                                <TableCell align="right">{euro(r.amount_cents)}</TableCell>
-                                <TableCell>{r.requested_at ? date(r.requested_at) : "-"}{!r.has_payout_details && " (mancano i dati)"}</TableCell>
-                                <TableCell align="right">
-                                    <Button size="small" startIcon={<PaidIcon />} onClick={() => setPayFor(r)}>Segna come pagato</Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+            <DataTable rows={data.results as any[]} rowKey={(r) => r.profile_id} empty="Niente da pagare." minWidth={640}
+                columns={[
+                    { key: "pr", label: "PR", render: (r) => <>{r.nickname || r.email}{r.status !== "active" && <Box component="span" sx={{ ml: 1 }}><StatusPill tone="warn" label="Sospeso" /></Box>}</> },
+                    { key: "code", label: "Codice", render: (r) => <Box component="span" sx={{ fontFamily: "monospace" }}>{r.code}</Box> },
+                    { key: "tickets", label: "Biglietti", numeric: true, render: (r) => r.tickets },
+                    { key: "amount", label: "Importo", numeric: true, render: (r) => euro(r.amount_cents) },
+                    { key: "req", label: "Richiesta", render: (r) => <>{r.requested_at ? date(r.requested_at) : "-"}{!r.has_payout_details && " (mancano i dati)"}</> },
+                    { key: "act", label: "Azioni", align: "right", render: (r) => <Button size="small" startIcon={<PaidIcon />} onClick={() => setPayFor(r)}>Segna come pagato</Button> },
+                ]}
+                card={(r) => (
+                    <RowCard
+                        title={<>{r.nickname || r.email} <Box component="span" sx={{ fontFamily: "monospace", fontWeight: 400, color: "text.secondary" }}>{r.code}</Box></>}
+                        status={r.status !== "active" ? <StatusPill tone="warn" label="Sospeso" /> : !r.has_payout_details ? <StatusPill tone="warn" label="Mancano i dati" /> : undefined}
+                        lines={[`${r.tickets} biglietti`, r.requested_at ? `Richiesta il ${date(r.requested_at)}` : "Non ancora richiesto"]}
+                        aside={euro(r.amount_cents)}
+                        action={<Button variant="outlined" size="small" sx={{ minHeight: 44 }} startIcon={<PaidIcon />} onClick={() => setPayFor(r)}>Segna come pagato</Button>}
+                    />
+                )} />
 
             <Dialog open={!!payFor} onClose={() => setPayFor(null)} fullWidth maxWidth="xs">
-                <DialogTitle>Segna come pagato</DialogTitle>
+                <DialogTitle>Segna come pagato?</DialogTitle>
                 <DialogContent>
                     <Typography variant="body2" sx={{ mb: 2 }}>
                         {payFor && `${payFor.code}: ${euro(payFor.amount_cents)} per ${payFor.tickets} biglietti.`}
@@ -496,8 +489,8 @@ function PayoutsTab() {
                     <TextField fullWidth label="Nota" value={note} onChange={(e) => setNote(e.target.value)} />
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setPayFor(null)}>Annulla</Button>
-                    <Button variant="contained" onClick={markPaid}>Conferma</Button>
+                    <Button onClick={() => setPayFor(null)} color="inherit">Annulla</Button>
+                    <Button variant="contained" onClick={markPaid}>Segna come pagato</Button>
                 </DialogActions>
             </Dialog>
         </Box>
@@ -517,8 +510,8 @@ export default function PrProgram() {
 
     return (
         <Box>
-            <Typography variant="h4" fontWeight="bold" sx={{ mb: 2 }}>Programma PR</Typography>
-            <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant={isMobile ? "scrollable" : "standard"} sx={{ mb: 3 }}>
+            <SectionHeader title="Programma PR" intro="I PR vendono con il loro link o codice: qui li segui, fissi sconti e provvigioni per evento e registri i pagamenti." sx={{ mb: 2 }} />
+            <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant={isMobile ? "scrollable" : "standard"} sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}>
                 <Tab label="PR" />
                 <Tab label="Regole per evento" />
                 <Tab label="Pagamenti" />

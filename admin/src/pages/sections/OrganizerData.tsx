@@ -1,27 +1,26 @@
 import { Box, Typography, Grid, Paper } from "@mui/material";
 import { AppTextField } from "../../components/form/AppTextField";
 import BusinessIcon from '@mui/icons-material/Business';
+import { BlockTitle, SectionHeader, StatusPill } from "../../biglietteria/components/panel";
 
-export default function OrganizerData({ profile, isMobile }: any) {
+export default function OrganizerData({ profile }: any) {
     const org = profile.organizer_profile;
 
     return (
         <Box sx={{ width: '100%' }}>
-            <Typography variant={isMobile ? "h5" : "h4"} gutterBottom fontWeight="bold" sx={{ mb: isMobile ? 4 : 6 }}>Dati Organizzatore</Typography>
+            <SectionHeader title="Dati organizzatore" intro="I dati con cui vendi i biglietti, raccolti durante l'onboarding. Sono in sola lettura." />
 
             {!org || !org.admin_onboarding_completed ? (
-                <Paper elevation={0} sx={{ p: 6, border: '1px solid', borderColor: 'divider', borderRadius: 3, textAlign: 'center' }}>
-                    <BusinessIcon sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} />
-                    <Typography variant="h6" color="text.secondary" gutterBottom>Onboarding non completato</Typography>
-                    <Typography variant="body2" color="text.disabled">Completa l'onboarding per visualizzare i tuoi dati organizzatore.</Typography>
+                <Paper sx={{ p: { xs: 3, md: 6 }, textAlign: 'center' }}>
+                    <BusinessIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1 }} />
+                    <Typography sx={{ fontWeight: 700, fontSize: '1.25rem' }} gutterBottom>Onboarding non completato</Typography>
+                    <Typography variant="body2" color="text.secondary">Completa l'onboarding per visualizzare i tuoi dati organizzatore.</Typography>
                 </Paper>
             ) : (
                 <Grid container spacing={3}>
                     <Grid size={{ xs: 12, md: 6 }}>
-                        <Paper elevation={0} sx={{ p: 4, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 }}>
-                                {org.is_company ? 'Dati Aziendali' : 'Dati Personali'}
-                            </Typography>
+                        <Paper sx={{ p: { xs: 2, md: 3 } }}>
+                            <BlockTitle>{org.is_company ? 'Dati aziendali' : 'Dati personali'}</BlockTitle>
                             {org.is_company ? (
                                 <Grid container spacing={2}>
                                     <Grid size={12}>
@@ -50,21 +49,21 @@ export default function OrganizerData({ profile, isMobile }: any) {
                         </Paper>
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
-                        <Paper elevation={0} sx={{ p: 4, border: '1px solid', borderColor: 'divider', borderRadius: 3, mb: 3 }}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 }}>Dipendenti</Typography>
-                            <Typography variant="h4" fontWeight="bold" color="primary.main">{org.employee_count || '—'}</Typography>
+                        <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+                            <BlockTitle>Dipendenti</BlockTitle>
+                            <Typography sx={{ fontSize: '1.953rem', fontWeight: 720, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{org.employee_count || '—'}</Typography>
                             <Typography variant="body2" color="text.secondary">dipendenti</Typography>
                         </Paper>
-                        <Paper elevation={0} sx={{ p: 4, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}>
-                            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1 }}>Tipologia Eventi</Typography>
+                        <Paper sx={{ p: { xs: 2, md: 3 } }}>
+                            <BlockTitle>Tipologia di eventi</BlockTitle>
                             {org.event_types && org.event_types.length > 0 ? (
                                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                                     {org.event_types.map((type: string) => (
-                                        <Paper key={type} variant="outlined" sx={{ px: 2, py: 1, borderRadius: 2, fontWeight: 500 }}>{type}</Paper>
+                                        <StatusPill key={type} tone="neutral" label={type} />
                                     ))}
                                 </Box>
                             ) : (
-                                <Typography variant="body2" color="text.disabled">Nessuna tipologia selezionata</Typography>
+                                <Typography variant="body2" color="text.secondary">Nessuna tipologia selezionata</Typography>
                             )}
                         </Paper>
                     </Grid>
