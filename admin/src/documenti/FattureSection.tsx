@@ -11,7 +11,7 @@ import {
 import EventPicker from '../biglietteria/components/EventPicker';
 import { ConfirmDialog } from '../biglietteria/components/common';
 import { BlockTitle, DataTable, FilterBar, RowCard, SectionHeader, StatusPill } from '../biglietteria/components/panel';
-import { apiErrorMessage, azioneFattura, cortesiaUrl, fatturaPdfUrl, listFatture, openBlob, patchFattura, type AzioneFattura, type FattureList } from './api';
+import { apiErrorMessage, azioneFattura, apriFatturaPdf, cortesiaUrl, listFatture, openBlob, patchFattura, type AzioneFattura, type FattureList } from './api';
 import { formatDate, formatEuro, idFiscale, toneFattura } from './helpers';
 import type { DatiFattura, RichiestaFattura } from './types';
 
@@ -191,7 +191,7 @@ export default function FattureSection() {
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: 'wrap' }}>
                         <Button onClick={() => cortesia(detail)}>Documento di cortesia</Button>
-                        {detail.pdf_disponibile && <Button onClick={() => openBlob(fatturaPdfUrl(detail.id)).catch(e => setSnack(apiErrorMessage(e, 'PDF non disponibile: usa il documento di cortesia.')))}>PDF della fattura</Button>}
+                        {detail.pdf_disponibile && <Button onClick={() => apriFatturaPdf(detail.id).catch(e => setSnack(apiErrorMessage(e, 'PDF non disponibile: usa il documento di cortesia.')))}>PDF della fattura</Button>}
                         {(detail.stato === 'richiesta' || detail.stato === 'scartata') && <>
                             <Button onClick={() => { setEdit(detail); setDetail(null); }}>Correggi i dati</Button>
                             <Button color="error" onClick={() => ask(detail, 'annulla')}>Annulla richiesta</Button>

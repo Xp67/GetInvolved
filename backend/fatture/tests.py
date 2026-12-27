@@ -253,4 +253,4 @@ class EmissioneSdiTests(FattureBase):
         self.as_buyer()
         with mock.patch('fatture.elefix.requests.request', return_value=risposta(200, {'url': 'https://s3.test/f.pdf'})):
             res = self.api.get(f'/api/fatture/ordini/{r.order.public_id}/pdf/')
-        self.assertEqual((res.status_code, res['Location']), (302, 'https://s3.test/f.pdf'))
+        self.assertEqual((res.status_code, res.data['url']), (200, 'https://s3.test/f.pdf'))

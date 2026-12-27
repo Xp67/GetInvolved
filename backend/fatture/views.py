@@ -6,7 +6,7 @@ import json
 import logging
 
 from django.conf import settings
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -121,7 +121,9 @@ class OrdineCortesiaView(APIView):
                              f'cortesia-{richiesta.order.reference}.pdf')
 
 
-def _redirect_pdf(richiesta):
+def _url_pdf(richiesta):
+    """URL temporaneo (5 minuti) del PDF della fattura elettronica, in JSON: il browser lo
+    apre da sé (un redirect dietro al JWT non si segue con un link)."""
     if not (richiesta.elefix_invoice_id and richiesta.stato == RichiestaFattura.STATO_CONSEGNATA):
         return Response({'code': 'pdf_non_disponibile', 'detail': 'PDF della fattura non disponibile: usa il documento di cortesia.'},
                         status=404)
@@ -131,7 +133,7 @@ def _redirect_pdf(richiesta):
         return _errore(exc)
     if not url:
         return Response({'code': 'pdf_non_disponibile', 'detail': 'PDF non disponibile.'}, status=404)
-    return HttpResponseRedirect(url)
+    return Response({'url': url})
 
 
 class OrdineFatturaPdfView(APIView):
@@ -139,7 +141,7 @@ class OrdineFatturaPdfView(APIView):
 
     def get(self, request, public_id):
         richiesta = get_object_or_404(RichiestaFattura, order__public_id=public_id, order__buyer=request.user)
-        return _redirect_pdf(richiesta)
+        return _url_pdf(richiesta)
 
 
 # --- Staff -----------------------------------------------------------------------
@@ -173,7 +175,9 @@ class RichiesteView(APIView):
             qs = qs.filter(Q(order__reference__iexact=q) | Q(denominazione__icontains=q) | Q(partita_iva__icontains=q)
                            | Q(order__buyer_email__icontains=q))
         if request.GET.get('nota_credito') == '1':
-            qs = [r for r in qs if r.serve_nota_credito]
+            # Stessa regola di RichiestaFattura.serve_nota_credito, come filtro
+            qs = qs.filter(stato__in=RichiestaFattura.STATI_EMESSA, order__refunded_cents__gt=0,
+                           nota_credito_stato__in=(RichiestaFattura.NC_NESSUNA, RichiestaFattura.NC_SCARTATA))
         paginator = Paginazione()
         page = paginator.paginate_queryset(qs, request, view=self)
         risposta = paginator.get_paginated_response(RichiestaStaffSerializer(page, many=True).data)
@@ -238,7 +242,7 @@ class StaffPdfView(APIView):
     permission_classes = [PuoGestireFatture]
 
     def get(self, request, pk):
-        return _redirect_pdf(get_object_or_404(RichiestaFattura, pk=pk))
+        return _url_pdf(get_object_or_404(RichiestaFattura, pk=pk))
 
 
 # --- Webhook ELEFIX ---------------------------------------------------------------

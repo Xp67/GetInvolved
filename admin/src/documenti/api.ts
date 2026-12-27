@@ -44,7 +44,11 @@ export async function azioneFattura(id: number, azione: AzioneFattura, numero = 
     return (await api.post<RichiestaFattura>(`${F}/richieste/${id}/${azione}/`, numero ? { numero } : {})).data;
 }
 export const cortesiaUrl = (id: number) => `${F}/richieste/${id}/cortesia/`;
-export const fatturaPdfUrl = (id: number) => `${F}/richieste/${id}/pdf/`;
+/** PDF della fattura elettronica: ELEFIX dà un URL temporaneo (5 minuti), che si apre in una scheda nuova. */
+export async function apriFatturaPdf(id: number): Promise<void> {
+    const { url } = (await api.get<{ url: string }>(`${F}/richieste/${id}/pdf/`)).data;
+    window.open(url, '_blank', 'noopener');
+}
 
 // --- Bonifici -------------------------------------------------------------------
 const B = '/api/bonifici';
