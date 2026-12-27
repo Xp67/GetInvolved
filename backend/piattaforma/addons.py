@@ -70,9 +70,11 @@ class AddonInfo:
 CATALOGO: dict[str, AddonInfo] = {a.slug: a for a in (
     AddonInfo(
         "invoicing_sdi", "Fatturazione elettronica SDI", "§16", "invoicing",
-        "Fattura elettronica via SDI per chi la chiede all'acquisto (aziende, associazioni).",
-        "Ricevuta di cortesia non fiscale; le fatture si emettono fuori dal sito.",
-        "INVOICING_ENABLED", dove="Ordini e rimborsi",
+        "Fattura elettronica allo SDI per chi la chiede al checkout o dalla pagina dell'ordine "
+        "(aziende, associazioni), con la nota di credito dopo un rimborso.",
+        "Documento di cortesia in PDF, non fiscale: lo staff emette la fattura col suo gestionale "
+        "e la segna come emessa.",
+        "INVOICING_ENABLED", dove="Pannello → Fatture; sito → pagina dell'ordine",
     ),
     AddonInfo(
         "booking_subscription", "Abbonamento Booking", "§17", "payments",
@@ -84,9 +86,11 @@ CATALOGO: dict[str, AddonInfo] = {a.slug: a for a in (
     ),
     AddonInfo(
         "whatsapp", "WhatsApp Business", "§18", "notifications",
-        "Biglietti e promemoria della serata su WhatsApp.",
-        "Biglietti nell'area personale del sito e via email.",
+        "Conferma dei biglietti, promemoria del giorno prima e avvisi della festa su WhatsApp, "
+        "per chi dà il consenso (pagina dell'ordine o profilo; STOP per smettere).",
+        "Biglietti via email e nell'area personale; avvisi in cima al sito. Il consenso non compare.",
         "WHATSAPP_ENABLED", "WHATSAPP_STATUS", "WHATSAPP_SUBSCRIBE_URL",
+        dove="Pannello → Avvisi e app; sito → ordine e profilo",
     ),
     AddonInfo(
         "google_business", "Google Business Profile", "§21", "integrations",
@@ -101,6 +105,7 @@ CATALOGO: dict[str, AddonInfo] = {a.slug: a for a in (
         "Email di cortesia (promemoria, avvisi) oltre a quelle dei biglietti.",
         "Le email dei biglietti e dell'account restano gratuite; il resto si legge nell'area personale.",
         "EMAIL_NOTIFICATIONS_ENABLED", "EMAIL_NOTIFICATIONS_STATUS", "EMAIL_NOTIFICATIONS_SUBSCRIBE_URL",
+        dove="Avvisi dello staff (pannello → Avvisi e app)",
     ),
     AddonInfo(
         "google_maps", "Google Maps", "§25", "integrations",
@@ -111,27 +116,39 @@ CATALOGO: dict[str, AddonInfo] = {a.slug: a for a in (
     ),
     AddonInfo(
         "android_app", "App Android", "§26", "apps",
-        "App Android del sito con notifiche push.",
-        "Il sito resta l'esperienza completa, anche dal telefono; avvisi nell'area personale.",
+        "App Android del sito con le notifiche: biglietti, promemoria, avvisi e «il cancello è aperto».",
+        "Il sito resta l'esperienza completa, anche dal telefono; avvisi in cima al sito e per email.",
         "ELEFIX_PUSH_ENABLED", "ELEFIX_PUSH_STATUS", "ELEFIX_PUSH_SUBSCRIBE_URL",
+        dove="Pannello → Avvisi e app",
     ),
     AddonInfo(
         "signature", "Firma elettronica (SES)", "§27", "documents",
-        "Firma elettronica dei documenti (liberatorie, accordi con artisti e PR).",
-        "Si scarica il PDF, si firma fuori e si ricarica la copia firmata.",
+        "Liberatoria foto e video e consenso dei genitori firmati online, con un codice via email.",
+        "Si scarica il PDF, si firma a mano e si carica la copia; lo staff la verifica.",
         "SIGNATURE_ENABLED", "SIGNATURE_STATUS", "SIGNATURE_SUBSCRIBE_URL",
+        dove="Pannello → Liberatorie; sito → pagina dell'ordine",
     ),
     AddonInfo(
         "open_banking", "Open Banking", "§28", "payments",
-        "Bonifici in arrivo riconosciuti da soli.",
-        "Incasso registrato a mano («segna come pagato»).",
-        "OPEN_BANKING_ENABLED", solo_team=True,
+        "Bonifici dei biglietti riconosciuti da soli dalla causale: i biglietti partono senza "
+        "passaggi a mano.",
+        "Il bonifico resta al checkout; lo staff lo vede in banca e segna l'ordine come pagato.",
+        "OPEN_BANKING_ENABLED", solo_team=True, dove="Pannello → Bonifici",
     ),
     AddonInfo(
         "ai", "AI (analisi documenti)", "§30", "documents",
-        "Dati letti dalla foto di un documento (per esempio il totale di uno scontrino).",
-        "Inserimento a mano: l'AI precompila, non sostituisce mai il campo.",
+        "Importo, esercente e data letti dalla foto dello scontrino delle spese dell'evento; "
+        "lo staff conferma.",
+        "Importo della spesa scritto a mano: l'AI precompila, non sostituisce mai il campo.",
         "ELEFIX_AI_ENABLED", "ELEFIX_AI_STATUS", "ELEFIX_AI_SUBSCRIBE_URL",
+        dove="Pannello → Spese dell'evento",
+    ),
+    AddonInfo(
+        "desktop_app", "App per Windows", "§31", "apps",
+        "App per Windows sul pannello, per cassa e scanner: si apre da sola e si aggiorna da sola.",
+        "Il pannello dal browser fa tutto.",
+        "ELEFIX_DESKTOP_ENABLED", "ELEFIX_DESKTOP_STATUS", "ELEFIX_DESKTOP_SUBSCRIBE_URL",
+        dove="Pannello → Avvisi e app",
     ),
     AddonInfo(
         "google_wallet", "Google Wallet", "§37", "wallet",

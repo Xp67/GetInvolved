@@ -9,6 +9,8 @@ import logging
 import requests
 from django.conf import settings
 
+from piattaforma import addons
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = (5, 45)
@@ -17,7 +19,7 @@ TIPI_FOTO = ('image/jpeg', 'image/png', 'image/webp', 'image/gif')
 
 
 def is_enabled():
-    return (settings.ELEFIX_AI_ENABLED == '1' and bool(settings.ELEFIX_AI_SCONTRINO_URL)
+    return (addons.addon_attivo('ai') and bool(settings.ELEFIX_AI_SCONTRINO_URL)
             and bool(settings.ELEFIX_INSTANCE_AUTH_TOKEN))
 
 

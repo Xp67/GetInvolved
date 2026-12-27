@@ -21,6 +21,8 @@ from decimal import ROUND_HALF_UP, Decimal
 import requests
 from django.conf import settings
 
+from piattaforma import addons
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = (5, 30)
@@ -40,7 +42,7 @@ def non_attivo():
 
 
 def is_enabled():
-    return (settings.INVOICING_ENABLED == '1' and bool(settings.ELEFIX_INSTANCE_AUTH_TOKEN)
+    return (addons.addon_attivo('invoicing_sdi') and bool(settings.ELEFIX_INSTANCE_AUTH_TOKEN)
             and bool(settings.ELEFIX_INSTANCE_SLUG) and bool(settings.INVOICING_BASE_URL))
 
 

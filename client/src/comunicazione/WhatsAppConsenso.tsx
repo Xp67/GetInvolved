@@ -4,6 +4,7 @@
 // La casella del consenso parte vuota: il numero non basta.
 
 import { useEffect, useState } from 'react';
+import { sezioneVisibile, useAddons } from '../elefix/addons';
 import { erroreWhatsApp, revocaWhatsApp, salvaWhatsApp, statoWhatsApp, type StatoWhatsApp } from './api';
 import '../account.css';
 
@@ -20,6 +21,8 @@ export default function WhatsAppConsenso({ origine, numeroIniziale = '' }: Props
     const [errore, setErrore] = useState('');
     const [salvando, setSalvando] = useState(false);
     const [modifica, setModifica] = useState(false);
+    // ui-flags ELEFIX (§20): il cliente può nascondere la sezione dal portale (fail-open)
+    const { flags } = useAddons();
 
     useEffect(() => {
         let vivo = true;
@@ -28,7 +31,7 @@ export default function WhatsAppConsenso({ origine, numeroIniziale = '' }: Props
     }, []);
 
     if (!stato) return null;
-    if (!stato.disponibile) {
+    if (!stato.disponibile || !sezioneVisibile(flags, 'whatsapp')) {
         if (origine === 'profilo') {
             return (
                 <p className="acc-muted" data-testid="whatsapp-non-attivo">

@@ -21,6 +21,7 @@ export const ADDON_SLUGS = [
     'signature',
     'open_banking',
     'ai',
+    'desktop_app',
     'google_wallet',
 ] as const;
 

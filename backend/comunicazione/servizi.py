@@ -25,6 +25,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from piattaforma import addons
 from . import push, testi, whatsapp
 from .models import Avviso, ContattoWhatsApp, Notifica
 
@@ -215,7 +216,7 @@ def _prova_email(n, c, giro):
         n.esito_email = "non_previsto"
     elif n.esito_push in ESITI_FINALI_OK or n.esito_whatsapp in ESITI_FINALI_OK:
         n.esito_email = "non_serve"
-    elif not settings.EMAIL_NOTIFICATIONS_ENABLED:
+    elif not addons.addon_attivo("email_notifications"):
         n.esito_email = "non_attivo"
     elif not n.user.email:
         n.esito_email = "senza_email"
@@ -301,7 +302,7 @@ def stato_app():
         },
         "desktop": {
             "stato": settings.ELEFIX_DESKTOP_STATUS or "locked",
-            "attivo": bool(settings.ELEFIX_DESKTOP_ENABLED),
+            "attivo": addons.addon_attivo("desktop_app"),
             "app_id": settings.DESKTOP_APP_ID,
             "versione": settings.DESKTOP_APP_VERSION,
         },

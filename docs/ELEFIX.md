@@ -206,18 +206,21 @@ dettagli. Il pannello per gli stati completi usa `GET /api/elefix/servizi/`.
 
 Slug (tabella della guida): `invoicing_sdi`, `booking_subscription`, `whatsapp`,
 `google_business`, `email_notifications`, `google_maps`, `android_app`, `signature`,
-`open_banking`, `ai`, `google_wallet`. Per un add-on nuovo: una voce in
+`open_banking`, `ai`, `desktop_app`, `google_wallet`. Per un add-on nuovo: una voce in
 `CATALOGO` di `piattaforma/addons.py` (nome, sezione della guida, env, cosa sblocca,
 fallback, dove si vede) e lo slug in `ADDON_SLUGS` di `shared/src/elefixAddons.ts`.
 Uno slug che ELEFIX aggiunge al listing senza voce nel catalogo compare comunque
 nella pagina, con le etichette di ELEFIX.
 
-**Per i branch che integrano gli altri add-on** (WhatsApp, App Android, Desktop,
-login Google, SDI, Open Banking, Firma, AI): dopo l'unione sostituire i controlli
-fatti a mano sulle env con `addons.addon_attivo(...)` / `mostra_sezione(...)`
-(backend) e `useAddons()` (frontend), e aggiornare in `CATALOGO` i testi `sblocca`,
-`fallback` e `dove` dell'add-on. Le env già lette da `settings.py` vanno bene:
-l'helper legge prima `settings.<NOME>` e poi l'ambiente.
+**Add-on degli altri branch** (v0.4.0): SDI (`fatture/elefix.py`), Open Banking
+(`bonifici/elefix.py`), Firma (`liberatorie/elefix.py`), AI (`spese/elefix.py`),
+WhatsApp (`comunicazione/whatsapp.py`), App Android (`comunicazione/push.py`), App per
+Windows e Servizio email (`comunicazione/servizi.py`, `views.py`) leggono l'entitlement
+con `addons.addon_attivo(...)`; il consenso WhatsApp del sito rispetta anche le
+ui-flags (`useAddons()`). I testi `sblocca`, `fallback` e `dove` sono in `CATALOGO`.
+Le env già lette da `settings.py` vanno bene: l'helper legge prima
+`settings.<NOME>` e poi l'ambiente. Fail-closed: `*_ENABLED=1` con `*_STATUS=locked`
+vale "spento".
 
 ### Pagina Servizi ELEFIX (pannello)
 

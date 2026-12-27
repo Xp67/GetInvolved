@@ -14,6 +14,7 @@ import requests
 from django.conf import settings
 
 from backend.addon_comuni import elefix_configurato
+from piattaforma import addons
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ def non_attivo():
 
 
 def is_enabled():
-    return settings.OPEN_BANKING_ENABLED == '1' and elefix_configurato()
+    return addons.addon_attivo('open_banking') and elefix_configurato()
 
 
 def ambiente():

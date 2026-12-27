@@ -14,6 +14,8 @@ import re
 import requests
 from django.conf import settings
 
+from piattaforma import addons
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = (5, 30)
@@ -32,7 +34,7 @@ def non_attivo():
 
 
 def is_enabled():
-    return (settings.SIGNATURE_ENABLED == '1' and bool(settings.SIGNATURE_CREATE_URL)
+    return (addons.addon_attivo('signature') and bool(settings.SIGNATURE_CREATE_URL)
             and bool(settings.ELEFIX_INSTANCE_AUTH_TOKEN))
 
 

@@ -14,6 +14,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from piattaforma import addons
 from .whatsapp import Esito
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ MAX_DATA_CHIAVI = 16
 
 
 def configurato():
-    return bool(settings.ELEFIX_PUSH_ENABLED and settings.ELEFIX_INSTANCE_AUTH_TOKEN
+    return bool(addons.addon_attivo("android_app") and settings.ELEFIX_INSTANCE_AUTH_TOKEN
                 and (settings.ELEFIX_BASE_URL or settings.ELEFIX_PUSH_SEND_URL))
 
 

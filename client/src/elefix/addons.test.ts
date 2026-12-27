@@ -38,7 +38,7 @@ describe('ui-flags (§20): nascondere solo con false esplicito', () => {
     });
 
     it('tutti gli add-on della guida', () => {
-        expect(ADDON_SLUGS).toHaveLength(11);
+        expect(ADDON_SLUGS).toHaveLength(12);
         expect(ADDON_SLUGS).toContain('booking_subscription');
     });
 });

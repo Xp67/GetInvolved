@@ -22,6 +22,8 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from piattaforma import addons
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 10  # consigliato dalla guida (§18.3)
@@ -42,7 +44,7 @@ class Esito:
 
 
 def configurato():
-    return bool(settings.WHATSAPP_ENABLED and settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_SLUG
+    return bool(addons.addon_attivo("whatsapp") and settings.ELEFIX_BASE_URL and settings.ELEFIX_INSTANCE_SLUG
                 and settings.ELEFIX_INSTANCE_AUTH_TOKEN)
 
 

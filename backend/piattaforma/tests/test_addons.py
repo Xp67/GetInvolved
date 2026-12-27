@@ -121,8 +121,8 @@ class AddonHelperTests(TestCase):
             data = addons.panoramica()
         by = {a["slug"]: a for a in data["addons"]}
         # tutti gli add-on della guida, nell'ordine della tabella, più lo slug nuovo di ELEFIX
-        self.assertEqual(list(by)[:11], list(addons.CATALOGO))
-        self.assertEqual(len(addons.CATALOGO), 11)
+        self.assertEqual(list(by)[:12], list(addons.CATALOGO))
+        self.assertEqual(len(addons.CATALOGO), 12)
         self.assertIn("sms", by)
         self.assertEqual((by["sms"]["nome"], by["sms"]["gruppo_label"], by["sms"]["conosciuto"]), ("SMS", "Novità", False))
         wa = by["whatsapp"]
@@ -187,7 +187,7 @@ class ServiziApiTests(TestCase):
         self.api.force_authenticate(_user("staff", perms=["services.view"]))
         res = self.api.get("/api/elefix/servizi/")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(len(res.data["addons"]), 11)
+        self.assertEqual(len(res.data["addons"]), 12)
         chiavi = {s["chiave"] for s in res.data["servizi_inclusi"]}
         self.assertTrue({"widget", "analytics", "stripe", "pagespeed", "social_login", "addon_listing"} <= chiavi)
 

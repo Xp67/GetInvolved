@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from api.models import Event
 from api.permission_registry import Perms
 
+from piattaforma import addons
 from . import push, servizi, whatsapp
 from .models import Avviso, ContattoWhatsApp, DispositivoPush, Notifica
 
@@ -251,7 +252,7 @@ class StatoGestioneView(APIView):
                 "domini": settings.SOCIAL_LOGIN_ALLOWED_DOMAINS,
             },
             "email_notifiche": {
-                "attivo": bool(settings.EMAIL_NOTIFICATIONS_ENABLED),
+                "attivo": addons.addon_attivo("email_notifications"),
                 "subscribe_url": settings.EMAIL_NOTIFICATIONS_SUBSCRIBE_URL,
             },
             "promemoria_ora": settings.COMUNICAZIONE_PROMEMORIA_ORA,
