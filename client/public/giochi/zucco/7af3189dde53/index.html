@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0714" />
+    <title>La fuga di Zucco</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="stile.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "pixelfx": "./pixelfx/src/core/index.js",
+          "pixelfx/fx/arcane/mana-burst": "./pixelfx/src/fx/arcane/mana-burst.js",
+          "pixelfx/fx/critters/bat": "./pixelfx/src/fx/critters/bat.js",
+          "pixelfx/fx/critters/eyeball": "./pixelfx/src/fx/critters/eyeball.js",
+          "pixelfx/fx/critters/flying-skull": "./pixelfx/src/fx/critters/flying-skull.js",
+          "pixelfx/fx/explosions/cartoon-pow": "./pixelfx/src/fx/explosions/cartoon-pow.js",
+          "pixelfx/fx/explosions/small-explosion": "./pixelfx/src/fx/explosions/small-explosion.js",
+          "pixelfx/fx/impacts/blunt-hit": "./pixelfx/src/fx/impacts/blunt-hit.js",
+          "pixelfx/fx/impacts/ground-slam": "./pixelfx/src/fx/impacts/ground-slam.js",
+          "pixelfx/fx/impacts/hit-spark": "./pixelfx/src/fx/impacts/hit-spark.js",
+          "pixelfx/fx/shadow/dark-explosion": "./pixelfx/src/fx/shadow/dark-explosion.js",
+          "pixelfx/fx/spawn/summon-rise": "./pixelfx/src/fx/spawn/summon-rise.js",
+          "pixelfx/fx/status/haste": "./pixelfx/src/fx/status/haste.js",
+          "pixelfx/fx/ui/confetti": "./pixelfx/src/fx/ui/confetti.js",
+          "pixelfx/fx/weather/fog": "./pixelfx/src/fx/weather/fog.js",
+          "pixelfx/fx/weather/shooting-stars": "./pixelfx/src/fx/weather/shooting-stars.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="gioco"></main>
+    <script src="/static/giochi/giochi-sdk.js"></script>
+    <script type="module">
+      // Copia per il sito (client/src/giochi/zucco/aggiorna.mjs): partite, seme e classifica dalle API del sito.
+      // Senza GiochiSDK (per esempio in sviluppo con Vite) si gioca lo stesso, fuori classifica.
+      import { avviaGioco } from "./src/gioco.js";
+      import { opzioniSito } from "./src/sito.js";
+      avviaGioco(document.getElementById("gioco"), opzioniSito() ?? {});
+    </script>
+  </body>
+</html>

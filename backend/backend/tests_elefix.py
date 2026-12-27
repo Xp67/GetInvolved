@@ -133,6 +133,29 @@ class ClientSpaTests(SpaTestBase):
     def test_missing_asset_is_404(self):
         self.assertEqual(self.client.get("/assets/manca-12345678.js").status_code, 404)
 
+    def test_game_copy_is_static_and_player_is_spa(self):
+        # Copia statica del gioco (client/public/giochi/zucco/<impronta>/): la serve WhiteNoise, con cache lunga.
+        # Il player /giochi/zucco è una pagina della SPA; un file del gioco che manca è 404, non l'HTML della SPA.
+        from django.conf import settings
+        from whitenoise import WhiteNoise
+
+        gioco = self.dist / "giochi" / "zucco" / "0123456789ab"
+        (gioco / "src").mkdir(parents=True)
+        (gioco / "index.html").write_text("<!doctype html><title>La fuga di Zucco</title>", encoding="utf-8")
+        (gioco / "src" / "gioco.js").write_text("export {};", encoding="utf-8")
+        wn = WhiteNoise(None, root=str(self.dist), immutable_file_test=settings.WHITENOISE_IMMUTABLE_FILE_TEST)
+        pagina = wn.files.get("/giochi/zucco/0123456789ab/index.html")
+        self.assertIsNotNone(pagina)
+        self.assertIsNotNone(wn.files.get("/giochi/zucco/0123456789ab/src/gioco.js"))
+        self.assertIn("immutable", dict(pagina.get_response("GET", {}).headers)["Cache-Control"])
+        self.assertFalse(settings.WHITENOISE_IMMUTABLE_FILE_TEST("", "/giochi/zucco/index.html"))
+        self.assertFalse(settings.WHITENOISE_IMMUTABLE_FILE_TEST("", "/index.html"))
+
+        html = self.client.get("/giochi/zucco").content.decode()
+        self.assertIn('<div id="root"></div>', html)
+        self.assertIn("<title>Giochi · Bus Thorror</title>", html)
+        self.assertEqual(self.client.get("/giochi/zucco/0123456789ab/src/manca.js").status_code, 404)
+
     def test_backend_routes_are_not_swallowed(self):
         self.assertEqual(self.client.get("/api/non-esiste/").status_code, 404)
         self.assertEqual(self.client.get("/admin").status_code, 301)
