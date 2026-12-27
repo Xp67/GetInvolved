@@ -13,6 +13,8 @@ from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from backend.auth_tokens import RevocableTokenRefreshSerializer
+
 
 def _hash(value):
     return hashlib.sha256(str(value).encode()).hexdigest()[:32]
@@ -64,3 +66,40 @@ class ThrottledTokenObtainPairView(TokenObtainPairView):
 
 class ThrottledTokenRefreshView(TokenRefreshView):
     throttle_classes = [RefreshIP]
+    # Rifiuta i refresh di prima di un cambio password (backend/auth_tokens.py).
+    serializer_class = RevocableTokenRefreshSerializer
+
+
+class _PerTarget(_AuthRate):
+    """Limite per bersaglio (un campo del corpo), sempre hashato in cache."""
+    field = ''
+
+    def get_cache_key(self, request, view):
+        try:
+            target = str(request.data.get(self.field) or '').strip().lower()
+        except Exception:  # noqa: BLE001 - corpo illeggibile: lo rifiuta la view
+            return None
+        if not target:
+            return None
+        return self.cache_format % {'scope': self.scope, 'ident': _hash(target)}
+
+
+# "Password dimenticata?": per IP e per email (tante email da un IP, tanti
+# invii alla stessa casella). Il 429 vale uguale che l'email esista o no.
+class PasswordResetIP(_PerIp):
+    scope = 'reset_ip'
+
+
+class PasswordResetEmail(_PerTarget):
+    scope = 'reset_email'
+    field = 'email'
+
+
+# Link monouso (setup-account e reimposta-password): verifica e uso del token.
+class AccountTokenIP(_PerIp):
+    scope = 'account_token_ip'
+
+
+class AccountTokenTarget(_PerTarget):
+    scope = 'account_token_target'
+    field = 'token'

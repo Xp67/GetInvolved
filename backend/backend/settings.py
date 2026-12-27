@@ -45,6 +45,10 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Ogni token porta l'impronta della password: cambiandola (reset, primo
+    # accesso) i token già emessi non valgono più. Il refresh lo controlla in
+    # backend/auth_tokens.py.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 
@@ -299,7 +303,14 @@ AUTH_RATES = {
     "login_target": os.getenv("AUTH_RATE_LOGIN_TARGET") or "10/min",
     "register_ip": os.getenv("AUTH_RATE_REGISTER_IP") or "20/hour",
     "refresh_ip": os.getenv("AUTH_RATE_REFRESH_IP") or "120/min",
+    # "Password dimenticata?" e link monouso (api/account_views.py)
+    "reset_ip": os.getenv("AUTH_RATE_RESET_IP") or "10/hour",
+    "reset_email": os.getenv("AUTH_RATE_RESET_EMAIL") or "3/hour",
+    "account_token_ip": os.getenv("AUTH_RATE_ACCOUNT_TOKEN_IP") or "30/min",
+    "account_token_target": os.getenv("AUTH_RATE_ACCOUNT_TOKEN_TARGET") or "10/min",
 }
+# Validità del link "Password dimenticata?" (quello di ELEFIX la decide ELEFIX, --days).
+PASSWORD_RESET_MINUTES = int(os.getenv("PASSWORD_RESET_MINUTES") or "60")
 SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
 CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
 SESSION_COOKIE_DOMAIN = None  # più domini (subdominio ELEFIX + busthorror.com)

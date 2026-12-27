@@ -283,3 +283,44 @@ class Ticket(models.Model):
 
     def __str__(self):
         return f"Ticket {self.ticket_code} - {self.owner.email}"
+
+
+class AccountToken(models.Model):
+    """Link monouso per impostare la password: primo amministratore e reset.
+
+    - ``setup``: magic-link di onboarding emesso da ELEFIX con
+      ``manage.py issue_magic_link`` (guida prodotti ELEFIX §10), aperto su
+      ``/setup-account?token=``;
+    - ``reset``: "Password dimenticata?" del sito, aperto su
+      ``/reimposta-password?token=``.
+
+    Il token è opaco (``secrets.token_urlsafe(32)``) e nel database ne resta
+    solo lo sha256: chi legge il DB o un backup non può usare i link ancora
+    validi. Vale una volta sola (``consumed_at``) e fino a ``expires_at``.
+    La logica sta in ``api/account_tokens.py``.
+    """
+    PURPOSE_SETUP = 'setup'
+    PURPOSE_RESET = 'reset'
+    PURPOSE_CHOICES = [
+        (PURPOSE_SETUP, 'Primo accesso (magic-link ELEFIX)'),
+        (PURPOSE_RESET, 'Reimpostazione password'),
+    ]
+
+    purpose = models.CharField(max_length=10, choices=PURPOSE_CHOICES)
+    email = models.EmailField()
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name='account_tokens')
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['purpose', 'email'])]
+
+    def __str__(self):
+        return f'{self.purpose} · {self.email}'
+
+    @property
+    def is_valid(self):
+        from django.utils import timezone
+        return self.consumed_at is None and self.expires_at > timezone.now()
