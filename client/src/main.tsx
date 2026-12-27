@@ -10,6 +10,8 @@ import { panelTheme } from '@shared/design/panelTheme';
 import '@shared/design/tokens.css';
 import './vetrina/sito.css';
 import { listenPreviewReload } from './vetrina/anteprimaReload';
+import { initialShowcase } from './vetrina/iniziale';
+import { applyTheme, loadThemeFonts } from './vetrina/theme';
 // --- biglietteria ---
 import { capturePrFromLocation, reportPrClick } from './biglietteria/prCode';
 import { API_BASE_URL } from '@shared/env';
@@ -22,6 +24,14 @@ if (prArrival) reportPrClick(prArrival, API_BASE_URL);
 
 // Finestra dell'anteprima del pannello: si ricarica quando lì si salva.
 listenPreviewReload();
+
+// Evento in vetrina già nella pagina (backend/vetrina/head.py): tema sulla radice
+// e font del tema in caricamento prima del primo render.
+const iniziale = initialShowcase(window.location.search);
+if (iniziale?.event) {
+    applyTheme(document.documentElement, iniziale.theme, API_BASE_URL);
+    loadThemeFonts(iniziale.theme).catch(() => undefined);
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
