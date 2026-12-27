@@ -45,6 +45,8 @@ class Perms:
 
     # --- Sito (vetrina) ---
     SITE_SHOWCASE_MANAGE = 'site.showcase_manage'
+    # Chi siamo: intro e tappe della storia (chisiamo)
+    SITE_ABOUT_MANAGE = 'site.about_manage'
     # --- fine Sito ---
 
 
@@ -92,6 +94,7 @@ PERMISSION_SEED = [
     # --- Sito (vetrina): evento in vetrina e allestimento. Solo Super Admin. ---
     ('Sito', [
         ('Vetrina: evento in vetrina e allestimento', Perms.SITE_SHOWCASE_MANAGE),
+        ('Chi siamo: intro e tappe della storia', Perms.SITE_ABOUT_MANAGE),
     ]),
     # --- fine Sito ---
 ]

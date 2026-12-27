@@ -77,6 +77,9 @@ INSTALLED_APPS = [
     # --- vetrina ---
     'vetrina',
     # --- fine vetrina ---
+    # --- chi siamo ---
+    'chisiamo',
+    # --- fine chi siamo ---
     # --- luoghi ---
     'luoghi',
     # --- fine luoghi ---
@@ -359,6 +362,8 @@ SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Biglietti e informazioni de
 SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
 # Secondi di cache della risposta pubblica GET /api/vetrina/ (docs/VETRINA.md).
 VETRINA_CACHE_SECONDS = int(os.getenv("VETRINA_CACHE_SECONDS") or "30")
+# Secondi di cache della risposta pubblica GET /api/chi-siamo/ (docs/CHI_SIAMO.md).
+CHI_SIAMO_CACHE_SECONDS = int(os.getenv("CHI_SIAMO_CACHE_SECONDS") or "30")
 
 # Contratto ELEFIX: identità istanza e broker (email, pagamenti, widget).
 ELEFIX_BASE_URL = os.getenv("ELEFIX_BASE_URL", "").rstrip("/")

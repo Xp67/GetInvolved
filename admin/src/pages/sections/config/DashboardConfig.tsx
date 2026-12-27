@@ -26,6 +26,10 @@ import PrProgram from "../PrProgram";
 import StorefrontIcon from "@mui/icons-material/Storefront";
 import VetrinaSection from "../../../vetrina/VetrinaSection";
 // --- fine vetrina ---
+// --- chi siamo ---
+import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
+import ChiSiamoSection from "../../../chisiamo/ChiSiamoSection";
+// --- fine chi siamo ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -47,6 +51,16 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'vetrina')
     },
     // --- fine vetrina ---
+    // --- chi siamo ---
+    {
+        id: 'chisiamo',
+        shortLabel: 'Chi siamo',
+        label: 'Chi siamo',
+        icon: <HistoryEduIcon />,
+        component: ChiSiamoSection,
+        show: canAccessSection(user, 'chisiamo')
+    },
+    // --- fine chi siamo ---
     {
         id: 'utenti',
         shortLabel: 'Utenti',

@@ -15,6 +15,10 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   biglietti, lo scanner e le affiliazioni restano come sono.
 - Sullo staging nessuna email arriva a persone vere, e i dati copiati dalla
   produzione vengono anonimizzati.
+- Pagina "Chi siamo": la storia del gruppo, con gli eventi fatti e le
+  trasformazioni del brand su una linea del tempo. Si scrive dal pannello
+  (sezione "Chi siamo"): apertura, tappe con anno o data, immagini, tappe
+  nascoste finché non sono pronte (`docs/CHI_SIAMO.md`).
 
 ### Removed
 - Onboarding organizzatori: `PATCH /api/user/admin-onboarding/`, pagina
