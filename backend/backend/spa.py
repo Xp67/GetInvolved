@@ -264,6 +264,11 @@ def widget_tag() -> str:
             )
             _widget_warned = True
         return ""
+    if not _widget_warned:
+        # Una riga per processo anche nel caso buono (guida §6.5): "non lo
+        # vedo" con questa riga nei log vuol dire guardare la console del browser.
+        log.info("Widget ELEFIX attivo nel pannello (src=%s, progetto=%s)", src, settings.WIDGET_PROJECT or "-")
+        _widget_warned = True
     attrs = [
         f'src="{escape(src)}"',
         "defer",

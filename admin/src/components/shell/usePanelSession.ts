@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import api from "../../api";
 import type { AppUser } from "../../utils/permissionUtils";
+import { identifyWidgetUser } from "../../elefixWidget";
 
 export interface PanelEvent {
     id: number;
@@ -15,7 +16,11 @@ let userPromise: Promise<AppUser | null> | null = null;
 let eventPromise: Promise<PanelEvent | null> | null = null;
 
 function loadUser(): Promise<AppUser | null> {
-    const pending: Promise<AppUser | null> = userPromise ?? api.get("/api/user/profile/").then((r: any) => r.data as AppUser).catch(() => {
+    const pending: Promise<AppUser | null> = userPromise ?? api.get("/api/user/profile/").then((r: any) => {
+        const user = r.data as AppUser;
+        identifyWidgetUser(user);
+        return user;
+    }).catch(() => {
         userPromise = null;
         return null;
     });
