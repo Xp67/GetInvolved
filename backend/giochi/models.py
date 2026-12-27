@@ -20,7 +20,14 @@ class Gioco(models.Model):
         (SOMMA, "Somma dei punteggi di ogni utente"),
     ]
 
-    slug = models.SlugField(max_length=50, unique=True)
+    # I giochi sono dell'evento: classifiche, partite e obiettivi seguono il gioco, quindi l'evento.
+    # Un evento nuovo parte con giochi nuovi e classifiche vuote; quelli vecchi tengono la loro storia.
+    # Vuoto solo per i giochi creati quando non c'era nessun evento (migrazione 0002): non vanno mai sul sito.
+    evento = models.ForeignKey(
+        "api.Event", on_delete=models.CASCADE, null=True, blank=True, related_name="giochi",
+        help_text="L'evento del gioco. Sul sito si vedono solo i giochi dell'evento in vetrina.",
+    )
+    slug = models.SlugField(max_length=50, help_text="Unico dentro l'evento (lo stesso gioco torna con lo stesso slug in ogni evento).")
     nome = models.CharField(max_length=100)
     attivo = models.BooleanField(default=True, help_text="Se spento non si aprono partite nuove; la classifica resta leggibile.")
     modalita_classifica = models.CharField(max_length=10, choices=MODALITA, default=MIGLIORE)
@@ -54,9 +61,10 @@ class Gioco(models.Model):
         verbose_name = "gioco"
         verbose_name_plural = "giochi"
         ordering = ["nome"]
+        constraints = [models.UniqueConstraint(fields=["evento", "slug"], name="giochi_slug_unico_per_evento")]
 
     def __str__(self):
-        return self.nome
+        return f"{self.nome} ({self.evento})" if self.evento_id else self.nome
 
     def clean(self):
         if self.punteggio_min > self.punteggio_max:
@@ -177,10 +185,15 @@ class ObiettivoComunita(models.Model):
         (GIOCATORI, "Giocatori diversi"),
     ]
 
+    evento = models.ForeignKey(
+        "api.Event", on_delete=models.CASCADE, null=True, blank=True, related_name="obiettivi_giochi",
+        help_text="L'evento dell'obiettivo. Con un gioco, è l'evento del gioco.",
+    )
     titolo = models.CharField(max_length=120)
     descrizione = models.TextField(blank=True)
     gioco = models.ForeignKey(
-        Gioco, on_delete=models.CASCADE, null=True, blank=True, related_name="obiettivi", help_text="Vuoto = obiettivo globale, su tutti i giochi."
+        Gioco, on_delete=models.CASCADE, null=True, blank=True, related_name="obiettivi",
+        help_text="Vuoto = obiettivo globale, su tutti i giochi dell'evento.",
     )
     metrica = models.CharField(max_length=10, choices=METRICHE, default=CARAMELLE)
     soglia = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
@@ -202,6 +215,14 @@ class ObiettivoComunita(models.Model):
     def clean(self):
         if self.inizio and self.fine and self.inizio >= self.fine:
             raise ValidationError("L'obiettivo deve finire dopo l'inizio.")
+        if self.gioco_id and self.evento_id and self.gioco.evento_id != self.evento_id:
+            raise ValidationError({"gioco": "Il gioco è di un altro evento."})
+
+    def save(self, *args, **kwargs):
+        # Un obiettivo di un gioco è sempre dell'evento del gioco.
+        if self.gioco_id and not self.evento_id:
+            self.evento_id = self.gioco.evento_id
+        super().save(*args, **kwargs)
 
 
 class Traguardo(models.Model):

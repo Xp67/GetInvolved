@@ -18,6 +18,27 @@ from giochi.nickname import errore_nickname
 User = get_user_model()
 
 
+def crea_evento(titolo="Busthorror", in_vetrina=True, **altro):
+    """Un evento pubblicato; con ``in_vetrina`` è quello che il sito mostra."""
+    from api.models import Event
+
+    organizzatore = User.objects.filter(username="organizzatore").first() or User.objects.create_user(
+        username="organizzatore", email="organizzatore@esempio.it", password="x-sicura-123"
+    )
+    evento = Event.objects.create(title=titolo, organizer=organizzatore, status=altro.pop("status", "PUBLISHED"), **altro)
+    if in_vetrina:
+        metti_in_vetrina(evento)
+    return evento
+
+
+def metti_in_vetrina(evento):
+    from vetrina.models import SiteSettings
+
+    impostazioni = SiteSettings.load()
+    impostazioni.showcase_event = evento
+    impostazioni.save()
+
+
 def crea_utente(nome, nickname=None, **altro):
     u = User.objects.create_user(
         username=nome, email=f"{nome}@esempio.it", password="x-sicura-123", first_name=nome.capitalize(), last_name="Cognomesegreto", **altro
@@ -31,8 +52,9 @@ def crea_utente(nome, nickname=None, **altro):
 class Base(APITestCase):
     def setUp(self):
         cache.clear()
+        self.evento = crea_evento()
         self.gioco = Gioco.objects.create(
-            slug="prova", nome="Gioco di prova", punteggio_min=0, punteggio_max=1000, durata_min_s=10, durata_max_s=600,
+            evento=self.evento, slug="prova", nome="Gioco di prova", punteggio_min=0, punteggio_max=1000, durata_min_s=10, durata_max_s=600,
             caramelle_max_partita=50, peso_caramella=1, partite_max_minuto=100, partite_max_giorno=1000,
         )
         self.utente = crea_utente("mario", "Zucchino")
@@ -324,9 +346,9 @@ class ObiettivoTest(Base):
     def setUp(self):
         super().setUp()
         adesso = timezone.now()
-        self.altro_gioco = Gioco.objects.create(slug="escape", nome="Escape", punteggio_max=10, durata_min_s=10, caramelle_max_partita=5, peso_caramella=100)
+        self.altro_gioco = Gioco.objects.create(evento=self.evento, slug="escape", nome="Escape", punteggio_max=10, durata_min_s=10, caramelle_max_partita=5, peso_caramella=100)
         self.cesto = ObiettivoComunita.objects.create(
-            titolo="Cesto della comunità", metrica=ObiettivoComunita.CARAMELLE, soglia=1000,
+            evento=self.evento, titolo="Cesto della comunità", metrica=ObiettivoComunita.CARAMELLE, soglia=1000,
             inizio=adesso - timedelta(days=1), fine=adesso + timedelta(days=30), premio="Shot gratis a mezzanotte", premio_nascosto=True,
         )
         Traguardo.objects.create(obiettivo=self.cesto, soglia=250, premio="Gadget", premio_nascosto=True)
@@ -390,7 +412,7 @@ class DatiPersonaliTest(Base):
         c.force_authenticate(mario_rossi)
         self.gioca(500, c)
         ObiettivoComunita.objects.create(
-            titolo="Cesto", soglia=10, inizio=timezone.now() - timedelta(days=1), fine=timezone.now() + timedelta(days=1), premio="Drink"
+            evento=self.evento, titolo="Cesto", soglia=10, inizio=timezone.now() - timedelta(days=1), fine=timezone.now() + timedelta(days=1), premio="Drink"
         )
         risposte = [
             APIClient().get(reverse("giochi-classifica", args=["prova"])),
@@ -438,17 +460,41 @@ class NicknameTest(Base):
 
 
 class CreaGiochiTest(APITestCase):
-    def test_crea_i_due_giochi_senza_sovrascrivere(self):
-        from django.core.management import call_command
+    def comando(self, *argomenti):
         from io import StringIO
 
-        call_command("crea_giochi", stdout=StringIO())
+        from django.core.management import call_command
+
+        call_command("crea_giochi", *argomenti, stdout=StringIO())
+
+    def test_crea_i_due_giochi_senza_sovrascrivere(self):
+        evento = crea_evento()
+        self.comando()
         Gioco.objects.filter(slug="zucco").update(punteggio_max=5)
-        call_command("crea_giochi", stdout=StringIO())
-        self.assertEqual(Gioco.objects.get(slug="zucco").punteggio_max, 5)
-        self.assertFalse(Gioco.objects.get(slug="escape-room").attivo)
+        self.comando()
+        self.assertEqual(Gioco.objects.get(evento=evento, slug="zucco").punteggio_max, 5)
+        self.assertFalse(Gioco.objects.get(evento=evento, slug="escape-room").attivo)
+        self.assertEqual(Gioco.objects.count(), 2)
         for g in Gioco.objects.all():
             g.full_clean()
+
+    def test_un_evento_alla_volta(self):
+        vecchio = crea_evento("Halloween 2026")
+        self.comando()
+        nuovo = crea_evento("Halloween 2027", in_vetrina=False)
+        self.comando("--evento", str(nuovo.pk))
+        self.comando("--evento", str(nuovo.pk))  # idempotente anche nell'altro evento
+        self.assertEqual(sorted(Gioco.objects.filter(evento=vecchio).values_list("slug", flat=True)), ["escape-room", "zucco"])
+        self.assertEqual(sorted(Gioco.objects.filter(evento=nuovo).values_list("slug", flat=True)), ["escape-room", "zucco"])
+
+    def test_errore_chiaro_senza_evento(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaisesMessage(CommandError, "Nessun evento in vetrina"):
+            self.comando()
+        with self.assertRaisesMessage(CommandError, "Nessun evento con id 999"):
+            self.comando("--evento", "999")
+        self.assertFalse(Gioco.objects.exists())
 
 
 class AdminTest(Base):

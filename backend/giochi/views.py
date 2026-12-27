@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -11,6 +10,7 @@ from rest_framework.views import APIView
 from . import servizi
 from . import token as firma_token
 from .conf import valore
+from .evento import evento_della_richiesta, riassunto
 from .limiti import AvvioIP, AvvioUtente, JWTFacoltativo, RisultatoIP, RisultatoUtente
 from .models import Gioco, ObiettivoComunita, Partita, ProfiloGiocatore
 from .serializers import GiocoPubblico, Profilo, Risultato
@@ -21,19 +21,43 @@ def errore(codice, messaggio, stato_http):
     return Response({"codice": codice, "errore": messaggio}, status=stato_http)
 
 
+NESSUN_EVENTO = "Nessun evento in vetrina: i giochi riaprono con il prossimo evento."
+
+
+def nessun_evento():
+    return errore("nessun_evento", NESSUN_EVENTO, status.HTTP_404_NOT_FOUND)
+
+
+def gioco_inesistente():
+    return errore("gioco_inesistente", "Questo gioco non c'è nell'evento.", status.HTTP_404_NOT_FOUND)
+
+
 def ip_di(request):
     # Lo stesso IP che usano i limiti di DRF (REMOTE_ADDR, già corretto da RealClientIpMiddleware).
     return AvvioIP().get_ident(request) or None
 
 
 class ElencoGiochi(APIView):
-    """GET: i giochi attivi. Pubblico."""
+    """GET: i giochi attivi dell'evento in vetrina (lista vuota senza evento). Pubblico."""
 
     authentication_classes = [JWTFacoltativo]
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response(GiocoPubblico(Gioco.objects.filter(attivo=True), many=True).data)
+        evento = evento_della_richiesta(request)
+        if evento is None:
+            return Response([])
+        return Response(GiocoPubblico(Gioco.objects.filter(evento=evento, attivo=True), many=True).data)
+
+
+class EventoGiochi(APIView):
+    """GET: l'evento di cui il sito mostra giochi e classifiche (``{"evento": null}`` se non c'è). Pubblico."""
+
+    authentication_classes = [JWTFacoltativo]
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"evento": riassunto(evento_della_richiesta(request))})
 
 
 class ProfiloView(APIView):
@@ -66,7 +90,15 @@ class AvvioPartita(APIView):
     throttle_classes = [AvvioUtente, AvvioIP]
 
     def post(self, request, slug):
-        gioco = get_object_or_404(Gioco, slug=slug, attivo=True)
+        # Si gioca solo nell'evento in vetrina, anche lo staff.
+        from vetrina.services import showcase_event
+
+        evento = showcase_event()
+        if evento is None:
+            return nessun_evento()
+        gioco = Gioco.objects.filter(evento=evento, slug=slug, attivo=True).first()
+        if gioco is None:
+            return errore("gioco_inesistente", "Questo gioco non c'è nell'evento o è spento.", status.HTTP_404_NOT_FOUND)
         utente = request.user
         if not ProfiloGiocatore.objects.filter(utente=utente).exists():
             return errore("nickname_mancante", "Scegli un nickname prima di giocare.", status.HTTP_409_CONFLICT)
@@ -194,7 +226,12 @@ class ClassificaView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, slug):
-        gioco = get_object_or_404(Gioco, slug=slug)
+        evento = evento_della_richiesta(request)
+        if evento is None:
+            return nessun_evento()
+        gioco = Gioco.objects.filter(evento=evento, slug=slug).first()
+        if gioco is None:
+            return gioco_inesistente()
         try:
             n = int(request.query_params.get("n", 10))
         except ValueError:
@@ -217,17 +254,25 @@ class ClassificaView(APIView):
             from amici.servizi import amici_ids
 
             solo = amici_ids(request.user) | {request.user.pk}
-        return Response(servizi.classifica(gioco, n=n, periodo=periodo, utente=request.user, offset=offset, solo_utenti=solo, ambito=ambito))
+        dati = servizi.classifica(gioco, n=n, periodo=periodo, utente=request.user, offset=offset, solo_utenti=solo, ambito=ambito)
+        dati["evento"] = riassunto(evento)
+        return Response(dati)
 
 
 class ObiettiviView(APIView):
-    """GET: avanzamento degli obiettivi di comunità attivi (?gioco=slug per quelli di un gioco più i globali). Pubblico."""
+    """GET: avanzamento degli obiettivi di comunità attivi dell'evento in vetrina
+    (?gioco=slug per quelli di un gioco più i globali; lista vuota senza evento). Pubblico."""
 
     authentication_classes = [JWTFacoltativo]
     permission_classes = [AllowAny]
 
     def get(self, request):
-        obiettivi = ObiettivoComunita.objects.filter(attivo=True).select_related("gioco").prefetch_related("traguardi")
+        evento = evento_della_richiesta(request)
+        if evento is None:
+            return Response([])
+        obiettivi = (
+            ObiettivoComunita.objects.filter(evento=evento, attivo=True).select_related("gioco").prefetch_related("traguardi")
+        )
         slug = request.query_params.get("gioco")
         if slug:
             obiettivi = obiettivi.filter(gioco__slug=slug) | obiettivi.filter(gioco__isnull=True)

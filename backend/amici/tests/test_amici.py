@@ -309,7 +309,9 @@ class InvitoTest(Base):
 class ClassificaAmiciTest(Base):
     def setUp(self):
         super().setUp()
-        self.gioco = Gioco.objects.create(slug="prova", nome="Prova")
+        from giochi.tests.test_api import crea_evento
+
+        self.gioco = Gioco.objects.create(evento=crea_evento(), slug="prova", nome="Prova")
         adesso = timezone.now()
         self.dario = crea("dario", "Dario Notte")
         for i, (u, punti) in enumerate(((self.anna, 50), (self.bruno, 300), (self.carla, 200), (self.dario, 900))):
