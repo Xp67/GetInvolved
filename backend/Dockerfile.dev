@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1.6
+#
+# Backend per l'istanza locale ELEFIX (docker-compose.dev.yml, guida ELEFIX
+# §33.5): solo Python, le librerie e node (rigioco delle partite di Zucco),
+# come l'immagine di produzione. I sorgenti arrivano dal bind mount, quindi
+# niente COPY del codice né collectstatic.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+COPY --from=node:22.23.2-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+
+COPY requirements.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r /tmp/requirements.txt
+
+WORKDIR /app/backend
+EXPOSE 8000

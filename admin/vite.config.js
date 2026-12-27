@@ -63,5 +63,9 @@ export default defineConfig({
   server: {
     port: 3000,
     host: '0.0.0.0',
+    // Istanza locale ELEFIX (docker-compose.dev.yml): il pannello si apre dalla
+    // porta del sito, che gli fa da proxy; la ricarica a caldo si collega lì.
+    hmr: process.env.VITE_HMR_CLIENT_PORT ? { clientPort: Number(process.env.VITE_HMR_CLIENT_PORT) } : undefined,
+    watch: process.env.VITE_USE_POLLING === '1' ? { usePolling: true, interval: 300 } : undefined,
   },
 })
