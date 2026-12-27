@@ -289,8 +289,9 @@ questo giro) · **piattaforma** (va fatto in ELEFIX, non nel prodotto).
   nascondere sezioni dal portale. Contro: una chiamata a ELEFIX in più per
   pagina del pannello (con cache e fail-open), nessuna sezione oggi lo chiede.
 - [x] **fatto ora** App Android (§26), App desktop (§31), WhatsApp (§18):
-  gusci `mobile/` e `desktop/`, capability `push`/`desktop`/`social_login`
-  dichiarate nello stesso commit, fallback per ognuno (`docs/ELEFIX.md`,
+  gusci `mobile/` e `desktop/`, `social_login` dichiarata; `push`/`desktop` si
+  dichiarano quando i workflow passano da `ci/github-workflows/` a
+  `.github/workflows/` (token senza scope `workflow`); fallback per ognuno (`docs/ELEFIX.md`,
   "Comunicazione e app"). Va provato su un telefono e un PC veri (checklist §15).
 - [ ] **non applicabile** SDI (§16), Booking (§17), Firma (§27), Open Banking
   (§28), AI (§30): nessuna funzione le usa.

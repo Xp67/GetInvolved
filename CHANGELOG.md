@@ -17,9 +17,9 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - **Avvisi** nel pannello (sezione "Avvisi e app"): cambio d'orario, cambio
   d'ingresso e «il cancello è aperto». Si vedono sempre in cima al sito e
   arrivano su app, WhatsApp o, se c'è il Servizio email, per email.
-- **App Android** (add-on) con le notifiche, compresa «il cancello è aperto», e
-  **app per Windows** (add-on) per cassa e scanner, che si apre sul pannello e si
-  aggiorna da sola. Il pannello mostra lo stato di ogni add-on e il modo di
+- Pronte l'**app Android** (add-on) con le notifiche, compresa «il cancello è
+  aperto», e l'**app per Windows** (add-on) per cassa e scanner, che si apre sul
+  pannello e si aggiorna da sola: si accendono con un ultimo passo nel repo. Il pannello mostra lo stato di ogni add-on e il modo di
   attivarlo; senza, sito e pannello dal browser fanno tutto.
 - Nell'allestimento della vetrina si carica il **logo dell'evento**: compare
   in cima alla home, sopra la riga con la data. Il logo dell'organizzatore
@@ -43,11 +43,13 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   (rientro nell'app Android, §29.12) e `POST exchange/` (codice monouso → JWT),
   modello `IdentitaSocial`. Migrazione `accesso_social` 0001.
 - Gusci `mobile/` e `desktop/` con i workflow `mobile-android.yml` e
-  `desktop-windows.yml`; `shared/src/elefixApp/` (gate `app-active`, push,
+  `desktop-windows.yml` (in `ci/github-workflows/` finché non si dichiarano
+  `push`/`desktop`, vedi `ci/github-workflows/README.md`); `shared/src/elefixApp/` (gate `app-active`, push,
   splash, ponti, avvio automatico); pagina `/accesso-google`; sezione del
   pannello `admin/src/comunicazione/`.
-- `elefix.yaml`: capability `push`, `desktop`, `social_login`,
-  `social_login_policy: jit`, env `WHATSAPP_TEMPLATE_*` e `COMUNICAZIONE_*`.
+- `elefix.yaml`: capability `social_login`, `social_login_policy: jit`, env
+  `WHATSAPP_TEMPLATE_*` e `COMUNICAZIONE_*`. `push` e `desktop` si aggiungono
+  quando i workflow entrano in `.github/workflows/`.
 - `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
   scrivibile da `PATCH /api/vetrina/eventi/<id>/tema/` con `remove_logo`.
 - Campo "Logo dell'evento" in `admin/src/vetrina/ThemeEditor.tsx`.

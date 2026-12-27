@@ -127,6 +127,13 @@ class ManifestTests(SimpleTestCase):
             self.assertIn(self.manifest.get("social_login_policy", "match"), ("match", "jit"))
 
 
+def _workflow(nome):
+    """Il workflow del guscio: in .github/workflows/ (dove lo cerca ELEFIX) o, finché la
+    capability non è dichiarata, parcheggiato in ci/github-workflows/."""
+    attivo = f".github/workflows/{nome}"
+    return attivo if (REPO / attivo).is_file() else f"ci/github-workflows/{nome}"
+
+
 def _codice(name):
     """Il sorgente TS senza le righe di commento (i commenti citano apposta ciò che è vietato)."""
     righe = _read(name).splitlines()
@@ -145,8 +152,12 @@ class GusciTests(SimpleTestCase):
         self.assertIn("launchAutoHide: false", cap)  # splash (§26.8)
         prep = _read("mobile/scripts/prepare-android.mjs")
         self.assertIn('android:scheme="${applicationId}"', prep)  # intent-filter del rientro (§29.12)
-        self.assertNotIn("--iconBackgroundColor", _read(".github/workflows/mobile-android.yml"))
+        self.assertNotIn("--iconBackgroundColor", _read(_workflow("mobile-android.yml")))
         self.assertNotRegex(_codice("shared/src/elefixApp/GuscioGate.tsx"), r"window\.open\([^)]*_system")
+
+    def test_workflow_dei_gusci_presenti(self):
+        for nome in ("mobile-android.yml", "desktop-windows.yml"):
+            self.assertTrue((REPO / _workflow(nome)).is_file(), nome)
 
     def test_desktop(self):
         prep = _read("desktop/scripts/prepare-windows.mjs")

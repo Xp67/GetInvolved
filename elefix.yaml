@@ -236,12 +236,14 @@ capabilities:
   - admin_console
   - payments
   # --- comunicazione e app ---
-  # App Android con le push (§26): guscio in mobile/ e .github/workflows/mobile-android.yml
-  - push
-  # App per Windows (§31): guscio in desktop/ e .github/workflows/desktop-windows.yml
-  - desktop
   # Accedi con Google via broker ELEFIX (§29): backend/accesso_social
   - social_login
+  # App Android (§26, `push`) e app per Windows (§31, `desktop`): i gusci sono in
+  # mobile/ e desktop/, i workflow in ci/github-workflows/ perché il token usato per
+  # questo branch non poteva scrivere in .github/workflows/. Per attivarle, in UN
+  # commit: git mv ci/github-workflows/*.yml .github/workflows/ e qui "- push" e
+  # "- desktop" (guida §26.8: la capability entra col guscio, mai prima). Lo
+  # controlla backend/backend/tests_elefix_requisiti.py.
   # --- fine comunicazione e app ---
 
 # Registrazione aperta: chi entra con Google per la prima volta riceve un account (ruolo Base).

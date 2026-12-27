@@ -55,7 +55,7 @@ programma PR, pagine e grafica dell'evento.
 | `client/` | sito pubblico, React + Vite + TS; la home è l'evento in vetrina | `/` |
 | `admin/` | pannello organizzatore, React + Vite + MUI + TS; scanner all'ingresso con service worker offline | `/gestione/`, `/gestione/scanner/<id>` |
 | `shared/` | codice comune ai due frontend (`@shared/...`) | |
-| `mobile/`, `desktop/` | gusci ELEFIX: app Android (Capacitor) e app per Windows (Tauri), costruiti da ELEFIX coi workflow in `.github/workflows/` | APK e installer |
+| `mobile/`, `desktop/` | gusci ELEFIX: app Android (Capacitor) e app per Windows (Tauri), costruiti da ELEFIX coi workflow `mobile-android.yml` e `desktop-windows.yml` (oggi in `ci/github-workflows/`, da spostare in `.github/workflows/`: [`ci/github-workflows/README.md`](ci/github-workflows/README.md)) | APK e installer |
 
 Comandi da Git Bash su Windows (`.venv/Scripts/python`); su Linux/macOS
 `.venv/bin/python`.

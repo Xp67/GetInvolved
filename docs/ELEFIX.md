@@ -447,8 +447,9 @@ Le env arrivano dal layer core: non vanno dichiarate in `elefix.yaml`.
 Quattro servizi ELEFIX, ognuno col suo fallback (guida, "Regola di design: fallback
 obbligatorio senza add-on"). Codice: `backend/comunicazione/` (WhatsApp, push, avvisi,
 coda delle notifiche), `backend/accesso_social/` (login Google), `shared/src/elefixApp/`
-(gusci nel web), `mobile/` e `desktop/` (gusci), `.github/workflows/mobile-android.yml`
-e `desktop-windows.yml` (build lanciate da ELEFIX, mai a mano). Nel pannello: sezione
+(gusci nel web), `mobile/` e `desktop/` (gusci), `mobile-android.yml` e
+`desktop-windows.yml` (build lanciate da ELEFIX, mai a mano; per ora in
+`ci/github-workflows/`, vedi "Da attivare su ELEFIX"). Nel pannello: sezione
 **Avvisi e app** (permesso `comms.manage`, solo Super Admin in partenza) con un riquadro
 per add-on, stato letto dalle env dell'istanza.
 
@@ -578,6 +579,13 @@ approvato dà l'esito `modello_non_approvato` e non si ritenta.
 
 ### Da attivare su ELEFIX
 
+0. **Nel repo, una volta** (App Android e app per Windows): i due workflow stanno in
+   `ci/github-workflows/` perché il branch è stato pubblicato con un token senza lo
+   scope `workflow`. In un solo commit: `git mv ci/github-workflows/*.yml .github/workflows/`
+   e `- push`, `- desktop` sotto `capabilities` in `elefix.yaml`; push con un token che
+   può scrivere i workflow (`gh auth refresh -h github.com -s workflow`). Prima di questo
+   ELEFIX rifiuta la grant di `android_app`/`desktop_app` (capability assente): è voluto,
+   un "Build APK" senza workflow finirebbe in un 502 senza spiegazioni (§26.8).
 1. **Google**: Integrazioni → Login Google (client OAuth del team), poi aggiornare
    l'istanza alla versione con `social_login` (un recreate non basta, §29.11).
 2. **WhatsApp**: add-on `whatsapp` dal portale cliente; poi "Connetti il tuo numero" nel
