@@ -14,6 +14,24 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   "Completa il collegamento" con l'account già creato.
 - Se ELEFIX fa incassare il sito sul proprio account Stripe, la pagina Pagamenti
   lo dice e non chiede più di collegare un account.
+- **Fattura per i biglietti**: chi compra (anche un'azienda) la chiede al
+  checkout o dopo, dalla pagina dell'ordine. Con l'add-on Fatturazione
+  elettronica lo staff la emette allo SDI dalla nuova sezione **Fatture** del
+  pannello, con la nota di credito dopo un rimborso; senza, c'è il documento di
+  cortesia in PDF e lo staff segna la fattura come emessa col suo gestionale.
+- **Pagamento con bonifico** (utile per PR e gruppi): se acceso dalla sezione
+  **Bonifici**, al checkout si sceglie il bonifico, i posti restano tenuti per
+  qualche giorno e la pagina dell'ordine mostra IBAN e causale. Con l'add-on
+  Open Banking il bonifico si riconosce da solo e i biglietti partono; senza,
+  lo staff lo segna come pagato.
+- **Liberatorie**: per ogni evento si accendono la liberatoria foto e video e il
+  consenso dei genitori per i minorenni (sezione **Liberatorie**, testi da far
+  rivedere a un legale). Ogni titolare la firma dalla pagina dell'ordine: online
+  con un codice via email se c'è l'add-on Firma, altrimenti scarica il PDF, lo
+  firma e carica la copia; lo staff vede chi ha firmato.
+- **Spese dell'evento** nel pannello: ogni spesa con la foto dello scontrino,
+  totale accanto agli incassi e margine. Con l'add-on AI l'importo si legge
+  dalla foto e lo staff lo conferma; senza, si scrive a mano.
 
 ### Added
 - `vetrina.EventTheme.logo` (migrazione `vetrina/0004_logo_evento`),
@@ -22,6 +40,23 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - `platform_account` nello stato dei pagamenti (`is_platform` di ELEFIX, guida §8.1.2):
   il pannello mostra "Pagamenti attivi sull'account Stripe di ELEFIX" senza
   componenti di onboarding o gestione.
+- App `fatture`, `bonifici`, `liberatorie`, `spese` (migrazioni `0001_initial`),
+  API `/api/fatture/`, `/api/bonifici/`, `/api/liberatorie/`, `/api/spese/` e i
+  percorsi fissi del contratto ELEFIX `/api/v1/invoicing/event/`,
+  `/api/v1/banking/internal/transactions/`, `/api/v1/core/signature/callback/`
+  (token + HMAC), ritorno dalla banca su `/impostazioni/banca` (guida §16, §27,
+  §28, §30).
+- Checkout: `metodo: "bonifico"` e `fattura` (`docs/API_BIGLIETTERIA.md` §4);
+  `Order.PROVIDER_BONIFICO` (migrazione `biglietteria/0003_pagamento_con_bonifico`),
+  `payment_provider` nell'ordine del cliente, `bonifico_available`/`bonifico_days`
+  in `config/`.
+- Permessi `invoices.manage`, `payments.bank_transfers`, `releases.manage`,
+  `expenses.manage` (solo Super Admin); sezioni del pannello in `admin/src/documenti/`.
+- `elefix.yaml`: capability `invoicing`, env `FATTURE_ALIQUOTA_IVA`,
+  `FATTURE_CEDENTE`; lette le env del layer core `INVOICING_*`, `OPEN_BANKING_*`,
+  `SIGNATURE_*`, `ELEFIX_AI_*`.
+- `elefix_anonymize` tratta dati di fatturazione, bonifici ricevuti, liberatorie e
+  foto degli scontrini.
 
 ### Changed
 - `theme.logo` del sito pubblico viene dal tema, non più da
