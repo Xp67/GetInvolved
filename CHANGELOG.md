@@ -18,6 +18,8 @@ Da rinominare `## [vX.Y.Z] - data` al tag.
 - Sul sito la pagina Giochi e le classifiche sono quelle dell'evento in
   vetrina e lo dicono; senza evento in vetrina la pagina dice che i giochi
   tornano con la prossima festa.
+- Le email del sito arrivano col nome del sito come mittente, non più con
+  «ELEFIX».
 
 ### Changed
 - `giochi.Gioco` e `giochi.ObiettivoComunita` hanno l'evento (`evento`, FK
@@ -46,6 +48,27 @@ Da rinominare `## [vX.Y.Z] - data` al tag.
   comunità con traguardi (crea, modifica, elimina).
 - Pannello: sezione "Giochi" della gestione evento
   (`admin/src/giochi/`).
+- Istanza locale ELEFIX (guida ELEFIX §33.5): `docker-compose.dev.yml` e
+  `backend/Dockerfile.dev`, con `.env.elefix` facoltativo; il sito sulla porta
+  `PORT` fa da ingresso unico (`DEV_PROXY_BACKEND`/`DEV_PROXY_PANEL` in
+  `client/vite.config.js`, `VITE_HMR_CLIENT_PORT` e `VITE_USE_POLLING` nei
+  due `vite.config.js`). Istruzioni nel README.
+- Pannello: identità dell'utente al widget ELEFIX dopo il profilo
+  (`admin/src/elefixWidget.ts`, guida §6.2): posizione del pulsante per
+  persona e autore della segnalazione.
+- `backend/backend/tests_elefix_requisiti.py`: i requisiti ELEFIX dei
+  prodotti come test (manifest, CHANGELOG con la regex di ELEFIX, Dockerfile,
+  entrypoint, compose di sviluppo, settings di produzione). Checklist in
+  `docs/ELEFIX_AUDIT.md`, "Requisiti dei prodotti ELEFIX".
+- Riga nei log anche col widget montato (`Widget ELEFIX attivo nel
+  pannello`, con `WIDGET_PROJECT`).
+
+### Fixed
+- Con `DJANGO_ENV=prod` senza `DB_NAME` il container non parte più: prima
+  ripiegava su SQLite nel layer effimero (dati persi al primo recreate).
+- `DEFAULT_FROM_EMAIL` ricavato da `ELEFIX_EMAIL_FROM_DEFAULT` tiene
+  l'indirizzo e prende come nome `SITE_NAME` (guida §22.9): il broker
+  riceveva `from_name: "ELEFIX"`.
 
 ## [v0.2.0] - 2026-12-27
 
