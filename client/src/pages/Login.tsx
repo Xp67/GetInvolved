@@ -5,6 +5,9 @@ import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
 import Field from '../components/form/Field';
 import AuthShell from '../components/form/AuthShell';
 import { afterLoginTarget } from '../auth/redirect';
+import GoogleButton from '../components/form/GoogleButton';
+import { registraPushNativa } from '@shared/elefixApp/push';
+import { messaggioErroreGoogle } from '../auth/google';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,7 +17,7 @@ function Login() {
     const redirectTo = searchParams.get('redirect') || '/';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
+    const [error, setError] = useState(() => messaggioErroreGoogle(searchParams.get('social_error')));
     const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
     const [loading, setLoading] = useState(false);
 
@@ -33,6 +36,7 @@ function Login() {
             const res = await api.post('/api/token/', { email, password });
             localStorage.setItem(ACCESS_TOKEN, res.data.access);
             localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
+            void registraPushNativa(); // solo dentro l'app Android
 
             // Un solo accesso: staff al pannello, clienti al profilo o alla pagina di provenienza.
             const profileRes = await api.get('/api/user/profile/');
@@ -63,6 +67,9 @@ function Login() {
                     {loading ? 'Accesso in corso...' : 'Accedi'}
                 </button>
             </form>
+            <div className="acc-stack" style={{ marginTop: 'var(--s-4)' }}>
+                <GoogleButton next={searchParams.get('redirect') || searchParams.get('next') || '/'} />
+            </div>
         </AuthShell>
     );
 }

@@ -48,6 +48,10 @@ import BonificiSection from "../../../documenti/BonificiSection";
 import LiberatorieSection from "../../../documenti/LiberatorieSection";
 import SpeseSection from "../../../documenti/SpeseSection";
 // --- fine add-on documenti ---
+// --- comunicazione ---
+import CampaignOutlinedIcon from "@mui/icons-material/NotificationsActiveOutlined";
+import ComunicazioneSection from "../../../comunicazione/ComunicazioneSection";
+// --- fine comunicazione ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -79,6 +83,16 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'chisiamo')
     },
     // --- fine chi siamo ---
+    // --- comunicazione ---
+    {
+        id: 'comunicazione',
+        shortLabel: 'Avvisi',
+        label: 'Avvisi e app',
+        icon: <CampaignOutlinedIcon />,
+        component: ComunicazioneSection,
+        show: canAccessSection(user, 'comunicazione')
+    },
+    // --- fine comunicazione ---
     {
         id: 'utenti',
         shortLabel: 'Utenti',

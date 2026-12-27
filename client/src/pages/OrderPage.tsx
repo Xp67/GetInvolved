@@ -25,6 +25,8 @@ import BonificoPanel, { scadenzaBonifico } from '../documenti/BonificoPanel';
 import FatturaSection from '../documenti/FatturaSection';
 import LiberatorieSection from '../documenti/LiberatorieSection';
 // --- fine add-on documenti ---
+import WhatsAppConsenso from '../comunicazione/WhatsAppConsenso';
+import AvvisiEvento from '../comunicazione/AvvisiEvento';
 
 type Phase = 'idle' | 'verifying' | 'verify_timeout';
 
@@ -279,6 +281,9 @@ export default function OrderPage() {
                     Annulla la prenotazione e libera i posti
                 </Button>
             )}
+            {/* --- comunicazione --- consenso WhatsApp (solo con l'add-on) e avvisi dell'evento */}
+            {(pending || validTickets.length > 0) && <WhatsAppConsenso origine="ordine" />}
+            {validTickets.length > 0 && <AvvisiEvento eventoId={order.event.id} />}
 
             {validTickets.length > 0 && (
                 <section aria-labelledby="biglietti-titolo">

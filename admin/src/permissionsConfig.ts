@@ -44,6 +44,11 @@ export const PERMISSIONS_CONFIG: PermissionsConfig = {
             'site.about_manage'
         ],
         // --- fine chi siamo ---
+        // --- comunicazione --- (avvisi, WhatsApp, app Android e Windows)
+        comunicazione: [
+            'comms.manage'
+        ],
+        // --- fine comunicazione ---
         // --- giochi (gestione evento, sezione Giochi) ---
         giochi: [
             'games.manage'

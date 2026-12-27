@@ -36,6 +36,11 @@ def register_jobs(target):
         from biglietteria.jobs import register_jobs as register_ticketing_jobs
         register_ticketing_jobs(target)
     # --- fine biglietteria ---
+    # --- comunicazione --- (WhatsApp, push, promemoria: comunicazione/jobs.py)
+    if getattr(settings, 'COMUNICAZIONE_SCHEDULER_ENABLED', False):
+        from comunicazione.jobs import register_jobs as register_comunicazione_jobs
+        register_comunicazione_jobs(target)
+    # --- fine comunicazione ---
 
 
 def start():

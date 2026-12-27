@@ -674,3 +674,51 @@ ELEFIX_AI_SUBSCRIBE_URL = _bigl_env('ELEFIX_AI_SUBSCRIBE_URL', '')
 SPESE_AI_RATE_MINUTO = _bigl_env('SPESE_AI_RATE_MINUTO', '3/min')
 SPESE_AI_RATE_GIORNO = _bigl_env('SPESE_AI_RATE_GIORNO', '30/day')
 # --- fine add-on documenti ---
+# --- comunicazione ---
+# Add-on WhatsApp Business (guida §18), App Android con le push (§26), App Desktop
+# Windows (§31) e login con Google (§29, gratuito). Sono tutte variabili del layer core
+# di ELEFIX: arrivano da sole, non si dichiarano in elefix.yaml. Vuote = add-on spento,
+# e il sito ripiega su email e avvisi sul sito (app comunicazione, docs/ELEFIX.md,
+# "Comunicazione e app"). Le credenziali (Meta, Firebase, Google) restano in ELEFIX.
+WHATSAPP_ENABLED = _bigl_env('WHATSAPP_ENABLED', '0') == '1'
+WHATSAPP_STATUS = _bigl_env('WHATSAPP_STATUS', 'locked')
+WHATSAPP_FROM_NUMBER = _bigl_env('WHATSAPP_FROM_NUMBER', '')
+WHATSAPP_PHONE_NUMBER_ID = _bigl_env('WHATSAPP_PHONE_NUMBER_ID', '')
+WHATSAPP_SIGNUP_URL = _bigl_env('WHATSAPP_SIGNUP_URL', '')
+WHATSAPP_SUBSCRIBE_URL = _bigl_env('WHATSAPP_SUBSCRIBE_URL', '')
+# Nomi dei modelli di messaggio approvati da Meta (WhatsApp Manager) e lingua.
+# Variabili di ogni modello: docs/ELEFIX.md, "Modelli WhatsApp".
+WHATSAPP_TEMPLATE_ORDINE = _bigl_env('WHATSAPP_TEMPLATE_ORDINE', 'biglietti_confermati')
+WHATSAPP_TEMPLATE_PROMEMORIA = _bigl_env('WHATSAPP_TEMPLATE_PROMEMORIA', 'promemoria_festa')
+WHATSAPP_TEMPLATE_AVVISO = _bigl_env('WHATSAPP_TEMPLATE_AVVISO', 'avviso_evento')
+WHATSAPP_TEMPLATE_LINGUA = _bigl_env('WHATSAPP_TEMPLATE_LINGUA', 'it')
+
+ELEFIX_PUSH_ENABLED = _bigl_env('ELEFIX_PUSH_ENABLED', '0') == '1'
+ELEFIX_PUSH_STATUS = _bigl_env('ELEFIX_PUSH_STATUS', 'locked')
+ELEFIX_PUSH_REGISTER_URL = _bigl_env('ELEFIX_PUSH_REGISTER_URL', '')
+ELEFIX_PUSH_SEND_URL = _bigl_env('ELEFIX_PUSH_SEND_URL', '')
+ELEFIX_PUSH_SUBSCRIBE_URL = _bigl_env('ELEFIX_PUSH_SUBSCRIBE_URL', '')
+ANDROID_APP_ID = _bigl_env('ANDROID_APP_ID', '')
+ANDROID_APP_APK_VERSION = _bigl_env('ANDROID_APP_APK_VERSION', '')
+ANDROID_APP_APK_URL = _bigl_env('ANDROID_APP_APK_URL', '')
+
+ELEFIX_DESKTOP_ENABLED = _bigl_env('ELEFIX_DESKTOP_ENABLED', '0') == '1'
+ELEFIX_DESKTOP_STATUS = _bigl_env('ELEFIX_DESKTOP_STATUS', 'locked')
+ELEFIX_DESKTOP_SUBSCRIBE_URL = _bigl_env('ELEFIX_DESKTOP_SUBSCRIBE_URL', '')
+DESKTOP_APP_ID = _bigl_env('DESKTOP_APP_ID', '')
+DESKTOP_APP_VERSION = _bigl_env('DESKTOP_APP_VERSION', '')
+DESKTOP_APP_INSTALLER_URL = _bigl_env('DESKTOP_APP_INSTALLER_URL', '')
+
+SOCIAL_LOGIN_ENABLED = _bigl_env('SOCIAL_LOGIN_ENABLED', '0') == '1'
+SOCIAL_LOGIN_PROVIDERS = [p.strip() for p in _bigl_env('SOCIAL_LOGIN_PROVIDERS', '').split(',') if p.strip()]
+SOCIAL_LOGIN_BASE_URL = _bigl_env('SOCIAL_LOGIN_BASE_URL', '')
+SOCIAL_LOGIN_ACCOUNT_POLICY = _bigl_env('SOCIAL_LOGIN_ACCOUNT_POLICY', 'match')
+SOCIAL_LOGIN_ALLOWED_DOMAINS = [d.strip().lower() for d in _bigl_env('SOCIAL_LOGIN_ALLOWED_DOMAINS', '').split(',') if d.strip()]
+SOCIAL_LOGIN_DEFAULT_ROLE = _bigl_env('SOCIAL_LOGIN_DEFAULT_ROLE', '')
+
+# Promemoria del giorno prima: ora italiana da cui parte (HH:MM).
+COMUNICAZIONE_PROMEMORIA_ORA = _bigl_env('COMUNICAZIONE_PROMEMORIA_ORA', '18:00')
+# "0" per non registrare i job della comunicazione in run_scheduler.
+COMUNICAZIONE_SCHEDULER_ENABLED = _bigl_bool('COMUNICAZIONE_SCHEDULER_ENABLED', True)
+INSTALLED_APPS += ['comunicazione', 'accesso_social']
+# --- fine comunicazione ---

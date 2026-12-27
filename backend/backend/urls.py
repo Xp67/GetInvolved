@@ -35,6 +35,7 @@ from fatture import views as fatture_views
 from bonifici import views as bonifici_views
 from liberatorie import views as liberatorie_views
 # --- fine add-on documenti ---
+from comunicazione import views as comunicazione_views, webhook as comunicazione_webhook
 
 def health(request):
     return HttpResponse("Yes, we are up and partying!, Cafa culo", content_type="text/plain")
@@ -102,6 +103,14 @@ urlpatterns = [
     path('api/v1/integrations/google-business/', include(piattaforma_urls.contratto_urlpatterns)),
     path('api/v1/payments/internal/booking-lock-enforce/', booking.booking_lock_enforce, name='elefix-booking-lock-enforce'),
     # --- fine servizi ELEFIX ---
+    # --- comunicazione e app --- (WhatsApp §18, App Android §26, login Google §29)
+    path('api/comunicazione/', include('comunicazione.urls')),
+    path('api/push/devices/', comunicazione_views.RegistraDispositivoView.as_view(), name='push-devices'),
+    path('api/push/devices/unregister/', comunicazione_views.RimuoviDispositivoView.as_view(), name='push-devices-unregister'),
+    # Percorsi fissi del contratto ELEFIX
+    path('api/v1/chat/whatsapp/inbound/', comunicazione_webhook.whatsapp_inbound, name='whatsapp-inbound'),
+    path('api/v1/auth/social/', include('accesso_social.urls')),
+    # --- fine comunicazione e app ---
     path('api/', include('api.urls')),
 ]
 

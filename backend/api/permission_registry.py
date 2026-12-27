@@ -67,6 +67,9 @@ class Perms:
     SERVICES_VIEW = 'services.view'
     SERVICES_GOOGLE_BUSINESS = 'services.google_business'
     # --- fine Servizi ELEFIX ---
+    # --- Comunicazione (app comunicazione): avvisi, WhatsApp, app Android e desktop ---
+    COMMS_MANAGE = 'comms.manage'
+    # --- fine Comunicazione ---
 
 
 # Seed data used by the RBAC migration.
@@ -140,6 +143,11 @@ PERMISSION_SEED = [
         ('Google Business Profile: scheda pubblica e recensioni', Perms.SERVICES_GOOGLE_BUSINESS),
     ]),
     # --- fine Servizi ELEFIX ---
+    # --- Comunicazione: avvisi a chi ha il biglietto e add-on WhatsApp/app. Solo Super Admin. ---
+    ('Comunicazione', [
+        ('Avvisi, WhatsApp e app dell\'evento', Perms.COMMS_MANAGE),
+    ]),
+    # --- fine Comunicazione ---
 ]
 
 # Permissions assigned to the 'Base' role by default.

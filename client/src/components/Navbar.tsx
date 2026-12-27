@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ADMIN_BASE_URL } from '@shared/env';
 import api from '../api';
 import { ACCESS_TOKEN } from '../constants';
+import { deregistraPushNativa } from '@shared/elefixApp/push';
 
 function Navbar() {
     const navigate = useNavigate();
@@ -45,7 +46,9 @@ function Navbar() {
         return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
     }, [menuOpen]);
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        // Prima di togliere i token: il telefono smette di ricevere le push di questo account.
+        await deregistraPushNativa();
         localStorage.clear();
         setIsLoggedIn(false);
         setMenuOpen(false);

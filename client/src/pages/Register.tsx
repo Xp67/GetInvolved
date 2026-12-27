@@ -4,6 +4,7 @@ import api from '../api';
 import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
 import Field from '../components/form/Field';
 import AuthShell from '../components/form/AuthShell';
+import GoogleButton from '../components/form/GoogleButton';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Errors = { email?: string; password?: string; password2?: string };
@@ -83,6 +84,9 @@ function Register() {
                     {loading ? 'Creazione in corso...' : 'Crea l\'account'}
                 </button>
             </form>
+            <div className="acc-stack" style={{ marginTop: 'var(--s-4)' }}>
+                <GoogleButton next={redirectTo} testo="Continua con Google" />
+            </div>
         </AuthShell>
     );
 }
