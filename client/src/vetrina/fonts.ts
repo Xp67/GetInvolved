@@ -3,6 +3,13 @@
 // il sottoinsieme latin (basta per l'italiano, accentate comprese) o, per i font
 // variabili, il file con unicode-range: il browser scarica solo il latin.
 // Le chiavi sono quelle di shared/src/vetrina/fonts.ts.
+//
+// Font scaricati dall'admin (Google Fonts o un indirizzo, docs/VETRINA.md): il
+// tema porta in `fonts.heading`/`fonts.body` un descrittore con i file nei media
+// del sito; qui diventano regole @font-face in uno <style> nella pagina (mai
+// richieste a Google: gli URL sono quelli dei media). Vincono sulla chiave.
+
+import { descriptorCss, validDescriptor } from '@shared/vetrina/fontDescriptor';
 
 type Loader = () => Promise<unknown>;
 
@@ -57,7 +64,52 @@ export function loadBodyFont(key: string | null | undefined): Promise<unknown> {
     return load(BODY_FONT_LOADERS, 'testo', key);
 }
 
-/** I due font di un tema. */
-export function loadThemeFonts(theme: { heading_font?: string | null; body_font?: string | null } | null | undefined): Promise<unknown> {
-    return Promise.all([loadHeadingFont(theme?.heading_font), loadBodyFont(theme?.body_font)]);
+export const CUSTOM_FONT_STYLE_IDS = { heading: 'vetrina-font-titoli', body: 'vetrina-font-testo' } as const;
+
+interface StyleDoc {
+    getElementById(id: string): { textContent: string | null; remove?: () => void } | null;
+    createElement(tag: 'style'): { id: string; textContent: string | null };
+    head: { appendChild(node: unknown): unknown };
+}
+
+/** Mette (o toglie, se `descriptor` non c'è) le @font-face di un font scaricato. */
+export function applyCustomFont(
+    kind: 'heading' | 'body', descriptor: unknown, apiBase = '',
+    doc: StyleDoc | undefined = typeof document === 'undefined' ? undefined : (document as unknown as StyleDoc),
+): boolean {
+    if (!doc) return false;
+    const id = CUSTOM_FONT_STYLE_IDS[kind];
+    const css = descriptorCss(descriptor, apiBase);
+    const current = doc.getElementById(id);
+    if (!css) {
+        current?.remove?.();
+        return false;
+    }
+    if (current) {
+        if (current.textContent !== css) current.textContent = css;
+        return true;
+    }
+    const style = doc.createElement('style');
+    style.id = id;
+    style.textContent = css;
+    doc.head.appendChild(style);
+    return true;
+}
+
+type ThemeFonts = {
+    heading_font?: string | null;
+    body_font?: string | null;
+    fonts?: { heading?: unknown; body?: unknown } | null;
+};
+
+/** I due font di un tema: scaricati (stile nella pagina) o in bundle (import). */
+export function loadThemeFonts(theme: ThemeFonts | null | undefined, apiBase = ''): Promise<unknown> {
+    const heading = validDescriptor(theme?.fonts?.heading);
+    const body = validDescriptor(theme?.fonts?.body);
+    applyCustomFont('heading', heading, apiBase);
+    applyCustomFont('body', body, apiBase);
+    return Promise.all([
+        heading ? Promise.resolve() : loadHeadingFont(theme?.heading_font),
+        body ? Promise.resolve() : loadBodyFont(theme?.body_font),
+    ]);
 }

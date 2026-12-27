@@ -44,7 +44,7 @@ export function SiteEventProvider({ children }: { children: ReactNode }) {
             .then((data) => {
                 if (cancelled) return;
                 fromPage.current = false;
-                loadThemeFonts(data.theme).catch(() => undefined);
+                loadThemeFonts(data.theme, API_BASE_URL).catch(() => undefined);
                 setState((prev) => (prev.kind === 'ready' && sameShowcase(prev.data, data) ? prev : { kind: 'ready', data }));
             })
             .catch((err) => {

@@ -18,7 +18,7 @@ export function useTemaEvento(titolo: string) {
         fetchShowcase(null)
             .then((v) => {
                 if (annullato || !v.event || !v.theme) return;
-                loadThemeFonts(v.theme).catch(() => undefined);
+                loadThemeFonts(v.theme, API_BASE_URL).catch(() => undefined);
                 setTema(v.theme);
             })
             .catch(() => undefined);

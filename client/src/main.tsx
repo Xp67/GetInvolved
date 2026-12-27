@@ -30,7 +30,7 @@ listenPreviewReload();
 const iniziale = initialShowcase(window.location.search);
 if (iniziale?.event) {
     applyTheme(document.documentElement, iniziale.theme, API_BASE_URL);
-    loadThemeFonts(iniziale.theme).catch(() => undefined);
+    loadThemeFonts(iniziale.theme, API_BASE_URL).catch(() => undefined);
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
