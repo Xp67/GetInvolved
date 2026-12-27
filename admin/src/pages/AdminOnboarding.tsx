@@ -145,10 +145,7 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: embedded
-                    ? 'transparent'
-                    : (t) =>
-                        `linear-gradient(135deg, ${t.palette.background.default} 0%, ${t.palette.primary.dark}22 50%, ${t.palette.background.default} 100%)`,
+                bgcolor: embedded ? 'transparent' : 'background.default',
                 py: embedded ? 0 : 4,
             }}
         >
@@ -158,19 +155,12 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                         elevation={0}
                         sx={{
                             p: { xs: 3, md: 5 },
-                            borderRadius: 4,
+                            borderRadius: '10px',
                             border: '1px solid',
                             borderColor: 'divider',
                             bgcolor: 'background.paper',
                             position: 'relative',
                             overflow: 'hidden',
-                            '&::before': {
-                                content: '""',
-                                position: 'absolute',
-                                top: 0, left: 0, right: 0, height: 4,
-                                background: (t) =>
-                                    `linear-gradient(90deg, ${t.palette.primary.main}, ${t.palette.primary.light})`,
-                            },
                         }}
                     >
                         {/* Header */}
@@ -178,14 +168,9 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                             <Typography
                                 variant="h4"
                                 fontWeight="bold"
-                                sx={{
-                                    background: (t) => `linear-gradient(135deg, ${t.palette.primary.main}, ${t.palette.primary.light})`,
-                                    WebkitBackgroundClip: 'text',
-                                    WebkitTextFillColor: 'transparent',
-                                    mb: 1,
-                                }}
+                                sx={{ mb: 1 }}
                             >
-                                Benvenuto Organizzatore!
+                                Benvenuto nel pannello
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
                                 Configura il tuo profilo organizzatore
@@ -261,8 +246,8 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                                             <ToggleButton
                                                 value="company"
                                                 sx={{
-                                                    px: 4, py: 2, borderRadius: '12px !important',
-                                                    textTransform: 'none', fontWeight: 'bold',
+                                                    px: 4, py: 2, borderRadius: '4px !important',
+                                                    fontWeight: 'bold',
                                                     border: '2px solid',
                                                     borderColor: isCompany ? 'primary.main' : 'divider',
                                                     '&.Mui-selected': { bgcolor: 'primary.main', color: 'white', '&:hover': { bgcolor: 'primary.dark' } },
@@ -274,8 +259,8 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                                             <ToggleButton
                                                 value="individual"
                                                 sx={{
-                                                    px: 4, py: 2, borderRadius: '12px !important',
-                                                    textTransform: 'none', fontWeight: 'bold',
+                                                    px: 4, py: 2, borderRadius: '4px !important',
+                                                    fontWeight: 'bold',
                                                     border: '2px solid',
                                                     borderColor: !isCompany ? 'primary.main' : 'divider',
                                                     '&.Mui-selected': { bgcolor: 'primary.main', color: 'white', '&:hover': { bgcolor: 'primary.dark' } },
@@ -383,7 +368,7 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                                                 ))}
                                             </Box>
                                         ) : (
-                                            <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, borderStyle: 'dashed', textAlign: 'center', maxWidth: 400, width: '100%' }}>
+                                            <Paper variant="outlined" sx={{ p: 3, borderRadius: '10px', borderStyle: 'dashed', textAlign: 'center', maxWidth: 400, width: '100%' }}>
                                                 <EventIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
                                                 <Typography variant="body2" color="text.secondary">
                                                     Le tipologie di eventi saranno disponibili presto!
@@ -404,10 +389,8 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                                         <Box
                                             sx={{
                                                 width: 100, height: 100, borderRadius: '50%',
-                                                background: (t) => `linear-gradient(135deg, ${t.palette.primary.main}, ${t.palette.primary.light})`,
+                                                bgcolor: 'primary.main',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                animation: 'pulse 2s ease-in-out infinite',
-                                                '@keyframes pulse': { '0%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.08)' }, '100%': { transform: 'scale(1)' } },
                                             }}
                                         >
                                             <CelebrationIcon sx={{ fontSize: 50, color: 'white' }} />
@@ -432,7 +415,7 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                                                     setEmployeeCount('');
                                                     setSelectedEventTypes([]);
                                                 }}
-                                                sx={{ mt: 1, textTransform: 'none', borderRadius: 2 }}
+                                                sx={{ mt: 1 }}
                                             >
                                                 Ricomincia
                                             </Button>
@@ -456,17 +439,17 @@ function AdminOnboarding({ embedded = false }: AdminOnboardingProps = {}) {
                         {activeStep < 5 && (
                             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 4 }}>
                                 <Button onClick={handleBack} disabled={activeStep === 0}
-                                    sx={{ textTransform: 'none', visibility: activeStep === 0 ? 'hidden' : 'visible' }}>
+                                    sx={{ visibility: activeStep === 0 ? 'hidden' : 'visible' }}>
                                     Indietro
                                 </Button>
                                 <Stack direction="row" spacing={1}>
                                     {canSkip && (
-                                        <Button onClick={handleComplete} sx={{ textTransform: 'none', color: 'text.secondary' }}>
+                                        <Button onClick={handleComplete} sx={{ color: 'text.secondary' }}>
                                             Salta
                                         </Button>
                                     )}
                                     <Button variant="contained" onClick={handleNext} disabled={loading}
-                                        sx={{ textTransform: 'none', borderRadius: 2, px: 4, fontWeight: 'bold' }}>
+                                        sx={{ px: 4 }}>
                                         {loading ? <CircularProgress size={22} color="inherit" />
                                             : activeStep === 4 ? 'Completa' : 'Avanti'}
                                     </Button>

@@ -1,7 +1,6 @@
 import api from "../api";
-import AppSidebar from "../components/Sidebar";
-import { Box, Drawer, Snackbar, Alert, CircularProgress, useTheme, useMediaQuery, IconButton } from "@mui/material";
-import MenuIcon from '@mui/icons-material/Menu';
+import PageHeader from "../components/shell/PageHeader";
+import { Box, Snackbar, Alert, CircularProgress, useTheme, useMediaQuery, Tabs, Tab } from "@mui/material";
 import { ProfileConfig } from "./sections/config/ProfileConfig";
 import { useProfilePage } from "@shared/hooks/useProfilePage";
 
@@ -18,11 +17,9 @@ function Profile() {
 
     const {
         profile, setProfile, loading,
-        drawerOpen, setDrawerOpen,
         activeSection, setActiveSection,
         message, setMessage,
         openSnackbar, setOpenSnackbar,
-        handleSidebarChange,
         filterDevSection,
     } = useProfilePage(INITIAL_PROFILE, (setProfile, setLoading) => {
         api.get("/api/user/profile/").then((res) => {
@@ -49,37 +46,28 @@ function Profile() {
     const ActiveComponent = filteredConfig.find(s => s.id === activeSection)?.component;
 
     return (
-        <Box sx={{ display: 'flex', minHeight: 'calc(100vh - 64px)', bgcolor: 'background.default', position: 'relative' }}>
-            {isMobile && (
-                <IconButton onClick={() => setDrawerOpen(true)}
-                    sx={{ position: 'fixed', top: 76, left: 16, bgcolor: 'primary.main', color: 'primary.contrastText', boxShadow: 3, zIndex: 1000, '&:hover': { bgcolor: 'primary.dark' }, width: 40, height: 40 }}>
-                    <MenuIcon fontSize="small" />
-                </IconButton>
+        <>
+            <PageHeader title="Profilo" subtitle={profile.email || undefined} />
+            {filteredConfig.length > 1 && (
+                <Tabs value={activeSection} onChange={(_, v) => setActiveSection(v)} variant="scrollable" allowScrollButtonsMobile
+                    aria-label="Sezioni del profilo"
+                    sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider', minHeight: 44, '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontWeight: 600 } }}>
+                    {filteredConfig.map((s) => <Tab key={s.id} value={s.id} label={s.label} />)}
+                </Tabs>
             )}
-            <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)}
-                sx={{ display: { xs: 'block', md: 'none' }, '& .MuiDrawer-paper': { width: 300 } }}>
-                <AppSidebar title="Impostazioni" items={filteredConfig} activeItem={activeSection} onItemChange={handleSidebarChange} />
-            </Drawer>
-            <Box sx={{ width: 300, minWidth: 300, flexShrink: 0, bgcolor: 'background.paper', borderRight: '1px solid', borderColor: 'divider', display: { xs: 'none', md: 'block' }, position: 'sticky', top: 0, height: 'calc(100vh - 64px)', overflowY: 'auto', zIndex: 10 }}>
-                <AppSidebar title="Impostazioni" items={filteredConfig} activeItem={activeSection} onItemChange={setActiveSection} />
-            </Box>
-            <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, sm: 3, md: 8 }, pt: { xs: 10, sm: 3, md: 8 }, overflowY: 'auto' }}>
-                <Box sx={{ maxWidth: '1200px', width: '100%' }}>
-                    {ActiveComponent && (
-                        <ActiveComponent
-                            profile={profile}
-                            setProfile={setProfile}
-                            setMessage={setMessage}
-                            setOpenSnackbar={setOpenSnackbar}
-                            isMobile={isMobile}
-                        />
-                    )}
-                </Box>
-            </Box>
-            <Snackbar open={openSnackbar} autoHideDuration={4000} onClose={() => setOpenSnackbar(false)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            {ActiveComponent && (
+                <ActiveComponent
+                    profile={profile}
+                    setProfile={setProfile}
+                    setMessage={setMessage}
+                    setOpenSnackbar={setOpenSnackbar}
+                    isMobile={isMobile}
+                />
+            )}
+            <Snackbar open={openSnackbar} autoHideDuration={4000} onClose={() => setOpenSnackbar(false)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
                 <Alert onClose={() => setOpenSnackbar(false)} severity={message.type} variant="filled" sx={{ width: '100%' }}>{message.text}</Alert>
             </Snackbar>
-        </Box>
+        </>
     );
 }
 
