@@ -9,6 +9,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { AppTextField, AppDateField, AppSelectField } from '../../components/form/index';
 import api from '../../api';
 import { eventEditStyles as styles } from '../EventEdit.styles';
+import BookingModeCard from '../../elefix/BookingModeCard';
 
 interface TicketCategoryEditProps {
     event: any;
@@ -25,6 +26,8 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
     // --- biglietteria --- fasce in sequenza (docs/API_BIGLIETTERIA.md, sezione 1)
     const [tierGroup, setTierGroup] = useState('');
     const [sortOrder, setSortOrder] = useState('0');
+    // Abbonamento Booking ELEFIX: 'door' = prenota ora, paga all'ingresso
+    const [paymentMode, setPaymentMode] = useState<'online' | 'door'>('online');
     // --- fine biglietteria ---
 
     const [startDate, setStartDate] = useState('');
@@ -50,6 +53,7 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
             setDescription(category.description || '');
             setTierGroup(category.tier_group || '');
             setSortOrder(String(category.sort_order ?? 0));
+            setPaymentMode(category.payment_mode === 'door' ? 'door' : 'online');
             setStartDate(category.sale_start_date || '');
             setStartTime(category.sale_start_time ? category.sale_start_time.substring(0, 5) : '');
             setEndDate(category.sale_end_date || '');
@@ -86,6 +90,7 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
             formData.append('description', description);
             formData.append('tier_group', tierGroup.trim());
             formData.append('sort_order', sortOrder === '' ? '0' : sortOrder);
+            formData.append('payment_mode', paymentMode);
 
             if (startDate) formData.append('sale_start_date', startDate);
             // Default time to 00:00 if date is provided but no time
@@ -109,7 +114,9 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
             }
             onSaveSuccess();
         } catch (err: any) {
-            setErrorMsg(err.response?.data?.detail || "Errore durante il salvataggio.");
+            const data = err.response?.data;
+            const fieldError = data && typeof data === 'object' ? Object.values(data).find((v) => Array.isArray(v) && v.length) as string[] | undefined : undefined;
+            setErrorMsg(data?.detail || fieldError?.[0] || "Errore durante il salvataggio.");
         } finally {
             setLoading(false);
         }
@@ -227,6 +234,7 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
                             </Grid>
                         </CardContent>
                     </Card>
+                    <BookingModeCard value={paymentMode} onChange={setPaymentMode} />
                     {/* --- fine biglietteria --- */}
 
                     <Card variant="outlined" sx={{ borderRadius: 3 }}>

@@ -34,6 +34,10 @@ import ChiSiamoSection from "../../../chisiamo/ChiSiamoSection";
 import InsightsIcon from "@mui/icons-material/Insights";
 import StatisticheSection from "../../../statistiche/StatisticheSection";
 // --- fine statistiche ---
+// --- servizi ELEFIX ---
+import ExtensionIcon from "@mui/icons-material/Extension";
+import ServiziSection from "../../../elefix/ServiziSection";
+// --- fine servizi ELEFIX ---
 
 // shortLabel: etichetta della barra in basso sul telefono.
 export const DashboardConfig = (user: any) => [
@@ -136,4 +140,14 @@ export const DashboardConfig = (user: any) => [
         show: canAccessSection(user, 'statistiche')
     },
     // --- fine statistiche ---
+    // --- servizi ELEFIX ---
+    {
+        id: 'servizi',
+        shortLabel: 'Servizi',
+        label: 'Servizi ELEFIX',
+        icon: <ExtensionIcon />,
+        component: ServiziSection,
+        show: canAccessSection(user, 'servizi')
+    },
+    // --- fine servizi ELEFIX ---
 ];
