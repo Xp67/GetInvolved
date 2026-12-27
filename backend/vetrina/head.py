@@ -105,7 +105,7 @@ def _builtin_font(fonts: dict | None, kind: str, key: str | None) -> dict | None
 # build per le chiavi in bundle (``heading_font``/``body_font``).
 
 _SAFE_URL_RE = re.compile(r'^(/(?!/)|https://)[^"\'<>()\s\\]+$')
-_SAFE_TOKEN_RE = re.compile(r'^[\w ,.+\-%]*$')
+_SAFE_TOKEN_RE = re.compile(r'^[\w ,.+\-%?]*$')
 _SAFE_NAME_RE = re.compile(r'^[\w .\-]+$')
 
 
@@ -113,11 +113,18 @@ def _safe_url(url) -> str | None:
     return url if isinstance(url, str) and _SAFE_URL_RE.match(url) else None
 
 
-def theme_font(theme: dict, kind: str, fonts: dict | None) -> dict | None:
-    """Il descrittore del font ``kind`` (``heading``/``body``) del tema, o None."""
+def _custom_font(theme: dict, kind: str) -> dict | None:
     custom = theme.get('fonts')
     if isinstance(custom, dict) and isinstance(custom.get(kind), dict):
         return custom[kind]
+    return None
+
+
+def theme_font(theme: dict, kind: str, fonts: dict | None) -> dict | None:
+    """Il descrittore del font ``kind`` (``heading``/``body``) del tema, o None."""
+    custom = _custom_font(theme, kind)
+    if custom:
+        return custom
     key = _font_key(theme, f'{kind}_font', CHOICES[kind])
     return _builtin_font(fonts, kind, key)
 
@@ -232,7 +239,9 @@ def theme_css_vars(theme: dict | None, fonts: dict | None) -> dict[str, str]:
         css['--v-heading-font'] = heading['family'].replace(';', '')
     if body and isinstance(body.get('family'), str):
         css['--v-body-font'] = body['family'].replace(';', '')
-    css['--v-body-numeric'] = 'tabular-nums' if body_key == DEFAULT_THEME['body_font'] else 'normal'
+    # numeri tabellari solo con Archivo in bundle: non con un font scaricato
+    archivo = body_key == DEFAULT_THEME['body_font'] and not _custom_font(theme, 'body')
+    css['--v-body-numeric'] = 'tabular-nums' if archivo else 'normal'
     css['--v-bg-image'] = _css_url(_media_url(theme.get('background_image')))
     css['--v-hero-image'] = _css_url(_media_url(theme.get('hero_image')))
     return css

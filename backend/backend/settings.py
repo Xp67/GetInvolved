@@ -385,6 +385,14 @@ SITE_DESCRIPTION = os.getenv("SITE_DESCRIPTION") or "Biglietti e informazioni de
 SITE_OG_IMAGE = os.getenv("SITE_OG_IMAGE", "")
 # Secondi di cache della risposta pubblica GET /api/vetrina/ (docs/VETRINA.md).
 VETRINA_CACHE_SECONDS = int(os.getenv("VETRINA_CACHE_SECONDS") or "30")
+# Font della vetrina da Google Fonts o da un indirizzo (docs/VETRINA.md, "Font
+# da Google Fonts o da un indirizzo"). Chiave facoltativa della Google Fonts
+# Developer API: senza, il catalogo viene dai metadati pubblici di fonts.google.com.
+GOOGLE_FONTS_API_KEY = os.getenv("GOOGLE_FONTS_API_KEY") or ""
+GOOGLE_FONTS_CACHE_SECONDS = int(os.getenv("GOOGLE_FONTS_CACHE_SECONDS") or str(24 * 3600))
+# Limiti per utente dello staff (formato DRF): ricerca nel catalogo e download.
+VETRINA_FONT_CATALOG_RATE = os.getenv("VETRINA_FONT_CATALOG_RATE") or "120/min"
+VETRINA_FONT_DOWNLOAD_RATE = os.getenv("VETRINA_FONT_DOWNLOAD_RATE") or "20/hour"
 # Secondi di cache della risposta pubblica GET /api/chi-siamo/ (docs/CHI_SIAMO.md).
 CHI_SIAMO_CACHE_SECONDS = int(os.getenv("CHI_SIAMO_CACHE_SECONDS") or "30")
 

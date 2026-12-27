@@ -1,15 +1,17 @@
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from api.models import Event
 from api.permission_registry import Perms
 
-from . import services
+from . import font_caricati, google_fonts, services
 from .models import SHOWCASE_SET_STATUSES, EventTheme, SiteSettings
 from .serializers import EventThemeSerializer, SiteSettingsSerializer
 
@@ -45,7 +47,10 @@ class PublicShowcaseView(APIView):
                 raise PermissionDenied('L\'anteprima della vetrina è riservata agli admin.')
             if not preview_id.isdigit():
                 return Response({'detail': 'Evento non valido.'}, status=status.HTTP_400_BAD_REQUEST)
-            event = get_object_or_404(Event.objects.select_related('theme', 'organizer'), pk=int(preview_id))
+            event = get_object_or_404(
+                Event.objects.select_related('theme', 'theme__heading_font_custom', 'theme__body_font_custom', 'organizer'),
+                pk=int(preview_id),
+            )
             response = Response(services.payload_for(event, preview=True))
             response['Cache-Control'] = 'private, no-store'
             return response
@@ -115,3 +120,104 @@ class EventThemeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(EventThemeSerializer(serializer.instance, context={'request': request}).data)
+
+
+# ─── font da Google Fonts o da un indirizzo (docs/VETRINA.md) ────────────────
+
+class _UserRate(SimpleRateThrottle):
+    setting = ''
+
+    def get_rate(self):
+        return getattr(settings, self.setting)
+
+    def get_cache_key(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return None
+        return f'vetrina:{self.scope}:u{request.user.pk}'
+
+
+class FontCatalogRate(_UserRate):
+    scope = 'font-catalogo'
+    setting = 'VETRINA_FONT_CATALOG_RATE'
+
+
+class FontDownloadRate(_UserRate):
+    scope = 'font-download'
+    setting = 'VETRINA_FONT_DOWNLOAD_RATE'
+
+
+def _kind(request):
+    kind = request.data.get('kind')
+    if kind not in ('heading', 'body'):
+        return None
+    return kind
+
+
+def _font_error(exc):
+    return Response({'detail': exc.message, 'code': exc.code}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+class GoogleFontsView(APIView):
+    """``GET /api/vetrina/font/google/?q=&categoria=&pagina=``: il catalogo (in cache sul server).
+
+    ``POST {family, kind: heading|body}``: il server scarica la famiglia nei media
+    e risponde col font (``font_caricati.summary``); poi si sceglie col PATCH del tema.
+    """
+
+    permission_classes = [CanManageShowcase]
+
+    def get_throttles(self):
+        return [FontDownloadRate()] if self.request.method == 'POST' else [FontCatalogRate()]
+
+    def get(self, request):
+        params = request.query_params
+        try:
+            data = google_fonts.search(
+                q=params.get('q', ''), category=params.get('categoria', ''),
+                page=_int(params.get('pagina'), 1), per_page=_int(params.get('per_pagina'), 24),
+            )
+        except google_fonts.CatalogError as exc:
+            return Response({'detail': exc.message, 'code': 'catalogo'}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response(data)
+
+    def post(self, request):
+        kind = _kind(request)
+        family = request.data.get('family')
+        if not kind or not isinstance(family, str) or not family.strip():
+            return Response({'detail': 'Servono family e kind (heading o body).'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            font = google_fonts.download_family(family.strip()[:100], kind, user=request.user)
+        except google_fonts.CatalogError as exc:
+            return Response({'detail': exc.message, 'code': 'catalogo'}, status=status.HTTP_502_BAD_GATEWAY)
+        except font_caricati.FontError as exc:
+            return _font_error(exc)
+        return Response({'font': font_caricati.summary(font)}, status=status.HTTP_201_CREATED)
+
+
+class FontFromUrlView(APIView):
+    """``POST /api/vetrina/font/indirizzo/ {url, kind, family?}``: un CSS con
+    ``@font-face`` (anche di Google Fonts) o un file woff2/woff/ttf/otf."""
+
+    permission_classes = [CanManageShowcase]
+    throttle_classes = [FontDownloadRate]
+
+    def post(self, request):
+        kind = _kind(request)
+        url = request.data.get('url')
+        family = request.data.get('family') or None
+        if not kind or not isinstance(url, str) or not url.strip():
+            return Response({'detail': 'Servono url e kind (heading o body).'}, status=status.HTTP_400_BAD_REQUEST)
+        if family is not None and not isinstance(family, str):
+            family = None
+        try:
+            font = font_caricati.from_url(url, kind, user=request.user, family=family)
+        except font_caricati.FontError as exc:
+            return _font_error(exc)
+        return Response({'font': font_caricati.summary(font)}, status=status.HTTP_201_CREATED)

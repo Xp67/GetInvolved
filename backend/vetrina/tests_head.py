@@ -14,6 +14,7 @@ from . import head
 from .models import EventTheme, SiteSettings
 
 FIXTURE = Path(__file__).resolve().parents[2] / 'shared' / 'fixtures' / 'vetrina-tema.json'
+FONT_FIXTURE = FIXTURE.with_name('vetrina-tema-font.json')
 INITIAL_RE = re.compile(r'<script id="vetrina-iniziale" type="application/json">(.*?)</script>', re.DOTALL)
 
 FONT_MAP = {
@@ -43,6 +44,20 @@ class ThemeVarsTests(SimpleTestCase):
             self.skipTest('shared/fixtures non disponibile')
         fixture = json.loads(FIXTURE.read_text(encoding='utf-8'))
         self.assertEqual(head.theme_css_vars(fixture['theme'], FONT_MAP), fixture['vars'])
+
+    def test_custom_fonts_same_as_the_site(self):
+        # Font scaricati nei media: stesse variabili, stesse @font-face del sito
+        # (client/src/vetrina/fonts.ts, controllate da Vitest sullo stesso file).
+        if not FONT_FIXTURE.exists():
+            self.skipTest('shared/fixtures non disponibile')
+        fixture = json.loads(FONT_FIXTURE.read_text(encoding='utf-8'))
+        self.assertEqual(head.theme_css_vars(fixture['theme'], FONT_MAP), fixture['vars'])
+        preload = []
+        for kind in ('heading', 'body'):
+            urls, css = head.font_head(head.theme_font(fixture['theme'], kind, FONT_MAP))
+            self.assertEqual(css, fixture['font_face_css'][kind])
+            preload += urls
+        self.assertEqual(preload, fixture['preload'])
 
     def test_without_font_map_no_font_vars(self):
         css = head.theme_css_vars({'heading_font': 'creepster', 'body_font': 'inter'}, None)
