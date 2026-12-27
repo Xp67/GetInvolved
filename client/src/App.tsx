@@ -12,7 +12,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import OrderPage from './pages/OrderPage';
 import RequireLogin from './components/biglietteria/RequireLogin';
 // --- fine biglietteria ---
-import { Box } from '@mui/material';
 import { ROUTER_BASENAME } from '@shared/env';
 
 function AppContent() {
@@ -31,9 +30,9 @@ function AppContent() {
     }, [location.search]);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', bgcolor: 'background.default' }}>
+        <div className="gi-shell">
             {!hideNavbar && <Navbar />}
-            <Box component="main" sx={{ flexGrow: 1 }}>
+            <main>
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/login" element={<Login />} />
@@ -68,8 +67,8 @@ function AppContent() {
                     {/* --- fine biglietteria --- */}
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
-            </Box>
-        </Box>
+            </main>
+        </div>
     );
 }
 

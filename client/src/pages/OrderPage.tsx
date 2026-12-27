@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-    Alert, AlertTitle, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent,
-    DialogContentText, DialogTitle, Divider, Paper, Snackbar, Stack, Typography,
+    Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
+    DialogContentText, DialogTitle, Snackbar, Stack, Typography,
 } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import ForwardToInboxIcon from '@mui/icons-material/ForwardToInbox';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -162,7 +161,7 @@ export default function OrderPage() {
     if (loadProblem && !order) {
         const notFound = loadProblem.status === 404;
         return (
-            <Container maxWidth="sm" sx={{ py: 6 }}>
+            <div className="gi-ordine">
                 <Alert severity={notFound ? 'warning' : 'error'}
                     action={!notFound ? <Button color="inherit" onClick={reload} sx={{ minHeight: 44 }}>Riprova</Button> : undefined}>
                     <AlertTitle>{notFound ? 'Ordine non trovato' : 'Errore'}</AlertTitle>
@@ -170,8 +169,8 @@ export default function OrderPage() {
                         ? 'Questo ordine non esiste o appartiene a un altro account. Se hai più account, accedi con quello usato per l’acquisto.'
                         : loadProblem.message}
                 </Alert>
-                <Button component={RouterLink} to="/profile" sx={{ mt: 3, minHeight: 44 }}>Vai ai miei biglietti</Button>
-            </Container>
+                <Button component={RouterLink} to="/profile" sx={{ alignSelf: 'flex-start', minHeight: 44 }}>Vai ai miei biglietti</Button>
+            </div>
         );
     }
 
@@ -190,27 +189,27 @@ export default function OrderPage() {
     const reservationOver = pending && !reservationOpen(order);
 
     return (
-        <Container maxWidth="md" sx={{ py: { xs: 2, md: 4 } }}>
-            <Button component={RouterLink} to={`/event/${order.event.id}`} startIcon={<ArrowBackIcon />} sx={{ mb: 2, minHeight: 44, textTransform: 'none' }}>
+        <div className="gi-ordine">
+            <Button component={RouterLink} to={`/event/${order.event.id}`} sx={{ alignSelf: 'flex-start', minHeight: 44, ml: -1 }}>
                 Torna all’evento
             </Button>
 
-            <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, mb: 3 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-                    <Box>
-                        <Typography variant="overline" color="text.secondary">Ordine {order.reference}</Typography>
-                        <Typography variant="h5" component="h1" fontWeight={700} tabIndex={-1} ref={headingRef} sx={{ outline: 'none' }}>
-                            {order.event.title}
-                        </Typography>
-                        {order.event.start && (
-                            <Typography color="text.secondary">{formatEventDateTime(order.event.start)}</Typography>
-                        )}
-                        {order.event.location && <Typography color="text.secondary">{order.event.location}</Typography>}
-                    </Box>
-                    <Chip label={st.label} color={st.color} />
-                </Stack>
-                <Divider sx={{ my: 2 }} />
-                <Stack spacing={0.5}>
+            <section className="gi-stub" aria-label="Riepilogo dell’ordine">
+                <div className="gi-stub__main">
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
+                        <Box>
+                            <p className="gi-ordine__rif">Ordine {order.reference}</p>
+                            <h1 className="gi-ordine__titolo" tabIndex={-1} ref={headingRef}>
+                                {order.event.title}
+                            </h1>
+                            {order.event.start && <p className="gi-ordine__meta">{formatEventDateTime(order.event.start)}</p>}
+                            {order.event.location && <p className="gi-ordine__meta">{order.event.location}</p>}
+                        </Box>
+                        <Chip label={st.label} color={st.color} />
+                    </Stack>
+                </div>
+                <div className="gi-stub__tear" aria-hidden="true"></div>
+                <Stack spacing={0.5} className="gi-stub__foot">
                     {order.lines.map((l) => (
                         <Row key={l.category} label={`${l.quantity} × ${l.category_name}`} value={formatCents(l.unit_price_cents * l.quantity, order.currency)} />
                     ))}
@@ -222,7 +221,7 @@ export default function OrderPage() {
                         <Row label="Rimborsato" value={formatCents(order.refunded_cents, order.currency)} />
                     )}
                 </Stack>
-            </Paper>
+            </section>
 
             <Box aria-live="polite">
                 <StatusMessage order={order} phase={phase} returnFailed={returnFailed} reservationOver={reservationOver}
@@ -230,38 +229,41 @@ export default function OrderPage() {
             </Box>
 
             {pending && phase !== 'verifying' && !reservationOver && (
-                <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, mt: 3 }}>
-                    <Typography variant="h6" component="h2" fontWeight={700} gutterBottom>Pagamento</Typography>
-                    <Stack spacing={2}>
+                <section className="gi-stub" aria-labelledby="pagamento-titolo">
+                    <div className="gi-stub__main">
+                        <h2 id="pagamento-titolo" className="gi-ordine__sezione-titolo">Pagamento</h2>
                         <ReservationCountdown
                             expiresAt={order.local_expires_ms ?? order.expires_at}
                             totalMinutes={config?.reservation_minutes ?? 30}
                             onExpire={() => { setTimeout(reload, 3000); }}
                         />
+                    </div>
+                    <div className="gi-stub__tear" aria-hidden="true"></div>
+                    <Stack spacing={2} className="gi-stub__foot">
                         <PaymentPanel
                             order={order}
                             initialPayment={initialFromState?.payment}
                             onSubmitted={startVerification}
                             onNotPending={reload}
                         />
-                        <Button color="inherit" onClick={() => setCancelOpen(true)} sx={{ minHeight: 44, textTransform: 'none', alignSelf: 'center' }}>
+                        <Button color="inherit" onClick={() => setCancelOpen(true)} sx={{ minHeight: 44, alignSelf: 'center' }}>
                             Annulla l’ordine e libera i posti
                         </Button>
                     </Stack>
-                </Paper>
+                </section>
             )}
 
             {validTickets.length > 0 && (
-                <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, mt: 3 }}>
-                    <Typography variant="h6" component="h2" fontWeight={700}>I tuoi biglietti</Typography>
+                <section aria-labelledby="biglietti-titolo">
+                    <h2 id="biglietti-titolo" className="gi-ordine__sezione-titolo">I tuoi biglietti</h2>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                         All’ingresso mostra il QR di ogni biglietto, dal telefono o stampato.
                     </Typography>
-                    <Stack spacing={1.5} sx={{ mb: 3 }}>
+                    <Stack spacing={1.5}>
                         <Button
                             variant="contained" size="large" onClick={handlePdf} disabled={pdfBusy}
                             startIcon={pdfBusy ? <CircularProgress size={18} color="inherit" /> : <PictureAsPdfIcon />}
-                            sx={{ minHeight: 52, fontWeight: 700, textTransform: 'none' }}
+                            sx={{ minHeight: 52, fontWeight: 700 }}
                         >
                             {pdfBusy ? 'Preparo il PDF…' : `Scarica ${validTickets.length > 1 ? 'i biglietti' : 'il biglietto'} (PDF)`}
                         </Button>
@@ -273,16 +275,16 @@ export default function OrderPage() {
                         <Button
                             variant="outlined" onClick={handleResend} disabled={emailBusy}
                             startIcon={emailBusy ? <CircularProgress size={18} color="inherit" /> : <ForwardToInboxIcon />}
-                            sx={{ minHeight: 48, textTransform: 'none' }}
+                            sx={{ minHeight: 48 }}
                         >
                             Reinviami l’email con i biglietti
                         </Button>
                     </Stack>
-                </Paper>
+                </section>
             )}
 
             {order.tickets.length > 0 && (
-                <Stack spacing={2} sx={{ mt: 3 }} component="section" aria-label="Elenco biglietti">
+                <Stack spacing={2.5} component="section" aria-label="Elenco biglietti">
                     {order.tickets.map((t, i) => (
                         <OrderTicketCard key={t.id} ticket={t} index={i} currency={order.currency} />
                     ))}
@@ -309,7 +311,7 @@ export default function OrderPage() {
                     {snack?.msg}
                 </Alert>
             </Snackbar>
-        </Container>
+        </div>
     );
 }
 

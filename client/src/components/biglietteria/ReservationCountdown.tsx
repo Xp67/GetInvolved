@@ -41,7 +41,7 @@ export default function ReservationCountdown({ expiresAt, totalMinutes = 30, onE
         <Alert
             severity={expired ? 'error' : urgent ? 'warning' : 'info'}
             icon={<TimerOutlinedIcon />}
-            sx={{ alignItems: 'center', '& .MuiAlert-message': { width: '100%' } }}
+            sx={{ position: 'relative', alignItems: 'center', '& .MuiAlert-message': { width: '100%' } }}
         >
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
                 <Typography variant="body2">
@@ -67,5 +67,5 @@ export default function ReservationCountdown({ expiresAt, totalMinutes = 30, onE
 }
 
 export const visuallyHidden = {
-    position: 'absolute', width: 1, height: 1, p: 0, m: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
+    position: 'absolute', width: '1px', height: '1px', p: 0, m: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
 } as const;

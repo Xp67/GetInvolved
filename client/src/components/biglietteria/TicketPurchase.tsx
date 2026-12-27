@@ -27,6 +27,8 @@ interface Props {
     eventId: number;
     /** Dove tornare dopo login o registrazione (la home per l'evento in vetrina). */
     returnPath?: string;
+    /** Avvisa chi contiene il blocco quando l'offerta è caricata (es. il prezzo per la barra del telefono). */
+    onOffer?: (offer: Offer) => void;
 }
 
 const STATE_TEXT: Record<string, string> = {
@@ -40,7 +42,7 @@ const STATE_TEXT: Record<string, string> = {
  * Acquisto dalla pagina evento: fasce dell'offerta, quantità, titolari,
  * codice PR, poi checkout e passaggio alla pagina d'ordine per pagare.
  */
-export default function TicketPurchase({ eventId, returnPath }: Props) {
+export default function TicketPurchase({ eventId, returnPath, onOffer }: Props) {
     const navigate = useNavigate();
     const config = useBiglietteriaConfig();
     const [offer, setOffer] = useState<Offer | null>(null);
@@ -62,11 +64,14 @@ export default function TicketPurchase({ eventId, returnPath }: Props) {
     const keyRef = useRef<{ key: string; fingerprint: string } | null>(null);
     const loggedIn = hasUsableSession();
     const problemRef = useRef<HTMLDivElement>(null);
+    const onOfferRef = useRef(onOffer);
+    useEffect(() => { onOfferRef.current = onOffer; });
 
     const loadOffer = useCallback(async () => {
         try {
             const o = await getOffer(eventId);
             setOffer(o);
+            onOfferRef.current?.(o);
             setOfferProblem(null);
             setSel((s) => clampToOffer(s, o));
             return o;
@@ -355,7 +360,7 @@ export default function TicketPurchase({ eventId, returnPath }: Props) {
                         fullWidth
                         disabled={submitting || total === 0}
                         startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
-                        sx={{ mt: 3, minHeight: 52, fontWeight: 700, textTransform: 'none', fontSize: '1.05rem' }}
+                        sx={{ mt: 3, minHeight: 52, fontWeight: 700, fontSize: '1rem' }}
                     >
                         {submitting ? 'Prenoto i posti…' : total === 0 ? 'Scegli i biglietti' : 'Continua al pagamento'}
                     </Button>
@@ -422,10 +427,10 @@ function CategoryRow({ cat, qty, max, currency, onChange }: {
         <Box
             component="li"
             sx={{
-                p: 2, borderRadius: 2, border: '1px solid',
+                p: 2, borderRadius: '4px', border: '1px solid',
                 borderColor: buyable ? 'primary.main' : 'divider',
-                bgcolor: buyable ? 'action.hover' : 'transparent',
-                opacity: buyable ? 1 : 0.8,
+                bgcolor: 'transparent',
+                opacity: buyable ? 1 : 0.72,
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

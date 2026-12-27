@@ -1,9 +1,9 @@
 /* Vetrina del sito: tutto passa dalle variabili --v-* del tema dell'evento
-   (theme.ts -> themeToCssVars). Mobile prima, poi desktop. */
+   (theme.ts -> themeToCssVars) e dai token di shared/src/design/tokens.css.
+   Mobile prima; breakpoint 768px (tablet) e 1200px (desktop). */
 
 .vetrina {
-    --v-radius: 14px;
-    --v-max: 1080px;
+    --nav-h: 56px;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -11,155 +11,191 @@
     background-image: var(--v-bg-image);
     background-size: cover;
     background-position: center top;
-    background-attachment: scroll;
     color: var(--v-text);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
+    font-size: var(--t-16);
     line-height: 1.55;
 }
 
-.vetrina a { color: inherit; }
+.vetrina a { color: inherit; text-underline-offset: 3px; }
 
 .vetrina-titolo,
-.vetrina-sottotitolo {
+.vetrina-sottotitolo,
+.vetrina-stub-titolo {
     font-family: var(--v-heading-font);
-    font-weight: 600;
-    line-height: 1.1;
+    font-weight: 700;
     margin: 0;
-    letter-spacing: 0.01em;
     overflow-wrap: anywhere;
 }
 
-.vetrina-titolo { font-size: clamp(2.2rem, 8vw, 4.5rem); }
-.vetrina-sottotitolo { font-size: clamp(1.6rem, 5vw, 2.4rem); margin-bottom: 1rem; }
+.vetrina-titolo {
+    font-size: var(--t-event);
+    line-height: 0.95;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+.vetrina-sottotitolo { font-size: var(--t-25); line-height: 1.15; margin-bottom: var(--s-3); }
+
+/* l'unico momento animato del sito: l'ingresso del titolo */
+@media (prefers-reduced-motion: no-preference) {
+    .vetrina-hero .vetrina-titolo { animation: vetrina-titolo-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
+@keyframes vetrina-titolo-in {
+    from { opacity: 0; transform: translateY(0.25em); }
+    to { opacity: 1; transform: none; }
+}
 
 /* striscia dell'anteprima (solo admin) */
 .vetrina-anteprima {
     position: sticky;
     top: 0;
-    z-index: 5;
+    z-index: 30;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
+    gap: var(--s-1) var(--s-4);
     align-items: center;
-    padding: 0.6rem 1rem;
+    padding: var(--s-3) var(--s-4);
     background: #111;
     color: #fff;
-    font-size: 0.9rem;
+    font-size: var(--t-14);
 }
-.vetrina-anteprima a { color: #ffd54f; font-weight: 600; }
+.vetrina-anteprima a { color: #ffd54f; font-weight: 650; }
 
-/* hero */
+/* copertina: telefono = tutta la pagina */
 .vetrina-hero {
     position: relative;
     display: flex;
     align-items: flex-end;
-    min-height: 58vh;
-    padding: 3rem 0 2.5rem;
-    background:
-        linear-gradient(160deg, color-mix(in srgb, var(--v-primary) 55%, transparent) 0%, transparent 70%);
+    min-height: calc(100svh - var(--nav-h));
+    padding: var(--s-9) 0 calc(var(--s-10) + var(--s-6));
+    isolation: isolate;
 }
 .vetrina-hero-immagine {
     color: #fff;
-    background:
-        linear-gradient(0deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.25) 55%, rgba(0, 0, 0, 0.1) 100%),
-        var(--v-hero-image) center / cover no-repeat;
+    background: var(--v-hero-image) center / cover no-repeat;
+}
+/* velo piatto per leggere il titolo sopra la foto */
+.vetrina-hero-immagine::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgba(0, 0, 0, 0.5);
 }
 .vetrina-hero-testo {
     width: 100%;
-    max-width: var(--v-max);
+    max-width: 1280px;
     margin: 0 auto;
-    padding: 0 1rem; /* allineato al corpo */
+    padding: 0 var(--s-4);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.6rem;
+    gap: var(--s-5);
 }
-.vetrina-logo { max-height: 64px; max-width: 200px; object-fit: contain; }
-.vetrina-data {
-    margin: 0;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--v-accent);
-}
-.vetrina-hero-immagine .vetrina-data { color: color-mix(in srgb, var(--v-accent) 70%, #fff); }
-.vetrina-luogo { margin: 0; font-size: 1.1rem; opacity: 0.9; }
-.vetrina-nota { margin: 0.5rem 0 0; font-weight: 600; }
+.vetrina-logo { max-height: 56px; max-width: 180px; object-fit: contain; }
+.vetrina-quando { display: flex; flex-direction: column; gap: var(--s-1); }
+.vetrina-quando p { margin: 0; }
+.vetrina-data { font-size: var(--t-20); font-weight: 700; color: var(--v-accent); }
+.vetrina-hero-immagine .vetrina-data { color: inherit; }
+.vetrina-ore, .vetrina-luogo { font-size: var(--t-16); font-variant-numeric: tabular-nums; }
+.vetrina-nota { margin: 0; font-weight: 650; max-width: 40ch; }
 
+/* pulsante principale: colori dell'evento, raggio dei controlli */
 .vetrina-cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 48px;
-    margin-top: 0.75rem;
-    padding: 0 1.75rem;
+    padding: 0 var(--s-6);
     border: none;
-    border-radius: 999px;
+    border-radius: var(--r-control);
     background: var(--v-primary);
     color: var(--v-on-primary) !important;
     font: inherit;
     font-weight: 700;
-    font-size: 1.05rem;
     text-decoration: none;
     cursor: pointer;
-    box-shadow: 0 6px 24px color-mix(in srgb, var(--v-primary) 40%, transparent);
 }
 .vetrina-cta:hover { filter: brightness(1.08); }
-.vetrina-cta:focus-visible,
 .vetrina a:focus-visible,
-.vetrina summary:focus-visible {
-    outline: 3px solid var(--v-accent);
-    outline-offset: 3px;
-}
+.vetrina button:focus-visible,
+.vetrina summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* corpo */
-.vetrina-corpo {
+/* griglia: telefono = colonna unica */
+.vetrina-griglia {
     flex: 1;
     width: 100%;
-    max-width: var(--v-max);
+    max-width: 1280px;
     margin: 0 auto;
-    padding: 2rem 1rem 3rem;
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
+    padding: var(--s-7) var(--s-4) var(--s-9);
     box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-8);
 }
-.vetrina-info,
-.vetrina-biglietti,
-.vetrina-clausole {
-    background: var(--v-surface);
-    color: var(--v-on-surface);
-    border: 1px solid var(--v-border);
-    border-radius: var(--v-radius);
-    padding: 1.25rem;
-}
-.vetrina-info { display: flex; flex-direction: column; gap: 1.25rem; }
+.vetrina-corpo { display: flex; flex-direction: column; gap: var(--s-7); min-width: 0; }
+.vetrina-sezione { max-width: 68ch; }
+.vetrina-descrizione { margin: 0; white-space: pre-line; font-size: var(--t-16); line-height: 1.65; }
 .vetrina-locandina {
     width: 100%;
-    max-width: 260px;
+    max-width: 320px;
     aspect-ratio: 2 / 3;
     object-fit: cover;
-    border-radius: 10px;
-    align-self: center;
+    border-radius: var(--r-panel);
 }
-.vetrina-descrizione { margin: 0; white-space: pre-line; font-size: 1.05rem; }
-.vetrina-biglietti { border-top: 4px solid var(--v-primary); }
-.vetrina-clausole summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
-.vetrina-clausole p { white-space: pre-line; margin: 0.5rem 0 0; color: var(--v-text-muted); }
+.vetrina-clausole {
+    max-width: 68ch;
+    border-top: 1px solid var(--v-border);
+    border-bottom: 1px solid var(--v-border);
+}
+.vetrina-clausole summary {
+    cursor: pointer;
+    font-weight: 650;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+}
+.vetrina-clausole p { white-space: pre-line; margin: 0 0 var(--s-4); color: var(--v-text-muted); font-size: var(--t-14); }
 
-/* il blocco d'acquisto è Material UI: tiene i colori leggibili del sito */
-.vetrina-acquisto { border-radius: 10px; }
+/* il biglietto */
+.vetrina-biglietti { scroll-margin-top: calc(var(--nav-h) + var(--s-4)); min-width: 0; }
+.vetrina-biglietti .gi-stub { --stub-hole: var(--v-bg); }
+.vetrina-stub-testa { display: flex; flex-direction: column; gap: var(--s-1); }
+.vetrina-stub-titolo { font-size: var(--t-25); line-height: 1.1; }
+.vetrina-stub-evento { margin: var(--s-2) 0 0; font-weight: 650; }
+.vetrina-stub-meta { margin: 0; color: var(--v-text-muted); font-size: var(--t-14); font-variant-numeric: tabular-nums; }
+.vetrina-acquisto > p { margin: 0; }
+
+/* barra d'acquisto fissa del telefono */
+.vetrina-barra {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom));
+    background: var(--v-surface);
+    color: var(--v-on-surface);
+    border-top: 1px solid var(--v-border);
+    transition: transform 200ms ease;
+}
+.vetrina-barra-nascosta { transform: translateY(110%); }
+.vetrina-barra .vetrina-cta { flex: 1; }
+.vetrina-barra-prezzo { margin: 0; display: flex; flex-direction: column; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vetrina-barra-prezzo span { font-size: var(--t-12); color: var(--v-text-muted); }
+.vetrina-barra-prezzo strong { font-size: var(--t-20); }
 
 .vetrina-footer {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.5rem 1.5rem;
-    padding: 1.5rem 1rem;
+    gap: var(--s-2) var(--s-6);
+    padding: var(--s-6) var(--s-4) calc(var(--s-10) + var(--s-4));
     border-top: 1px solid var(--v-border);
     color: var(--v-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--t-14);
 }
 
 /* pagina neutra: nessun evento in vetrina, errore, anteprima negata */
@@ -167,23 +203,47 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 1rem;
-    max-width: 640px;
+    gap: var(--s-4);
+    width: 100%;
+    max-width: 68ch;
     margin: 0 auto;
-    padding: 4rem 1.25rem;
-    text-align: center;
+    padding: var(--s-10) var(--s-4);
+    box-sizing: border-box;
 }
-.vetrina-neutra-corpo .vetrina-titolo { font-size: clamp(2rem, 6vw, 3rem); }
-.vetrina-neutra-corpo p { margin: 0; color: var(--v-text-muted); font-size: 1.1rem; }
+.vetrina-neutra-corpo .vetrina-titolo { font-size: var(--t-39); line-height: 1.05; }
+.vetrina-neutra-corpo p { margin: 0; color: var(--v-text-muted); font-size: var(--t-16); }
+.vetrina-neutra .vetrina-footer { padding-bottom: var(--s-6); }
 .vetrina-attesa { opacity: 0.7; }
 
-@media (min-width: 800px) {
-    .vetrina-hero { padding: 5rem 0 3.5rem; min-height: 64vh; }
-    .vetrina-hero-testo { padding: 0 2rem; }
-    .vetrina-corpo { padding: 3rem 2rem 4rem; }
-    .vetrina-info { flex-direction: row; align-items: flex-start; padding: 2rem; }
-    .vetrina-locandina { align-self: flex-start; flex-shrink: 0; }
-    .vetrina-biglietti, .vetrina-clausole { padding: 2rem; }
+/* tablet: copertina, poi due colonne (info | biglietto) */
+@media (min-width: 768px) {
+    .vetrina-hero { min-height: 62vh; padding: var(--s-10) 0 var(--s-9); }
+    .vetrina-hero-testo { padding: 0 var(--s-7); }
+    .vetrina-griglia {
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+        padding: var(--s-9) var(--s-7) var(--s-10);
+        gap: var(--s-7);
+        align-items: start;
+    }
+    .vetrina-biglietti { position: sticky; top: calc(var(--nav-h) + var(--s-4)); }
+    .vetrina-barra { display: none; }
+    .vetrina-footer { padding-bottom: var(--s-6); }
+    .vetrina-neutra-corpo .vetrina-titolo { font-size: var(--t-49); }
+}
+
+/* desktop: contenuti a sinistra (max 68ch), biglietto sticky di 380px */
+@media (min-width: 1200px) {
+    /* il biglietto sale accanto al titolo: si vede appena si apre la pagina */
+    .vetrina-hero { min-height: 560px; padding-bottom: var(--s-10); }
+    .vetrina-hero-testo { padding: 0 calc(380px + var(--s-10) + var(--s-9)) 0 var(--s-9); }
+    .vetrina-biglietti { margin-top: -440px; z-index: 2; }
+    .vetrina-griglia {
+        grid-template-columns: minmax(0, 68ch) 380px;
+        justify-content: space-between;
+        padding: var(--s-10) var(--s-9);
+        gap: var(--s-10);
+    }
+    .vetrina-descrizione { font-size: var(--t-20); }
 }

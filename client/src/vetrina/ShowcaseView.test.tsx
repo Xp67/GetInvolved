@@ -22,7 +22,8 @@ describe('home: ShowcaseView', () => {
         const html = render({ kind: 'ready', data: { event, theme, preview: false } }, <div id="acquisto-finto" />);
         expect(html).toContain('<h1 class="vetrina-titolo">Halloween 2027</h1>');
         expect(html).toContain('domenica 31 ottobre 2027');
-        expect(html).toContain('Torino · 22:00 – 05:00');
+        expect(html).toContain('<p class="vetrina-ore">22:00 – 05:00</p>');
+        expect(html).toContain('<p class="vetrina-luogo">Torino</p>');
         expect(html).toContain('--v-bg:#0B0B0B');
         expect(html).toContain('--v-primary:#FF6600');
         expect(html).toContain('data-font="creepster"');

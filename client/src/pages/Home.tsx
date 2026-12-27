@@ -4,13 +4,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import Box from '@mui/material/Box';
 import { ADMIN_BASE_URL, API_BASE_URL } from '@shared/env';
 import { ACCESS_TOKEN } from '../constants';
 import TicketPurchase from '../components/biglietteria/TicketPurchase';
 import { fetchShowcase } from '../vetrina/api';
 import ShowcaseView, { type ShowcaseState } from '../vetrina/ShowcaseView';
-import { loadHeadingFont, readPreviewId } from '../vetrina/theme';
+import { applyTheme, loadHeadingFont, readPreviewId, themeToCssVars } from '../vetrina/theme';
+import EventMuiTheme from '../vetrina/EventMuiTheme';
+import { formatCents } from '../biglietteria/format';
+import { isBuyable } from '../biglietteria/selection';
+import type { Offer } from '../biglietteria/types';
 
 /** Nome del sito: il server lo scrive in og:site_name (backend/spa.py). */
 function siteName(): string | undefined {
@@ -22,6 +25,7 @@ function Home() {
     const location = useLocation();
     const previewId = readPreviewId(location.search);
     const [state, setState] = useState<ShowcaseState>({ kind: 'loading' });
+    const [priceFrom, setPriceFrom] = useState<string | undefined>();
 
     const load = useCallback(() => {
         let cancelled = false;
@@ -55,11 +59,25 @@ function Home() {
         if (event?.title) document.title = event.title;
     }, [event?.title]);
 
+    // I colori dell'evento anche sulla barra di navigazione (fuori dalla vetrina).
+    const theme = state.kind === 'ready' && state.data.event ? state.data.theme : null;
+    useEffect(() => {
+        if (!theme) return undefined;
+        const root = document.documentElement;
+        applyTheme(root, theme, API_BASE_URL);
+        return () => { for (const name of Object.keys(themeToCssVars(theme))) root.style.removeProperty(name); };
+    }, [theme]);
+
+    const onOffer = useCallback((o: Offer) => {
+        const prices = o.categories.filter(isBuyable).map((c) => c.price_cents);
+        setPriceFrom(o.sales_open && prices.length ? formatCents(Math.min(...prices)) : undefined);
+    }, []);
+
     const purchase = event && event.status === 'PUBLISHED' ? (
-        // Il blocco d'acquisto è Material UI: tiene i colori del sito, sempre leggibili.
-        <Box className="vetrina-acquisto" sx={{ bgcolor: 'background.paper', color: 'text.primary', p: { xs: 1.5, md: 2.5 } }}>
-            <TicketPurchase key={event.id} eventId={event.id} returnPath={location.pathname + location.search} />
-        </Box>
+        // Il blocco d'acquisto è Material UI con i colori dell'evento.
+        <EventMuiTheme theme={theme}>
+            <TicketPurchase key={event.id} eventId={event.id} returnPath={location.pathname + location.search} onOffer={onOffer} />
+        </EventMuiTheme>
     ) : event && state.kind === 'ready' && state.data.preview && event.status === 'DRAFT' ? (
         <p>Il blocco d'acquisto compare quando l'evento è pubblicato.</p>
     ) : event ? (
@@ -73,6 +91,7 @@ function Home() {
             adminUrl={ADMIN_BASE_URL}
             siteName={siteName()}
             purchase={purchase}
+            priceFrom={priceFrom}
             onRetry={load}
         />
     );
