@@ -345,9 +345,13 @@ WHITENOISE_MAX_AGE = 0 if DEBUG else 300
 
 
 def _whitenoise_immutable(path, url):
-    # File con hash di Vite (assets/nome-HASH.ext): cache di un anno.
+    # File con hash di Vite (assets/nome-HASH.ext) e copie dei giochi con l'impronta nel percorso
+    # (giochi/<slug>/<impronta>/..., client/src/giochi/zucco/aggiorna.mjs): cache di un anno.
     import re
-    return bool(re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url))
+    return bool(
+        re.match(r"^/(?:gestione/)?assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$", url)
+        or re.match(r"^/giochi/[a-z0-9-]+/[0-9a-f]{12}/.+\.[A-Za-z0-9]+$", url)
+    )
 
 
 WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable

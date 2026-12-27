@@ -26,6 +26,7 @@ Lo script copia `sim.js` più i moduli che importa (li trova da solo, e si ferma
 1. in `giochi/management/commands/crea_giochi.py` mettere `"versione_regole"` uguale alla nuova `VERSIONE`;
 2. dopo il deploy, nell'admin, campo **Versione delle regole** del gioco `zucco`: lo stesso numero (`crea_giochi` non sovrascrive un gioco che esiste già);
 3. lanciare i test: `python manage.py test giochi`.
+4. ricopiare anche il gioco nel sito, dalla cartella `client`: `node src/giochi/zucco/aggiorna.mjs <cartella del gioco>` (controlla da solo che le regole siano uguali a queste).
 
 Il backend va pubblicato **insieme** al gioco nuovo. Se il gioco arriva prima, le partite della versione nuova restano valide ma non verificate (il server non sa rigiocarle, e lo scrive nel log). Se arriva prima il backend con `versione_regole` già alzata, le partite della versione vecchia vengono rifiutate con «Il gioco è stato aggiornato: ricarica la pagina».
 
