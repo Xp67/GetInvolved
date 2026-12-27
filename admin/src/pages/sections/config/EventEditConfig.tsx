@@ -6,6 +6,10 @@ import ScheduleIcon from '@mui/icons-material/Schedule';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import BarChartIcon from '@mui/icons-material/BarChart';
 // --- fine biglietteria ---
+// --- giochi ---
+import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
+import GiochiSection from "../../../giochi/GiochiSection";
+// --- fine giochi ---
 
 import GeneralInfo from "../GeneralInfo";
 import Ticketing from "../Ticketing";
@@ -67,4 +71,14 @@ export const EventEditConfig = (user?: any, event?: any) => [
         show: ticketingSection(user, event, 'vendite')
     },
     // --- fine biglietteria ---
+    // --- giochi ---
+    // I giochi e gli obiettivi di comunità dell'evento: permesso games.manage (solo Super Admin in partenza).
+    {
+        id: 'giochi',
+        label: 'Giochi',
+        icon: <SportsEsportsIcon />,
+        component: GiochiSection,
+        show: !!user && canAccessSection(user, 'giochi')
+    },
+    // --- fine giochi ---
 ];
