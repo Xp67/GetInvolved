@@ -12,10 +12,12 @@ del sito").
 ## Come si usa (pannello `/gestione/`)
 
 1. Crea l'evento dalla sezione **Eventi** (hero, locandina e logo si caricano lì).
-2. In **Vetrina del sito** → **Allestimento**: colori, font dei titoli, immagine
-   di sfondo, immagine per i social. Il pannello avvisa se un abbinamento di
+2. In **Vetrina del sito** → **Allestimento**: colori, font dei titoli e del
+   testo (si scelgono da campioni scritti nel font stesso), immagine di sfondo,
+   immagine per i social. Il pannello avvisa se un abbinamento di
    colori è poco leggibile (contrasto WCAG sotto 4,5:1).
-3. **Anteprima**: apre `/?anteprima=<id>` sul sito, con il tema e i testi di
+3. **Anteprima** → Telefono, Tablet o Desktop: apre `/?anteprima=<id>` in una
+   finestra popup (vedi "Anteprima in popup"), con il tema e i testi di
    quell'evento anche se è in bozza. Il pubblico continua a vedere l'evento in
    vetrina.
 4. Quando l'evento è **pubblicato**: **Metti in vetrina** → conferma. La home
@@ -45,7 +47,8 @@ modificare l'allestimento, vedere le anteprime. Ce l'ha il Super Admin; il ruolo
   | `accent_color` | data, dettagli |
   | `text_color` | testo |
   | `surface_color` | riquadri |
-  | `heading_font` | lista chiusa: `sistema`, `roboto`, `serif`, `oswald`, `creepster` |
+  | `heading_font` | font dei titoli, lista chiusa (sotto), default `sistema` |
+  | `body_font` | font del testo, lista chiusa (sotto), default `archivo` |
   | `background_image` | dietro tutta la pagina (`media/vetrina/sfondi/`) |
   | `og_image` | anteprime social, 1200×630 consigliato (`media/vetrina/social/`) |
 
@@ -53,6 +56,34 @@ modificare l'allestimento, vedere le anteprime. Ce l'ha il Super Admin; il ruolo
   `hero_image`, `poster_image`, `organizer_logo`.
 - **`vetrina.SiteSettings`**: una sola riga (pk=1, `SiteSettings.load()`) con
   `showcase_event`, `updated_at`, `updated_by`.
+
+### Font
+
+Liste chiuse in `EventTheme.HEADING_FONT_CHOICES` e `BODY_FONT_CHOICES`
+(valori fuori lista: 400). Tutti in bundle da `@fontsource` /
+`@fontsource-variable`, con le accentate dell'italiano nel sottoinsieme latin
+(verificato sui file). Licenze: SIL OFL 1.1, tranne Permanent Marker e Special
+Elite (Apache 2.0).
+
+| Titoli | Carattere |
+|---|---|
+| `sistema`, `roboto`, `serif` | i tre di prima (sistema, Roboto, Georgia) |
+| `creepster`, `nosifer`, `butcherman`, `metal-mania` | horror |
+| `unifraktur` (UnifrakturMaguntia) | gotico, blackletter leggibile |
+| `bebas-neue`, `oswald`, `anton` | condensati |
+| `abril-fatface` | retrò |
+| `playfair` (Playfair Display) | elegante |
+| `permanent-marker` | scritto a mano |
+| `special-elite` | macchina da scrivere |
+
+Testo: `archivo` (il font del sito, predefinito), `inter`, `work-sans`,
+`ibm-plex-sans`, `merriweather-sans`, `lora` (serif). Tutti variabili.
+
+Un font nuovo va aggiunto in quattro posti: le liste del modello (con una
+migrazione), `shared/src/vetrina/fonts.ts` (famiglia CSS; un test del backend
+controlla che le chiavi coincidano), i caricatori del sito
+(`client/src/vetrina/fonts.ts`, un test controlla che ci siano tutti) e del
+pannello (`admin/src/vetrina/fontLoader.ts`).
 
 I colori si validano sul server (`#RRGGBB`, salvati in maiuscolo), anche
 `Event.background_color` dall'editor dell'evento (migrazione `api` 0019, solo
@@ -77,7 +108,7 @@ I campi grafici che `Event` aveva già restano dove sono, così la pagina
     "background_color": "#0B0B0B", "surface_color": "#1A1A1A", "text_color": "#F5F5F5",
     "primary_color": "#FF6600", "on_primary_color": "#000000",
     "accent_color": "#7A00CC", "on_accent_color": "#FFFFFF",
-    "heading_font": "creepster",
+    "heading_font": "creepster", "body_font": "lora",
     "background_image": "/media/vetrina/sfondi/nebbia.jpg", "hero_image": null,
     "poster_image": null, "logo": null, "og_image": "/media/vetrina/social/og.jpg",
     "updated_at": "2026-12-27T03:00:00+00:00"
@@ -100,7 +131,8 @@ permesso 403, id inesistente 404, id non numerico 400.
 
 `GET` → `showcase_event` (id o null), `showcase_event_details`, `updated_at`,
 `updated_by_name`, `events` (tutti gli eventi con `is_showcase`,
-`can_showcase`, `theme_updated_at`), `fonts` (valori e nomi della lista chiusa).
+`can_showcase`, `theme_updated_at`), `fonts` e `body_fonts` (valori e nomi
+delle liste chiuse dei titoli e del testo).
 
 `PUT {"showcase_event": <id>|null}` → cambia l'evento in vetrina. Solo eventi
 `PUBLISHED` (altrimenti 400 su `showcase_event`). La conferma è nel pannello.
@@ -108,7 +140,7 @@ permesso 403, id inesistente 404, id non numerico 400.
 ### `GET/PATCH /api/vetrina/eventi/<id>/tema/` (`site.showcase_manage`)
 
 JSON o multipart (per le immagini). Campi: i colori sopra più
-`background_color` (scritto su `Event`), `heading_font`, `background_image`,
+`background_color` (scritto su `Event`), `heading_font`, `body_font`, `background_image`,
 `og_image`; `remove_background_image` / `remove_og_image` a `true` per
 toglierle. `hero_image`, `poster_image`, `logo` in sola lettura.
 
@@ -121,11 +153,50 @@ toglierle. `hero_image`, `poster_image`, `logo` in sola lettura.
 - Il blocco d'acquisto (`TicketPurchase`, Material UI) sta in un riquadro con i
   colori del sito, sempre leggibile qualunque sia il tema; dopo il login si
   torna alla home.
-- I font dei titoli sono in bundle (`@fontsource/creepster`, `@fontsource/oswald`)
-  e si caricano solo se il tema li usa: nessuna richiesta a servizi esterni.
+- Font: `--v-heading-font` per i titoli, `--v-body-font` per il testo di tutte
+  le pagine pubbliche (Evento, Biglietti, Giochi, Chi siamo, account; ripiego
+  `--font-sans`), anche nei componenti MUI del biglietto (`EventMuiTheme`).
+  `loadThemeFonts` (`client/src/vetrina/fonts.ts`) importa dinamicamente solo i
+  due font del tema, sottoinsieme latin (i variabili hanno `unicode-range`: il
+  browser scarica solo il latin); Archivo c'è già, `sistema` e `serif` sono del
+  sistema. Nessuna richiesta a servizi esterni. `font-synthesis-weight: none`:
+  i font display con un solo peso non diventano grassetto finto.
+  `--v-body-numeric`: numeri tabellari solo con Archivo (negli altri font la
+  variante tabellare allarga anche gli spazi). Il pannello resta in Archivo:
+  carica tutti i font solo quando si apre l'editor, per i campioni.
 - I link dei PR `/?pr=CODICE` funzionano sulla home come prima.
 - `/event/<id>` resta per i link diretti (email, ordini), ma non è più il
   percorso principale.
+
+## Anteprima in popup (pannello)
+
+`admin/src/utils/anteprimaPopup.ts` + `admin/src/components/AnteprimaButtons.tsx`,
+usati da tutte le anteprime del pannello: vetrina e allestimento
+(`/?anteprima=<id>`), pagina dell'evento (`/event/<id>?preview=true`), Chi siamo
+(`/chi-siamo`).
+
+- **Misure**: Telefono 390×844, Tablet 820×1180, Desktop 1280×800 (gruppo di
+  tre pulsanti, o menu "Anteprima" nelle righe delle tabelle). L'ultima scelta
+  resta in `localStorage` (`gi-anteprima-misura`) per "Salva e guarda l'anteprima".
+- **Popup, non scheda**: `window.open(url, 'gi-anteprima', 'popup=yes,width,height,left,top')`,
+  centrato sulla finestra del pannello (`screenX/screenY/outerWidth/outerHeight`)
+  e tenuto dentro lo schermo; se lo schermo è più piccolo la misura si riduce.
+- **Una sola finestra**: nome fisso; se è già aperta si ridimensiona
+  (`resizeTo/moveTo`, se il browser lo permette), cambia pagina e torna in
+  primo piano.
+- **Popup bloccato** (`window.open` restituisce `null` o lancia): avviso in basso
+  con il link "Aprila in una scheda".
+- **Ricarica automatica**: al salvataggio dell'allestimento, dell'apertura o di
+  una tappa di Chi siamo (anche nascondi/elimina) il pannello chiama
+  `reloadPreview()`: con il riferimento alla finestra la ricarica; se l'ha perso
+  (pannello ricaricato, altra scheda) manda `{type: 'ricarica'}` sul
+  `BroadcastChannel('gi-anteprima')`. Il sito ascolta solo nella finestra che si
+  chiama `gi-anteprima` (`client/src/vetrina/anteprimaReload.ts`) e lì legge
+  `/api/chi-siamo/` senza cache del browser. In sviluppo (porte diverse) si
+  ripiega su `location.href`.
+- **Sessione**: in produzione sito e pannello sono sulla stessa origine, quindi
+  il popup usa lo stesso token (`localStorage`, `shared/src/authTokens.ts`) e
+  `?anteprima=` funziona senza un nuovo accesso.
 
 ## Anteprime social
 
@@ -137,7 +208,6 @@ annunciati). Anche `/event/<id>` usa `og_image` se c'è.
 
 ## Cosa resta
 
-- Un'anteprima dentro il pannello (iframe) invece della scheda nuova.
 - Testi e sezioni in più nella pagina (programma della serata, FAQ, mappa).
-- Più font o colori (per esempio un secondo colore dei riquadri): si allunga la
-  lista chiusa in `EventTheme.FONT_CHOICES` e `HEADING_FONTS` nel sito.
+- Più colori (per esempio un secondo colore dei riquadri). Per i font vedi
+  "Font" sopra.

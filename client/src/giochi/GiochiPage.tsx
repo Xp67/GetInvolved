@@ -7,7 +7,7 @@ import { API_BASE_URL } from '@shared/env';
 import api from '../api';
 import { ACCESS_TOKEN } from '../constants';
 import { fetchShowcase } from '../vetrina/api';
-import { applyTheme, loadHeadingFont, themeToCssVars, type ShowcaseTheme } from '../vetrina/theme';
+import { applyTheme, loadThemeFonts, themeToCssVars, type ShowcaseTheme } from '../vetrina/theme';
 import { caricaGiochi, leggiClassifica, messaggioErrore, salvaNickname, type ClientGiochi, type Periodo } from './api';
 import GiochiView, { type StatoGiochi } from './GiochiView';
 import './giochi.css';
@@ -36,7 +36,7 @@ export default function GiochiPage({ client = api as unknown as ClientGiochi }: 
         fetchShowcase(null)
             .then((v) => {
                 if (annullato || !v.event || !v.theme) return;
-                loadHeadingFont(v.theme.heading_font).catch(() => undefined);
+                loadThemeFonts(v.theme).catch(() => undefined);
                 setTema(v.theme);
             })
             .catch(() => undefined);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    DEFAULT_THEME, applyTheme, contrastColor, contrastRatio, headingFontFamily, normalizeTheme, readPreviewId,
+    DEFAULT_THEME, applyTheme, bodyFontFamily, contrastColor, contrastRatio, headingFontFamily, normalizeTheme, readPreviewId,
     resolveMediaUrl, themeToCssVars,
 } from './theme';
 
@@ -12,6 +12,7 @@ const halloween = {
     primary_color: '#FF6600',
     accent_color: '#7A00CC',
     heading_font: 'creepster',
+    body_font: 'lora',
     background_image: '/media/vetrina/sfondi/nebbia.jpg',
     hero_image: 'https://cdn.example/hero.jpg',
 };
@@ -27,6 +28,8 @@ describe('themeToCssVars', () => {
         expect(vars['--v-accent']).toBe('#7A00CC');
         expect(vars['--v-on-accent']).toBe('#FFFFFF');
         expect(vars['--v-heading-font']).toContain('Creepster');
+        expect(vars['--v-body-font']).toMatch(/^"Lora Variable"/);
+        expect(vars['--v-body-numeric']).toBe('normal');
         expect(vars['--v-bg-image']).toBe('url("http://localhost:8000/media/vetrina/sfondi/nebbia.jpg")');
         expect(vars['--v-hero-image']).toBe('url("https://cdn.example/hero.jpg")');
         expect(vars['--v-text-muted']).toBe('rgba(245, 245, 245, 0.72)');
@@ -38,20 +41,35 @@ describe('themeToCssVars', () => {
         expect(vars['--v-primary']).toBe(DEFAULT_THEME.primary_color);
         expect(vars['--v-bg-image']).toBe('none');
         expect(vars['--v-hero-image']).toBe('none');
+        expect(vars['--v-body-font']).toMatch(/^"Archivo Variable"/);
+        expect(vars['--v-body-numeric']).toBe('tabular-nums');
+        expect(vars['--v-heading-font']).toBe(headingFontFamily('sistema'));
     });
 
     it('colori non validi e font sconosciuti tornano ai predefiniti', () => {
-        const t = normalizeTheme({ primary_color: 'red', text_color: '#12', background_color: 'url(x)', heading_font: 'Comic Sans' });
+        const t = normalizeTheme({ primary_color: 'red', text_color: '#12', background_color: 'url(x)', heading_font: 'Comic Sans', body_font: 'creepster' });
         expect(t.primary_color).toBe(DEFAULT_THEME.primary_color);
         expect(t.text_color).toBe(DEFAULT_THEME.text_color);
         expect(t.background_color).toBe(DEFAULT_THEME.background_color);
         expect(t.heading_font).toBe('sistema');
+        expect(t.body_font).toBe('archivo');
+        expect(bodyFontFamily('toString')).toBe(bodyFontFamily('archivo'));
         expect(headingFontFamily('Comic Sans')).toBe(headingFontFamily('sistema'));
     });
 
     it('un URL con virgolette non esce da url("...")', () => {
         const vars = themeToCssVars({ background_image: '/media/a");background:red;("' });
         expect(vars['--v-bg-image']).toBe('url("/media/a%22);background:red;(%22")');
+    });
+});
+
+describe('font dell’allestimento', () => {
+    it('ogni chiave nuova ha la sua famiglia', () => {
+        expect(headingFontFamily('unifraktur')).toMatch(/^UnifrakturMaguntia/);
+        expect(headingFontFamily('bebas-neue')).toMatch(/^"Bebas Neue"/);
+        expect(headingFontFamily('playfair')).toMatch(/^"Playfair Display Variable"/);
+        expect(bodyFontFamily('ibm-plex-sans')).toMatch(/^"IBM Plex Sans Variable"/);
+        expect(themeToCssVars({ heading_font: 'special-elite', body_font: 'inter' })['--v-body-font']).toMatch(/^"Inter Variable"/);
     });
 });
 

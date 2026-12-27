@@ -5,7 +5,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { panelTheme } from '@shared/design/panelTheme';
-import { contrastColor, luminance, normalizeTheme, type ShowcaseTheme } from './theme';
+import { bodyFontFamily, contrastColor, luminance, normalizeTheme, type ShowcaseTheme } from './theme';
 
 export function eventMuiTheme(theme: Partial<ShowcaseTheme> | null | undefined) {
     const t = normalizeTheme(theme);
@@ -13,7 +13,8 @@ export function eventMuiTheme(theme: Partial<ShowcaseTheme> | null | undefined) 
     return createTheme({
         breakpoints: panelTheme.breakpoints,
         shape: { borderRadius: 4 },
-        typography: panelTheme.typography as never,
+        // testo nel font del tema (--v-body-font sulla radice, vedi SiteEvent.tsx)
+        typography: { ...(panelTheme.typography as object), fontFamily: `var(--v-body-font, ${bodyFontFamily(t.body_font)})` } as never,
         palette: {
             mode: dark ? 'dark' : 'light',
             primary: { main: t.primary_color, contrastText: contrastColor(t.primary_color) },

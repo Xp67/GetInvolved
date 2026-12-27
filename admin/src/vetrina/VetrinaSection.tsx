@@ -10,12 +10,12 @@ import {
 } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import PaletteIcon from '@mui/icons-material/Palette';
-import VisibilityIcon from '@mui/icons-material/Visibility';
 import { CLIENT_BASE_URL } from '@shared/env';
 import { apiErrorMessage } from '../biglietteria/api';
 import { getShowcaseSettings, setShowcaseEvent } from './api';
 import type { ShowcaseEventRow, ShowcaseSettings } from './types';
 import ThemeEditor from './ThemeEditor';
+import AnteprimaButtons from '../components/AnteprimaButtons';
 import { BlockTitle, DataTable, RowCard, SectionHeader, StatusPill, toneOf } from '../biglietteria/components/panel';
 
 const STATUS: Record<string, { label: string; color: 'default' | 'success' | 'warning' | 'info' | 'error' }> = {
@@ -53,7 +53,7 @@ function VetrinaActions({ ev, phone, onEdit, onShowcase }: {
     return (
         <Box sx={{ display: 'inline-flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end', width: phone ? '100%' : undefined, '& > *': phone ? { flex: '1 1 auto' } : {} }}>
             <Button size="small" startIcon={<PaletteIcon />} onClick={() => onEdit(ev)} sx={{ minHeight: h }}>Allestimento</Button>
-            <Button size="small" startIcon={<VisibilityIcon />} href={previewUrl(ev.id)} target="_blank" rel="noopener" sx={{ minHeight: h }}>Anteprima</Button>
+            <AnteprimaButtons url={previewUrl(ev.id)} variant="menu" minHeight={h} />
             {!ev.is_showcase && (
                 <Button size="small" variant="contained" disabled={!ev.can_showcase} sx={{ minHeight: h }}
                     title={ev.can_showcase ? '' : 'Solo gli eventi pubblicati possono andare in vetrina'}
@@ -191,9 +191,9 @@ export default function VetrinaSection() {
                         )}
                     </DialogContentText>
                     {pending?.event && (
-                        <Button href={previewUrl(pending.event.id)} target="_blank" rel="noopener" startIcon={<VisibilityIcon />} sx={{ mt: 2 }}>
-                            Guarda prima l'anteprima
-                        </Button>
+                        <Box sx={{ mt: 2 }}>
+                            <AnteprimaButtons url={previewUrl(pending.event.id)} label="Guarda prima l'anteprima" />
+                        </Box>
                     )}
                 </DialogContent>
                 <DialogActions>
@@ -214,6 +214,7 @@ export default function VetrinaSection() {
                 <ThemeEditor
                     event={editing}
                     fonts={settings.fonts}
+                    bodyFonts={settings.body_fonts ?? []}
                     previewHref={previewUrl(editing.id)}
                     onClose={(saved) => {
                         setEditing(null);

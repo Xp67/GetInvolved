@@ -50,7 +50,7 @@ for (const s of [{ name: 'telefono', width: 390, height: 844 }, { name: 'desktop
         const rows = page.locator('[data-testid^="chisiamo-tappa-"]');
         await expect(rows).toHaveCount(4);
         await expect(rows.first()).toContainText('Cinque amici');
-        await expect(page.getByRole('link', { name: 'Anteprima del sito' })).toHaveAttribute('href', /\/chi-siamo$/);
+        await expect(page.getByRole('group', { name: /Anteprima del sito/ })).toBeVisible();
         await page.waitForTimeout(300);
         await page.screenshot({ path: `test-results/chisiamo/${s.name}.png`, fullPage: true });
 

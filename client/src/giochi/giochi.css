@@ -12,7 +12,7 @@
   --g-accent: var(--v-accent, #b26b00);
   --g-on-accent: var(--v-on-accent, #000000);
   --g-heading: var(--v-heading-font, var(--font-sans));
-  font-family: var(--font-sans);
+  font-family: var(--v-body-font, var(--font-sans));
   color: var(--g-ink);
   font-size: var(--t-16);
   line-height: 1.5;

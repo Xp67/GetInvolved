@@ -10,7 +10,7 @@ import { API_BASE_URL } from '@shared/env';
 import { ACCESS_TOKEN } from '../constants';
 import { fetchShowcase } from './api';
 import type { ShowcaseState } from './ShowcaseView';
-import { applyTheme, loadHeadingFont, readPreviewId, themeToCssVars } from './theme';
+import { applyTheme, loadThemeFonts, readPreviewId, themeToCssVars } from './theme';
 
 interface SiteEventValue {
     state: ShowcaseState;
@@ -32,7 +32,7 @@ export function SiteEventProvider({ children }: { children: ReactNode }) {
         fetchShowcase(previewId)
             .then((data) => {
                 if (cancelled) return;
-                loadHeadingFont(data.theme?.heading_font).catch(() => undefined);
+                loadThemeFonts(data.theme).catch(() => undefined);
                 setState({ kind: 'ready', data });
             })
             .catch((err) => {

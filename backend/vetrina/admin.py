@@ -5,7 +5,7 @@ from .models import EventTheme, SiteSettings
 
 @admin.register(EventTheme)
 class EventThemeAdmin(admin.ModelAdmin):
-    list_display = ('event', 'primary_color', 'accent_color', 'heading_font', 'updated_at')
+    list_display = ('event', 'primary_color', 'accent_color', 'heading_font', 'body_font', 'updated_at')
 
 
 @admin.register(SiteSettings)

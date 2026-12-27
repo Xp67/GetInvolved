@@ -19,6 +19,13 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   trasformazioni del brand su una linea del tempo. Si scrive dal pannello
   (sezione "Chi siamo"): apertura, tappe con anno o data, immagini, tappe
   nascoste finché non sono pronte (`docs/CHI_SIAMO.md`).
+- Allestimento dell'evento: oltre ai colori si scelgono il font dei titoli
+  (15, fra horror, gotico, condensati, retrò, eleganti e scritti a mano) e il
+  font del testo (6 leggibili), da campioni scritti nel font stesso. Il sito
+  carica solo i due font usati, senza servizi esterni.
+- Anteprime del pannello (vetrina, evento, Chi siamo) in una finestra popup
+  nella misura scelta (Telefono, Tablet, Desktop), che si ricarica da sola
+  quando si salva.
 
 ### Removed
 - Onboarding organizzatori: `PATCH /api/user/admin-onboarding/`, pagina
@@ -54,8 +61,26 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - `GET /api/elefix/analytics/` (solo staff): dashboard GA4 dell'istanza letta
   da ELEFIX (guida §7.5), sempre 200 con `available`.
 - Test: il widget ELEFIX non compare nei sorgenti del sito pubblico.
+- Vetrina: `EventTheme.body_font` (font del testo, default `archivo`;
+  migrazione vetrina 0002) e lista dei font dei titoli allargata da 5 a 15
+  chiavi; i valori esistenti restano validi. `GET /api/vetrina/` e il tema
+  restituiscono `body_font`, le impostazioni anche `body_fonts`. Il sito mette
+  `--v-body-font` (e `--v-body-numeric`) accanto a `--v-heading-font` e carica
+  con un import dinamico solo i due font del tema (`client/src/vetrina/fonts.ts`);
+  Roboto non è più nel bundle iniziale. Catalogo comune in
+  `shared/src/vetrina/fonts.ts`, allineato al server da un test.
+- Editor dell'allestimento: campioni "Halloween 2027" / "La notte più paurosa
+  è già qui." per scegliere i due font, anteprima dell'editor che li usa subito.
+- Pannello: `admin/src/utils/anteprimaPopup.ts` + `AnteprimaButtons`, anteprima
+  in popup centrato sulla finestra del pannello (Telefono 390×844, Tablet
+  820×1180, Desktop 1280×800, ridotte su schermi piccoli), finestra riusata,
+  avviso con link se il popup è bloccato, ricarica al salvataggio di
+  allestimento, apertura e tappe di Chi siamo (riferimento alla finestra o
+  `BroadcastChannel` sulla stessa origine).
 
 ### Fixed
+- Sito: il `body` del `CssBaseline` di MUI non copre più font e numeri del sito
+  (`html body` in `sito.css`).
 - Staging: anche le email fuori dalla coda dei biglietti (per esempio quelle
   dell'admin Django) vanno solo a `STAGING_EMAIL_ALLOWLIST` e `@example.test`
   (guida §36.4).

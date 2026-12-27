@@ -5,7 +5,7 @@ ognuno con il suo carattere, che condividono il font e le regole di layout.
 
 | Ambiente | Dove | Carattere |
 |---|---|---|
-| **Sito della serata** | `client/` su `/` | Prende colori e font dei titoli dall'allestimento dell'evento in vetrina (`--v-*`, vedi `client/src/vetrina/theme.ts`). Struttura fissa, pelle che cambia. |
+| **Sito della serata** | `client/` su `/` | Prende colori, font dei titoli e font del testo dall'allestimento dell'evento in vetrina (`--v-*`, vedi `client/src/vetrina/theme.ts`). Struttura fissa, pelle che cambia. |
 | **Pannello** | `admin/` su `/gestione/` | Il "dietro le quinte": chiaro, freddo, denso, calmo. Non cambia con l'evento. |
 | **Scanner** | `/gestione/scanner/:id` | Al buio, all'ingresso, con una mano: schermo scuro, esiti a tutto schermo. |
 
@@ -32,7 +32,7 @@ da entrambi i frontend. Il tema MUI del pannello è in
 [`shared/src/design/panelTheme.ts`](../shared/src/design/panelTheme.ts).
 
 - **Font:** Archivo (variabile, con l'asse della larghezza) per tutto il testo, numeri
-  tabellari nei dati. I titoli del sito usano `--v-heading-font` dell'evento; in
+  tabellari nei dati. Sul sito titoli e testo usano `--v-heading-font` e `--v-body-font` dell'evento (Archivo se non scelto); in
   pannello e scanner Archivo largo (`font-stretch: 112%`) e pesante.
 - **Scala tipografica** (rapporto 1,25): 12 · 14 · 16 · 20 · 25 · 31 · 39 · 49 px, più il
   titolo dell'evento fluido `clamp(44px, 11vw, 132px)`.

@@ -13,7 +13,7 @@
   --a-heading: var(--v-heading-font, var(--font-sans));
   --a-danger: #b3302f;
   --a-ok: #1f7a50;
-  font-family: var(--font-sans);
+  font-family: var(--v-body-font, var(--font-sans));
   color: var(--a-ink);
 }
 

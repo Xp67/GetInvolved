@@ -1,10 +1,14 @@
 /* Guscio del sito della serata: barra di navigazione e pagine del biglietto fuori
-   dalla vetrina (ordine). Colori dall'evento (--v-*) con ripiego neutro. */
+   dalla vetrina (ordine). Colori e font dall'evento (--v-*, testo in
+   --v-body-font) con ripiego neutro. */
 
-body {
+/* html body: vince sul body del CssBaseline di MUI (Archivo, numeri tabellari) */
+html body {
     margin: 0;
-    font-family: var(--font-sans);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--v-body-font, var(--font-sans));
+    font-variant-numeric: var(--v-body-numeric, tabular-nums);
+    /* i font dei titoli hanno spesso un solo peso: niente grassetto finto */
+    font-synthesis-weight: none;
 }
 
 .gi-shell { display: flex; flex-direction: column; min-height: 100vh; background: var(--v-bg, transparent); }
@@ -18,7 +22,7 @@ body {
     background: var(--v-bg, var(--p-surface));
     color: var(--v-text, var(--p-ink));
     border-bottom: 1px solid var(--v-border, var(--p-line));
-    font-family: var(--font-sans);
+    font-family: var(--v-body-font, var(--font-sans));
 }
 .gi-nav__in {
     display: flex;
@@ -135,7 +139,7 @@ body {
     color: var(--v-on-surface, var(--p-ink));
     border-top: 1px solid var(--v-border, var(--p-line));
     padding-bottom: env(safe-area-inset-bottom);
-    font-family: var(--font-sans);
+    font-family: var(--v-body-font, var(--font-sans));
 }
 .gi-tabbar__voci { list-style: none; margin: 0; padding: 0 var(--s-1); display: grid; grid-template-columns: repeat(4, 1fr); }
 .gi-tabbar__voce {

@@ -118,6 +118,7 @@ class ImpostazioneTests(VetrinaTestBase):
         self.assertEqual(body['updated_by_name'], 'admin')
         self.assertTrue(any(e['is_showcase'] for e in body['events']))
         self.assertIn('creepster', [f['value'] for f in body['fonts']])
+        self.assertEqual(body['body_fonts'][0], {'value': 'archivo', 'label': 'Archivo (predefinito)'})
 
         data = self.api.get('/api/vetrina/').json()
         self.assertEqual(data['event']['id'], self.festa.pk)
@@ -127,6 +128,7 @@ class ImpostazioneTests(VetrinaTestBase):
         self.assertEqual(data['theme']['primary_color'], '#7C3AED')
         self.assertEqual(data['theme']['background_color'], '#FFFFFF')
         self.assertEqual(data['theme']['heading_font'], 'sistema')
+        self.assertEqual(data['theme']['body_font'], 'archivo')
 
     def test_solo_eventi_pubblicati(self):
         for stato in ('DRAFT', 'TO_BE_REFUNDED', 'CONCLUDED', 'ARCHIVED'):
@@ -214,6 +216,40 @@ class TemaTests(VetrinaTestBase):
         response = self.as_user(self.admin).patch(self.url(), {'heading_font': 'Comic Sans'}, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('heading_font', response.json())
+
+    def test_font_del_testo(self):
+        client = self.as_user(self.admin)
+        response = client.patch(self.url(), {'heading_font': 'unifraktur', 'body_font': 'lora'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['body_font'], 'lora')
+        theme = EventTheme.objects.get(event=self.festa)
+        self.assertEqual((theme.heading_font, theme.body_font), ('unifraktur', 'lora'))
+        self.put_showcase(self.admin, self.festa.pk)
+        tema = self.api.get('/api/vetrina/').json()['theme']
+        self.assertEqual((tema['heading_font'], tema['body_font']), ('unifraktur', 'lora'))
+        # anteprima: stessi campi
+        anteprima = client.get(f'/api/vetrina/?anteprima={self.festa.pk}').json()['theme']
+        self.assertEqual(anteprima['body_font'], 'lora')
+
+    def test_font_del_testo_fuori_lista(self):
+        client = self.as_user(self.admin)
+        for valore in ('Comic Sans', 'creepster', '', 'archivo; color:red'):
+            response = client.patch(self.url(), {'body_font': valore}, format='json')
+            self.assertEqual(response.status_code, 400, valore)
+            self.assertIn('body_font', response.json())
+
+    def test_liste_dei_font_allineate_al_sito(self):
+        # Le chiavi del server devono essere le stesse di shared/src/vetrina/fonts.ts
+        import re
+        fonts_ts = Path(__file__).resolve().parents[2] / 'shared' / 'src' / 'vetrina' / 'fonts.ts'
+        if not fonts_ts.exists():
+            self.skipTest('shared/ non presente (immagine solo backend)')
+        text = fonts_ts.read_text(encoding='utf-8')
+        def keys(name):
+            block = re.search(name + r'[^=]*=\s*\[(.*?)\n\];', text, re.S).group(1)
+            return re.findall(r"key: '([^']+)'", block)
+        self.assertEqual(keys('HEADING_FONTS'), [v for v, _ in EventTheme.HEADING_FONT_CHOICES])
+        self.assertEqual(keys('BODY_FONTS'), [v for v, _ in EventTheme.BODY_FONT_CHOICES])
 
     def test_tema_del_prossimo_evento_non_tocca_la_vetrina(self):
         self.put_showcase(self.admin, self.festa.pk)

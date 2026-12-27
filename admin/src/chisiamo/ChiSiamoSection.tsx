@@ -10,11 +10,12 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { CLIENT_BASE_URL } from '@shared/env';
 import { apiErrorMessage } from '../biglietteria/api';
 import { BlockTitle, DataTable, RowCard, SectionHeader, StatusPill } from '../biglietteria/components/panel';
 import { deleteTappa, getIntro, listTappe, saveIntro, updateTappa } from './api';
+import AnteprimaButtons from '../components/AnteprimaButtons';
+import { reloadPreview } from '../utils/anteprimaPopup';
 import ImagePicker from './ImagePicker';
 import TappaEditor from './TappaEditor';
 import { quandoLabel, sortTappe } from './timeline';
@@ -47,6 +48,7 @@ function IntroEditor({ intro, onSaved, onError }: { intro: Intro; onSaved: (i: I
             const next = await saveIntro(update);
             setFile(null); setRemove(false); setTitolo(next.titolo); setTesto(next.testo);
             onSaved(next);
+            reloadPreview();
         } catch (e) {
             onError(apiErrorMessage(e, 'Apertura non salvata.'));
         } finally {
@@ -133,6 +135,7 @@ export default function ChiSiamoSection() {
         try {
             const next = await updateTappa(t.id, { pubblicata: !t.pubblicata });
             replace(next);
+            reloadPreview();
             setNotice(next.pubblicata ? `"${next.titolo}" ora si vede sul sito.` : `"${next.titolo}" è nascosta: sul sito non si vede più.`);
         } catch (e) {
             setError(apiErrorMessage(e, 'Tappa non aggiornata.'));
@@ -148,6 +151,7 @@ export default function ChiSiamoSection() {
         try {
             await deleteTappa(t.id);
             setTappe((list) => (list ?? []).filter((x) => x.id !== t.id));
+            reloadPreview();
             setNotice(`Tappa "${t.titolo}" eliminata.`);
         } catch (e) {
             setError(apiErrorMessage(e, 'Tappa non eliminata.'));
@@ -169,9 +173,7 @@ export default function ChiSiamoSection() {
             <SectionHeader title="Chi siamo"
                 intro="La pagina del sito che racconta il gruppo: come avete iniziato, gli eventi che avete fatto e come è cambiato il brand. Le tappe nascoste restano qui e non si vedono sul sito."
                 actions={<>
-                    <Button variant="outlined" startIcon={<OpenInNewIcon />} href={aboutUrl} target="_blank" rel="noopener" sx={{ minHeight: 44 }}>
-                        Anteprima del sito
-                    </Button>
+                    <AnteprimaButtons url={aboutUrl} label="Anteprima del sito" minHeight={44} />
                     <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')} sx={{ minHeight: 44 }}>
                         Aggiungi una tappa
                     </Button>
@@ -184,7 +186,7 @@ export default function ChiSiamoSection() {
                 <>
                     <BlockTitle>Apertura della pagina</BlockTitle>
                     <IntroEditor intro={intro} onError={setError}
-                        onSaved={(i) => { setIntro(i); setNotice('Apertura salvata: sul sito si vede entro mezzo minuto.'); }} />
+                        onSaved={(i) => { setIntro(i); setNotice('Apertura salvata: l\'anteprima aperta si ricarica, sul sito si vede entro mezzo minuto.'); }} />
                 </>
             )}
 
@@ -225,6 +227,7 @@ export default function ChiSiamoSection() {
                         const isNew = editing === 'new';
                         setEditing(null);
                         if (saved) {
+                            reloadPreview();
                             replace(saved);
                             setNotice(isNew ? `Tappa "${saved.titolo}" aggiunta.` : `Tappa "${saved.titolo}" salvata.`);
                         }

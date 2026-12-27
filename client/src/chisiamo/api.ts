@@ -1,10 +1,14 @@
 // GET /api/chi-siamo/ (pubblica): la storia del gruppo, modificabile dal pannello.
 
 import api from '../api';
+import { isPreviewWindow } from '../vetrina/anteprimaReload';
 import type { ChiSiamo, Tappa } from './types';
 
 export async function fetchChiSiamo(): Promise<ChiSiamo> {
-    const res = await api.get<ChiSiamo>('/api/chi-siamo/');
+    // Nella finestra dell'anteprima del pannello niente cache del browser
+    // (max-age=15): dopo un salvataggio la pagina si ricarica e deve vedere la modifica.
+    const params = isPreviewWindow() ? { _: Date.now() } : undefined;
+    const res = await api.get<ChiSiamo>('/api/chi-siamo/', { params });
     return normalizeChiSiamo(res.data);
 }
 

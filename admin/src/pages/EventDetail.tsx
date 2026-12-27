@@ -1,7 +1,8 @@
 // Sito pubblico: stessa origine in produzione, localhost:3001 in sviluppo.
 import { CLIENT_BASE_URL } from '@shared/env';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Button, IconButton, Toolbar, Typography } from '@mui/material';
+import { Box, IconButton, Toolbar, Typography } from '@mui/material';
+import AnteprimaButtons from '../components/AnteprimaButtons';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
 
@@ -43,9 +44,9 @@ function EventDetail() {
                     <Typography sx={{ fontWeight: 700 }} noWrap>Anteprima del sito</Typography>
                     <Typography variant="caption" color="text.secondary" noWrap component="p">Come la vede il pubblico. Le modifiche si fanno dall'editor dell'evento.</Typography>
                 </Box>
-                <Button variant="outlined" size="small" href={iframeUrl} target="_blank" rel="noopener" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
-                    Apri in una nuova scheda
-                </Button>
+                <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                    <AnteprimaButtons url={iframeUrl} label="In una finestra" />
+                </Box>
             </Toolbar>
 
             {/* Iframe Loading the Client App */}

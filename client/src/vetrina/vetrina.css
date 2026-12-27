@@ -13,7 +13,7 @@
     background-size: cover;
     background-position: center top;
     color: var(--v-text);
-    font-family: var(--font-sans);
+    font-family: var(--v-body-font, var(--font-sans));
     font-size: var(--t-16);
     line-height: 1.55;
 }
@@ -99,7 +99,7 @@
 .vetrina-quando p { margin: 0; }
 .vetrina-data { font-size: var(--t-20); font-weight: 700; color: var(--v-accent); }
 .vetrina-hero-immagine .vetrina-data { color: inherit; }
-.vetrina-ore, .vetrina-luogo { font-size: var(--t-16); font-variant-numeric: tabular-nums; }
+.vetrina-ore, .vetrina-luogo { font-size: var(--t-16); font-variant-numeric: var(--v-body-numeric, tabular-nums); }
 .vetrina-nota { margin: 0; font-weight: 650; max-width: 40ch; }
 
 /* pulsante principale: colori dell'evento, raggio dei controlli */
@@ -165,7 +165,7 @@
 .vetrina-stub-testa { display: flex; flex-direction: column; gap: var(--s-1); }
 .vetrina-stub-titolo { font-size: var(--t-25); line-height: 1.1; }
 .vetrina-stub-evento { margin: var(--s-2) 0 0; font-weight: 650; }
-.vetrina-stub-meta { margin: 0; color: var(--v-text-muted); font-size: var(--t-14); font-variant-numeric: tabular-nums; }
+.vetrina-stub-meta { margin: 0; color: var(--v-text-muted); font-size: var(--t-14); font-variant-numeric: var(--v-body-numeric, tabular-nums); }
 .vetrina-acquisto > p { margin: 0; }
 
 /* biglietto della pagina Evento: riassunto della fascia in vendita */
@@ -184,9 +184,9 @@
     font-size: var(--t-39);
     line-height: 1;
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: var(--v-body-numeric, tabular-nums);
 }
-.vetrina-stub-prezzo span { font-family: var(--font-sans); font-size: var(--t-16); font-weight: 600; color: var(--v-text-muted); margin-right: var(--s-1); }
+.vetrina-stub-prezzo span { font-family: var(--v-body-font, var(--font-sans)); font-size: var(--t-16); font-weight: 600; color: var(--v-text-muted); margin-right: var(--s-1); }
 .vetrina-stub-stato { color: var(--v-on-surface); }
 .vetrina-cta-larga { align-self: stretch; margin-top: var(--s-1); }
 /* link d'azione secondario: sottolineato spesso nel colore dell'evento */
@@ -245,7 +245,7 @@
 .biglietti-testa p { margin: 0; }
 .biglietti-evento { font-size: var(--t-20); font-weight: 700; }
 .biglietti-evento a { text-decoration-color: var(--v-primary); text-decoration-thickness: 2px; }
-.biglietti-quando { color: var(--v-text-muted); font-variant-numeric: tabular-nums; }
+.biglietti-quando { color: var(--v-text-muted); font-variant-numeric: var(--v-body-numeric, tabular-nums); }
 .biglietti-griglia {
     width: 100%;
     max-width: 1280px;
