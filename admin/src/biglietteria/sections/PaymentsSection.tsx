@@ -10,7 +10,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { BlockTitle, SectionHeader, StatusPill, toneOf } from '../components/panel';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HourglassTopIcon from '@mui/icons-material/HourglassTop';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
@@ -130,19 +131,17 @@ export default function PaymentsSection() {
 
     return (
         <Box data-testid="payments-section">
-            <Typography variant="h5" fontWeight="bold" gutterBottom>Pagamenti</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                I biglietti si pagano online con Stripe, tramite ELEFIX. Per incassare serve collegare il tuo account Stripe:
-                l'incasso arriva direttamente a te.
-            </Typography>
+            <SectionHeader title="Pagamenti"
+                intro="I biglietti si pagano online con Stripe, tramite ELEFIX. Per incassare serve collegare il tuo account Stripe: l'incasso arriva direttamente a te." />
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
             {status && (
-                <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-                    <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
-                        <Typography variant="h6">Account Stripe</Typography>
-                        <Chip icon={view.icon} color={view.color} label={view.label} data-testid="payments-state" />
+                <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3, maxWidth: 760 }}>
+                    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'inline-flex', color: 'text.secondary' }}>{view.icon}</Box>
+                        <Box sx={{ flex: 1, '& > div': { mb: 0 } }}><BlockTitle>Account Stripe</BlockTitle></Box>
+                        <StatusPill tone={toneOf(view.color)} label={view.label} testId="payments-state" />
                     </Stack>
 
                     {status.state === 'connected' && (
@@ -195,7 +194,7 @@ export default function PaymentsSection() {
             )}
 
             {embedded && status?.publishable_key && (
-                <Paper variant="outlined" sx={{ p: { xs: 1, sm: 3 }, borderRadius: 3 }}>
+                <Paper sx={{ p: { xs: 1, sm: 3 } }}>
                     <StripeEmbedded kind={embedded} publishableKey={status.publishable_key} onExit={onExit} onError={onEmbedError} />
                     <Button sx={{ mt: 2 }} onClick={onExit}>Chiudi</Button>
                 </Paper>

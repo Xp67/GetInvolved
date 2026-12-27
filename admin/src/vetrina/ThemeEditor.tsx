@@ -47,7 +47,7 @@ function ImageField({ label, help, current, file, removed, onFile, onRemove }: {
         <Box>
             <Typography variant="subtitle2" fontWeight="bold">{label}</Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>{help}</Typography>
-            {shown && <Box component="img" src={shown} alt="" sx={{ maxWidth: '100%', maxHeight: 120, borderRadius: 1, display: 'block', mb: 1 }} />}
+            {shown && <Box component="img" src={shown} alt="" sx={{ maxWidth: '100%', maxHeight: 120, borderRadius: '4px', display: 'block', mb: 1, border: '1px solid', borderColor: 'divider' }} />}
             <Stack direction="row" spacing={1}>
                 <Button component="label" variant="outlined" size="small" sx={{ minHeight: 40 }}>
                     {shown ? 'Cambia' : 'Carica'}
@@ -124,8 +124,8 @@ export default function ThemeEditor({ event, fonts, previewHref, onClose }: {
     };
 
     return (
-        <Dialog open onClose={() => !saving && onClose(savedOnce)} fullScreen={fullScreen} maxWidth="md" fullWidth>
-            <DialogTitle>Allestimento · {event.title}</DialogTitle>
+        <Dialog open onClose={() => !saving && onClose(savedOnce)} fullScreen={fullScreen} maxWidth="lg" fullWidth>
+            <DialogTitle sx={{ fontSize: '1.25rem', fontWeight: 700 }}>Allestimento di "{event.title}"</DialogTitle>
             <DialogContent dividers>
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                 {!colors || !theme ? (
@@ -134,8 +134,9 @@ export default function ThemeEditor({ event, fonts, previewHref, onClose }: {
                     <Grid container spacing={3}>
                         <Grid size={{ xs: 12, md: 6 }}>
                             <Stack spacing={2}>
+                                <Typography component="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>Colori e font</Typography>
                                 {COLOR_FIELDS.map((f) => (
-                                    <Stack key={f.key} direction="row" spacing={1.5} alignItems="center">
+                                    <Stack key={f.key} direction="row" spacing={1.5} alignItems="flex-start">
                                         <input
                                             type="color"
                                             aria-label={f.label}
@@ -164,22 +165,23 @@ export default function ThemeEditor({ event, fonts, previewHref, onClose }: {
                             </Stack>
                         </Grid>
                         <Grid size={{ xs: 12, md: 6 }}>
-                            <Stack spacing={2}>
+                            <Stack spacing={2} sx={{ position: { md: 'sticky' }, top: { md: 0 } }}>
+                                <Typography component="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>Anteprima</Typography>
                                 {/* Anteprima rapida dei colori; quella vera è sul sito (?anteprima=) */}
-                                <Box sx={{ borderRadius: 2, p: 2, bgcolor: colors.background_color, color: colors.text_color, border: '1px solid', borderColor: 'divider' }}>
-                                    <Typography variant="caption" sx={{ color: colors.accent_color, fontWeight: 700, textTransform: 'uppercase' }}>
+                                <Box data-testid="theme-preview" sx={{ borderRadius: '10px', p: { xs: 2, md: 3 }, bgcolor: colors.background_color, color: colors.text_color, border: '1px solid', borderColor: 'divider' }}>
+                                    <Typography variant="body2" sx={{ color: colors.accent_color, fontWeight: 700 }}>
                                         domenica 31 ottobre
                                     </Typography>
                                     <Typography sx={{ fontFamily: FONT_PREVIEW[font] ?? FONT_PREVIEW.sistema, fontSize: 28, lineHeight: 1.1, fontWeight: 600 }}>
                                         {event.title}
                                     </Typography>
-                                    <Box sx={{ mt: 1.5, p: 1.5, borderRadius: 1.5, bgcolor: colors.surface_color }}>
+                                    <Box sx={{ mt: 1.5, p: 1.5, borderRadius: '10px', bgcolor: colors.surface_color }}>
                                         <Typography variant="body2">Riquadro con il testo dell'evento.</Typography>
                                         <Box component="span" sx={{
-                                            display: 'inline-block', mt: 1, px: 2, py: 0.75, borderRadius: 99, fontWeight: 700,
+                                            display: 'inline-block', mt: 1, px: 2, py: 0.75, borderRadius: '4px', fontWeight: 700,
                                             bgcolor: colors.primary_color, color: contrastColor(colors.primary_color),
                                         }}>
-                                            Biglietti
+                                            Compra il biglietto
                                         </Box>
                                     </Box>
                                 </Box>
@@ -216,8 +218,8 @@ export default function ThemeEditor({ event, fonts, previewHref, onClose }: {
                     </Grid>
                 )}
             </DialogContent>
-            <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Button onClick={() => onClose(savedOnce)} disabled={saving} sx={{ minHeight: 44 }}>Chiudi</Button>
+            <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 3, py: 1.5, '& > .MuiButton-root': { flex: { xs: '1 1 100%', sm: '0 0 auto' }, m: 0 } }}>
+                <Button onClick={() => onClose(savedOnce)} disabled={saving} color="inherit" sx={{ minHeight: 44 }}>Chiudi</Button>
                 <Button startIcon={<VisibilityIcon />} onClick={() => save(true)} disabled={saving || !colors || invalid.length > 0} sx={{ minHeight: 44 }}>
                     Salva e guarda l'anteprima
                 </Button>

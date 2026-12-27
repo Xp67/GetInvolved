@@ -123,7 +123,7 @@ export default function TicketCategoryEdit({ event, category, onBack, onSaveSucc
                         <ArrowBackIcon />
                     </IconButton>
                     <Typography variant="h5" fontWeight="bold">
-                        {category ? "Modifica Biglietto" : "Nuovo Biglietto"}
+                        {category ? "Modifica la fascia" : "Nuova fascia"}
                     </Typography>
                 </Stack>
                 <Button
