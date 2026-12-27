@@ -178,7 +178,7 @@ class GestioneTests(TicketingFixture, TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["authorize_url"], body["authorize_url"])
         self.assertEqual(post.call_args.args[0], f"{ELEFIX}/api/v1/billing/instances/{SLUG}/whatsapp/signup-init/")
-        self.assertTrue(post.call_args.kwargs["json"]["return_to"].endswith("/gestione/dashboard?sezione=comunicazione"))
+        self.assertTrue(post.call_args.kwargs["json"]["return_to"].endswith("/gestione/dashboard?section=comunicazione"))
 
         with mock.patch("comunicazione.whatsapp.requests.post",
                         return_value=risposta(409, {"code": "already_connected", "wa_display_phone_number": "+3902"})):
@@ -228,3 +228,24 @@ class InboundTests(TestCase):
         r = self.client.post("/api/v1/chat/whatsapp/inbound/", raw, content_type="application/json",
                              HTTP_X_ELEFIX_AUTH_TOKEN=ELEFIX_TOKEN, HTTP_X_ELEFIX_SIGNATURE=firma(raw))
         self.assertEqual(r.status_code, 413)
+
+
+@override_settings(**SPENTO)
+class PdfNellAppTests(TicketingFixture, TestCase):
+    def test_link_firmato_di_cinque_minuti(self):
+        order = self.buy(self.early, 2)
+        altro = APIClient()
+        altro.force_authenticate(make_user())
+        self.assertEqual(altro.post("/api/comunicazione/app/link-pdf/", {"ordine": str(order.public_id)}, format="json").status_code, 404)
+        self.api.force_authenticate(self.buyer)
+        url = self.api.post("/api/comunicazione/app/link-pdf/", {"ordine": str(order.public_id)}, format="json").json()["url"]
+        r = APIClient().get(url)  # navigazione senza token
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r["Content-Disposition"].startswith("attachment;"))
+        ticket = order.tickets.first()
+        url = self.api.post("/api/comunicazione/app/link-pdf/", {"biglietto": ticket.pk}, format="json").json()["url"]
+        self.assertEqual(APIClient().get(url).status_code, 200)
+        self.assertEqual(APIClient().get("/api/comunicazione/app/pdf/finto/").status_code, 404)
+        with mock.patch("django.core.signing.time.time", return_value=__import__("time").time() + 600):
+            self.assertEqual(APIClient().get(url).status_code, 404)

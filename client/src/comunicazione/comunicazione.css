@@ -1,0 +1,11 @@
+/* Avvisi dell'evento: colori dell'allestimento (--v-*), niente decorazioni (docs/DESIGN.md). */
+.gi-avvisi { display: grid; gap: var(--s-3); max-width: 1200px; margin: var(--s-4) auto; padding: 0 var(--s-4); }
+.gi-avviso {
+  background: var(--v-surface, #fff); color: var(--v-text, #17171c);
+  border: 1px solid var(--v-border, rgba(23, 23, 28, 0.16)); border-left: 4px solid var(--v-primary, #17171c);
+  border-radius: 10px; padding: var(--s-4) var(--s-5);
+}
+.gi-avviso--cancello { border-left-color: #1f7a50; }
+.gi-avviso__tipo { margin: 0; font-size: var(--t-14); font-weight: 650; color: var(--v-text-muted, #55555f); }
+.gi-avviso__titolo { margin: var(--s-1) 0 0; font-size: var(--t-20); line-height: 1.2; font-family: var(--v-heading-font, inherit); }
+.gi-avviso__testo { margin: var(--s-2) 0 0; white-space: pre-line; }

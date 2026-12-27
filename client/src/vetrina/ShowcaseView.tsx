@@ -20,6 +20,7 @@ import { countdown, countdownText, type CountdownState } from './countdown';
 import { DEFAULT_THEME, resolveMediaUrl, themeToCssVars } from './theme';
 import { formatEventDate, formatTimeRange } from './format';
 import './vetrina.css';
+import AvvisiEvento from '../comunicazione/AvvisiEvento';
 
 export type ShowcaseState =
     | { kind: 'loading' }
@@ -249,6 +250,8 @@ export default function ShowcaseView({ state, apiBase = '', adminUrl, siteName, 
                 <Countdown event={event} now={now} />
             </Apertura>
 
+            {/* --- comunicazione --- avvisi dello staff: il canale che c'è sempre */}
+            {!preview && <AvvisiEvento eventoId={event.id} />}
             {hero && <img className="evento-fascia" src={hero} alt="" data-testid="evento-fascia" />}
 
             <div className="evento-griglia">

@@ -20,6 +20,8 @@ import type { CheckoutResponse, Order } from '../biglietteria/types';
 import PaymentPanel from '../components/biglietteria/PaymentPanel';
 import ReservationCountdown from '../components/biglietteria/ReservationCountdown';
 import OrderTicketCard from '../components/biglietteria/OrderTicketCard';
+import WhatsAppConsenso from '../comunicazione/WhatsAppConsenso';
+import AvvisiEvento from '../comunicazione/AvvisiEvento';
 
 type Phase = 'idle' | 'verifying' | 'verify_timeout';
 
@@ -252,6 +254,10 @@ export default function OrderPage() {
                     </Stack>
                 </section>
             )}
+
+            {/* --- comunicazione --- consenso WhatsApp (solo con l'add-on) e avvisi dell'evento */}
+            {(pending || validTickets.length > 0) && <WhatsAppConsenso origine="ordine" />}
+            {validTickets.length > 0 && <AvvisiEvento eventoId={order.event.id} />}
 
             {validTickets.length > 0 && (
                 <section aria-labelledby="biglietti-titolo">

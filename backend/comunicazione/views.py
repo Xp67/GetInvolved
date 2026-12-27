@@ -272,7 +272,7 @@ class CollegaWhatsAppView(APIView):
     def post(self, request):
         base = (settings.SITE_URL or request.build_absolute_uri("/")).rstrip("/")
         try:
-            return Response(whatsapp.avvia_collegamento(f"{base}/gestione/dashboard?sezione=comunicazione"))
+            return Response(whatsapp.avvia_collegamento(f"{base}/gestione/dashboard?section=comunicazione"))
         except whatsapp.CollegamentoErrore as exc:
             return Response({"code": exc.code, "detail": exc.detail}, status=exc.status)
 

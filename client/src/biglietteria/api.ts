@@ -2,6 +2,7 @@
 // (`API_BASE_URL` di @shared/env) la mette il client axios condiviso.
 
 import api from '../api';
+import { salvaConPonte, scaricaPdfNellApp } from '@shared/elefixApp/file';
 import { withLocalDeadline } from './clock';
 import type {
     BiglietteriaConfig, CheckoutRequest, CheckoutResponse, MyTicket, Offer, Order, PrValidation, WalletLink,
@@ -69,14 +70,21 @@ function saveBlob(blob: Blob, filename: string) {
 }
 
 export async function downloadOrderPdf(order: Pick<Order, 'id' | 'reference'>): Promise<void> {
+    // App Android e Windows (backend/comunicazione/file_app.py): lì un Blob non si scarica
+    if (await scaricaPdfNellApp({ ordine: String(order.id) })) return;
     const res = await api.get(`${BASE}/orders/${order.id}/pdf/`, { params: { download: 1 }, responseType: 'blob' });
-    saveBlob(new Blob([res.data], { type: 'application/pdf' }), `Biglietti_${order.reference || order.id}.pdf`);
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const nome = `Biglietti_${order.reference || order.id}.pdf`;
+    if (!(await salvaConPonte(nome, blob))) saveBlob(blob, nome);
 }
 
 /** PDF di un solo biglietto (endpoint esistente, vale anche per i biglietti senza ordine). */
 export async function downloadTicketPdf(ticket: Pick<MyTicket, 'id' | 'ticket_code'>): Promise<void> {
+    if (await scaricaPdfNellApp({ biglietto: Number(ticket.id) })) return;
     const res = await api.get(`/api/tickets/${ticket.id}/download/pdf/`, { responseType: 'blob' });
-    saveBlob(new Blob([res.data], { type: 'application/pdf' }), `Biglietto_${(ticket.ticket_code || String(ticket.id)).slice(0, 8)}.pdf`);
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const nome = `Biglietto_${(ticket.ticket_code || String(ticket.id)).slice(0, 8)}.pdf`;
+    if (!(await salvaConPonte(nome, blob))) saveBlob(blob, nome);
 }
 
 export async function getMyTickets(): Promise<MyTicket[]> {

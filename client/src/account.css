@@ -272,3 +272,15 @@ textarea.acc-field__input { min-height: 96px; resize: vertical; }
 .acc-dialog__actions { display: flex; justify-content: flex-end; gap: var(--s-2); flex-wrap: wrap; padding-top: var(--s-2); }
 .acc-nav__link { display: flex; align-items: center; text-decoration: none; }
 @media (min-width: 768px) { .acc-nav__link { border-top: 1px solid var(--a-line); margin-top: var(--s-3); border-radius: 0; } }
+
+/* --- comunicazione e accesso con Google --- */
+/* Pulsante "Accedi con Google": bianco con il bordo, come chiedono le linee guida di Google. */
+.acc-or { display: flex; align-items: center; gap: var(--s-3); color: var(--a-muted); font-size: var(--t-14); }
+.acc-or::before, .acc-or::after { content: ""; flex: 1; border-top: 1px solid var(--a-line); }
+.acc-btn--google { background: #fff; color: #1f1f1f; border-color: #747775; gap: var(--s-3); text-decoration: none; }
+.acc-btn--google:hover { filter: none; background: #f8f9fa; }
+.acc-btn--google svg { width: 20px; height: 20px; flex: none; }
+.acc-wa { border: 1px solid var(--a-line); border-radius: 10px; padding: var(--s-5); background: var(--a-surface); }
+.acc-wa__testo { font-size: var(--t-14); color: var(--a-muted); }
+.acc-embed { width: 100%; border: 0; min-height: 420px; }
+/* --- fine comunicazione --- */
