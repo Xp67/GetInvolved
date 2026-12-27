@@ -45,8 +45,30 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
   (`/api/luoghi/stato/`, `/api/luoghi/suggerimenti/`, `/api/luoghi/dettaglio/`,
   app `luoghi`). Un solo componente in `shared/`, con session token per
   contenere i costi e "Powered by Google" sotto i suggerimenti.
+- Giochi: sul sito solo la classifica di sempre. Via la scelta "Di sempre /
+  Questa settimana"; al suo posto le schede **Generale** e **Amici** (da
+  sloggato la seconda invita ad accedere). `periodo=settimana` resta nelle API
+  per compatibilità.
+- `GET /api/giochi/<slug>/classifica/`: nuovi parametri `offset` e
+  `ambito=generale|amici` (amici: tu e i tuoi amici, posizioni contate fra
+  voi, serve l'accesso); la risposta ha anche `ambito`, `offset`, `n`, `altri`.
 
 ### Added
+- Amici (app `backend/amici/`, `docs/AMICI.md`): richieste di amicizia
+  reciproche (accetta, rifiuta, annulla, togli dagli amici), una richiesta
+  reciproca in attesa diventa amicizia, limiti anti-spam (richieste al giorno,
+  in attesa, amici massimi, pausa dopo un rifiuto), ricerca per nickname
+  (esatto o prefisso da 3 caratteri, mai l'elenco), link d'invito personale
+  `/amici/invito/<codice>` che fa diventare amici con un clic, rigenerabile.
+  Si vedono solo nickname e avatar.
+- Profilo del sito: sezione **Amici** (richieste ricevute e inviate, amici,
+  ricerca, link d'invito con "Copia il link" e condivisione nativa); si apre
+  anche con `/profile?sezione=amici`. Senza nickname chiede prima quello.
+- Pagina `/amici/invito/:codice` (`client/src/amici/InvitoPage.tsx`) e
+  classifica completa `/giochi/:slug/classifica`
+  (`client/src/giochi/ClassificaPage.tsx`): 50 posizioni per pagina con
+  "Carica altri", la propria posizione evidenziata e "Vai alla mia posizione".
+  Le righe di rotta per `App.tsx` sono in testa ai due file.
 - Audit delle funzioni di GetInvolved rispetto ai servizi ELEFIX
   (`docs/ELEFIX_AUDIT.md`).
 - Hook ELEFIX `anonymize`: `manage.py elefix_anonymize` per la copia dei dati

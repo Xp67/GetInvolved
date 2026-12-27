@@ -4,7 +4,7 @@ App Django `backend/giochi/`. Serve i giochi da browser di busthorror.com (La fu
 
 - partite aperte dal server, con un **token firmato, a scadenza e valido una volta sola**;
 - **controlli lato server** sul risultato: durata minima, punteggio e caramelle dentro i limiti del gioco, limiti di richieste e di partite per utente e per IP, controllo specifico del gioco;
-- **classifica per gioco** (di sempre e settimanale), con solo il **nickname** scelto dall'utente;
+- **classifica per gioco** (di sempre; la settimanale resta nelle API ma il sito non la usa), **generale o fra amici** (`docs/AMICI.md`), paginata, con solo il **nickname** scelto dall'utente;
 - **obiettivi di comunità** (il cesto delle caramelle, le partite giocate…) con traguardi intermedi.
 
 Specifiche: `14_Giochi_e_Community/README.md` del progetto Halloween 2027.
@@ -116,21 +116,27 @@ Risposta `200`:
 | `422 versione`, `seme`, `prova`, `incoerente`, `forma`, `durata`, `rigioco` | Controllo di Zucco (`rigioco`: la partita rigiocata dal server non torna) |
 | `429` | Oltre i limiti `risultato_utente` / `risultato_ip` |
 
-### `GET /api/giochi/<slug>/classifica/?n=10&periodo=sempre`
+### `GET /api/giochi/<slug>/classifica/?n=10&offset=0&ambito=generale`
 
 - `n`: posizioni da 1 a 100 (predefinito 10);
-- `periodo`: `sempre` (predefinito) o `settimana` (da lunedì alle 00:00, ora italiana).
+- `offset`: posizioni da saltare (predefinito 0): con `n=50&offset=50` arrivano le posizioni da 51 a 100. Valori non numerici valgono 0;
+- `ambito`: `generale` (predefinito, tutti) o `amici`: solo l'utente e i suoi amici (richieste accettate, app `amici`), con le posizioni **contate fra loro**. Vuole l'accesso: senza, `401 accesso`. Valori diversi: `400 ambito`;
+- `periodo`: `sempre` (predefinito) o `settimana` (da lunedì alle 00:00, ora italiana). **Il sito usa solo `sempre`**: `settimana` resta per compatibilità (SDK, giochi esterni).
 
 ```json
-{"gioco": "zucco", "periodo": "sempre", "partecipanti": 314,
+{"gioco": "zucco", "periodo": "sempre", "ambito": "generale", "offset": 0, "n": 10,
+ "partecipanti": 314, "altri": true,
  "voci": [{"posizione": 1, "nickname": "Lanterna Viola", "punteggio": 201330}],
  "tua": {"posizione": 57, "nickname": "Zucchino", "punteggio": 40210}}
 ```
 
 - Ogni utente compare una volta: con il suo **miglior** punteggio, o con la **somma** se il gioco ha `modalita_classifica = somma`.
 - A pari punti è davanti chi ci è arrivato prima.
-- `tua` c'è solo con l'accesso e se l'utente è in classifica, anche fuori dalle prime `n`.
+- `partecipanti`: quanti sono in questa classifica (con `ambito=amici`, fra te e i tuoi amici). `altri`: ci sono posizioni dopo questa pagina.
+- `tua` c'è solo con l'accesso e se l'utente è in classifica, anche fuori dalla pagina chiesta: il sito lo usa per "Vai alla mia posizione" (carica la pagina con `offset` intorno a `tua.posizione`).
 - Le partite annullate e gli utenti con `escluso_classifiche` non compaiono.
+
+**Sul sito.** `/giochi` mostra per ogni gioco le prime 10 posizioni con le schede **Generale** e **Amici** (la seconda si carica alla prima apertura; da sloggato invita ad accedere) e il link alla **classifica completa** `/giochi/<slug>/classifica` (`?ambito=amici` per la scheda Amici, `client/src/giochi/ClassificaPage.tsx`): 50 posizioni per pagina con "Carica altri", la propria posizione evidenziata, una barra in fondo con "Vai alla mia posizione" e "Carica i precedenti" per risalire. È una pagina e non un dialog: sul telefono è già a tutto schermo, ha un indirizzo da condividere e il tasto Indietro funziona.
 
 ### `GET /api/giochi/obiettivi/?gioco=zucco`
 
@@ -249,7 +255,7 @@ Usa il JWT del sito, nelle stesse chiavi di `localStorage` del frontend (`access
 |---|---|
 | `avviaPartita(slug)` | → `{ partita, token, seme, scade_il }` |
 | `inviaRisultato(partita, { punteggio, durata, caramelle, dati })` | `partita` è l'oggetto di `avviaPartita` o il suo token |
-| `classifica(slug, { n, periodo })` | Pubblica |
+| `classifica(slug, { n, periodo })` | Pubblica (`offset` e `ambito` per ora solo dall'API, non dall'SDK) |
 | `obiettivi({ gioco })` | Pubblica |
 | `profilo()`, `impostaNickname(nickname)` | Nickname |
 | `haAccesso()` | C'è un accesso salvato nel browser |

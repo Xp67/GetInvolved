@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { Snackbar, Alert, CircularProgress, useTheme, useMediaQuery } from '@mui/material';
 import AppSidebar from '../components/Sidebar';
@@ -38,8 +39,12 @@ function Profile() {
         }).catch(() => setLoading(false));
     });
 
-    // Si apre sui biglietti: è il motivo per cui si viene qui.
-    useEffect(() => { setActiveSection('my_tickets'); }, [setActiveSection]);
+    // Si apre sui biglietti, il motivo per cui si viene qui, o sulla sezione di ?sezione= (es. amici).
+    const [searchParams] = useSearchParams();
+    const sezione = searchParams.get('sezione');
+    useEffect(() => {
+        setActiveSection(sezione && ProfileConfig.some((s) => s.id === sezione) ? sezione : 'my_tickets');
+    }, [setActiveSection, sezione]);
 
     if (loading) return (
         <div className="acc" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }} role="status" aria-label="Caricamento del profilo">

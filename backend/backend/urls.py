@@ -50,6 +50,7 @@ urlpatterns = [
     # --- fine biglietteria ---
     # --- giochi ---
     path('api/giochi/', include('giochi.urls')),
+    path('api/amici/', include('amici.urls')),
     # --- fine giochi ---
     # --- programma PR ---
     path('api/biglietteria/pr-codes/', include('pr.urls_validate')),
