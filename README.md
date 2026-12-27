@@ -122,8 +122,9 @@ le chiamate sono relative: gli URL di base stanno in `shared/src/env.ts`
 
 Biglietteria in locale: con `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` di test
 nel `.env` paga con Stripe diretto, su ELEFIX passa dal broker (vedi
-`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi si creano con
-`manage.py crea_giochi` (vedi `docs/API_GIOCHI.md`).
+`docs/API_BIGLIETTERIA.md`, "Configurazione"). I giochi sono dell'evento e si
+aggiungono dal pannello (Gestione evento, sezione Giochi) o con
+`manage.py crea_giochi [--evento <id>]` (vedi `docs/API_GIOCHI.md`).
 
 Il vecchio self-hosting con `docker-compose.yml` e sottodomini `api.`/`admin.`
 non è più supportato: vedi "File e codice legacy" in `docs/ELEFIX.md`.

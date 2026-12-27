@@ -3,6 +3,50 @@
 Formato letto da ELEFIX al sync di ogni tag: una sezione `## [vX.Y.Z]` per
 versione, con `### Riepilogo` per le note mostrate nel catalogo.
 
+## [Non rilasciato]
+
+Da rinominare `## [vX.Y.Z] - data` al tag.
+
+### Riepilogo
+- I giochi sono dell'evento: ogni festa ha i suoi giochi, la sua classifica
+  generale, quella fra amici e il suo cesto della comunità, che partono da
+  zero. Quelli degli eventi passati restano com'erano.
+- Nel pannello, in Gestione evento, la sezione **Giochi** (permesso "Giochi
+  e obiettivi di comunità dell'evento", solo Super Admin in partenza): si
+  aggiungono i giochi del sito all'evento, si accendono e si spengono, e si
+  creano gli obiettivi di comunità con i loro traguardi.
+- Sul sito la pagina Giochi e le classifiche sono quelle dell'evento in
+  vetrina e lo dicono; senza evento in vetrina la pagina dice che i giochi
+  tornano con la prossima festa.
+
+### Changed
+- `giochi.Gioco` e `giochi.ObiettivoComunita` hanno l'evento (`evento`, FK
+  `api.Event`); lo slug è unico dentro l'evento (vincolo
+  `giochi_slug_unico_per_evento`), non più in tutto il sito. Partite,
+  punteggi e versamenti seguono il gioco. Un obiettivo senza gioco conta
+  tutti i giochi del suo evento (più i versamenti senza gioco del periodo).
+- Migrazioni giochi 0002-0004: i giochi e gli obiettivi che esistono vanno
+  all'evento in vetrina; se non c'è, all'evento più recente (data della
+  festa, poi ultimo creato); senza eventi restano senza evento e non si
+  vedono sul sito.
+- `GET /api/giochi/`, `/obiettivi/`, `/<slug>/classifica/` e
+  `POST /<slug>/partite/` lavorano nell'evento in vetrina: senza evento lista
+  vuota, oppure `404 nessun_evento`; un gioco che l'evento non ha dà
+  `404 gioco_inesistente`. Lo staff può leggere un altro evento con
+  `?evento=<id>`. La classifica ha il campo `evento` (`id`, `titolo`, `data`).
+- `manage.py crea_giochi` crea i giochi nell'evento in vetrina o in quello di
+  `--evento <id>`; errore chiaro se non c'è un evento.
+
+### Added
+- `GET /api/giochi/evento/`: l'evento di giochi e classifiche
+  (`{"evento": null}` se non c'è).
+- API del pannello `/api/giochi/gestione/` (permesso `games.manage`,
+  categoria "Giochi"): catalogo dei giochi del sito, giochi dell'evento con
+  partite e giocatori, aggiunta dal catalogo, acceso/spento, obiettivi di
+  comunità con traguardi (crea, modifica, elimina).
+- Pannello: sezione "Giochi" della gestione evento
+  (`admin/src/giochi/`).
+
 ## [v0.2.0] - 2026-12-27
 
 ### Riepilogo
