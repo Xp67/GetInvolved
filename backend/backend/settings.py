@@ -520,6 +520,15 @@ if 'EMAIL_BACKEND' not in globals():
     else:
         EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
+# Staging ELEFIX (guida §36.4): ogni email di Django (non solo la coda dei biglietti)
+# passa dal filtro degli indirizzi di prova, davanti al backend scelto sopra.
+STAGING_EMAIL_BACKEND = 'backend.staging_email.StagingAllowlistBackend'
+if ELEFIX_ENVIRONMENT == 'staging' and EMAIL_BACKEND != STAGING_EMAIL_BACKEND:
+    STAGING_EMAIL_INNER_BACKEND = EMAIL_BACKEND
+    EMAIL_BACKEND = STAGING_EMAIL_BACKEND
+else:
+    STAGING_EMAIL_INNER_BACKEND = EMAIL_BACKEND
+
 # Periodic jobs (outbox every 30 s, order expiry + Wallet + fiscal retries every minute).
 # On ELEFIX they run in `manage.py run_scheduler` (api/scheduler.py register_jobs).
 BIGLIETTERIA_SCHEDULER_ENABLED = _bigl_bool('BIGLIETTERIA_SCHEDULER_ENABLED', True)
