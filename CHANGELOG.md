@@ -9,6 +9,10 @@ versione, con `### Riepilogo` per le note mostrate nel catalogo.
 - Nel pannello gli indirizzi si cercano con Google Maps (add-on di ELEFIX):
   si scrive la via, si sceglie il suggerimento e il luogo arriva completo di
   coordinate. Senza l'add-on il campo resta di testo libero.
+- Pagina "Chi siamo": la storia del gruppo, con gli eventi fatti e le
+  trasformazioni del brand su una linea del tempo. Si scrive dal pannello
+  (sezione "Chi siamo"): apertura, tappe con anno o data, immagini, tappe
+  nascoste finché non sono pronte (`docs/CHI_SIAMO.md`).
 
 ### Changed
 - Autocomplete degli indirizzi: via l'OpenStreetMap Nominatim chiamato dal
